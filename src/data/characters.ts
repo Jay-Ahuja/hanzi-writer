@@ -1,3 +1,5 @@
+import { toneless } from "../domain/pinyin.ts";
+
 /** What the result screen's breakdown shows for one character. */
 export interface CharacterInfo {
   /** Citation pinyin with tone mark. */
@@ -26,12 +28,6 @@ export function loadCharacterTable(): Promise<CharacterTable> {
   });
   return table;
 }
-
-const toneless = (p: string) =>
-  p
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
 
 /**
  * Breakdown data for one character, or undefined when the table has none. With the character's

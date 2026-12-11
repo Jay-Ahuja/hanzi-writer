@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import { Dexie } from "dexie";
+import { createEmptyCard, State } from "ts-fsrs";
 import { afterEach, describe, expect, it } from "vitest";
 import { createDb, type HanziDb } from "./db.ts";
 
@@ -19,7 +20,13 @@ describe("schema upgrade", () => {
       cards: "id, &key",
       deckCards: "[deckId+cardId], deckId, cardId",
     });
-    await v1.table("cards").add({ id: "c1", key: "simplified|老师|lǎoshī", hanzi: "老师" });
+    await v1.table("cards").add({
+      id: "c1",
+      key: "simplified|老师|lǎoshī",
+      script: "simplified",
+      hanzi: "老师",
+      pinyin: "lǎoshī",
+    });
     v1.close();
 
     const before = Date.now();
@@ -30,5 +37,49 @@ describe("schema upgrade", () => {
     expect(card?.fsrs.due.getTime()).toBeLessThanOrEqual(Date.now());
     expect(await db.cards.where("fsrs.due").belowOrEqual(new Date()).count()).toBe(1);
     expect(await db.reviewLogs.count()).toBe(0);
+  });
+
+  it("v3 → v4 rekeys cards by canonical pinyin and keeps id, display pinyin and progress", async () => {
+    const name = `test-${crypto.randomUUID()}`;
+    const v3 = new Dexie(name);
+    v3.version(3).stores({
+      decks: "id, kind, active",
+      cards: "id, &key, fsrs.due, [fsrs.state+fsrs.due], introducedAt",
+      deckCards: "[deckId+cardId], deckId, cardId",
+      reviewLogs: "id, cardId, reviewedAt",
+    });
+    const fsrs = { ...createEmptyCard(new Date("2026-12-01T00:00:00Z")), reps: 3, state: State.Review };
+    const introducedAt = new Date("2026-11-20T00:00:00Z");
+    await v3.table("cards").bulkAdd([
+      {
+        id: "c1",
+        key: "simplified|西安|Xī'ān",
+        script: "simplified",
+        hanzi: "西安",
+        pinyin: "Xī'ān",
+        fsrs,
+        introducedAt,
+      },
+      {
+        id: "c2",
+        key: "traditional|老師|lǎoshī",
+        script: "traditional",
+        hanzi: "老師",
+        pinyin: "lǎoshī",
+        fsrs,
+        introducedAt,
+      },
+    ]);
+    v3.close();
+
+    db = createDb(name);
+    const c1 = await db.cards.get("c1");
+    expect(c1?.key).toBe("simplified|西安|xīān");
+    expect(c1?.pinyin).toBe("Xī'ān");
+    expect(c1?.fsrs.reps).toBe(3);
+    expect(c1?.fsrs.state).toBe(State.Review);
+    expect(c1?.introducedAt).toEqual(introducedAt);
+    expect((await db.cards.where("key").equals("simplified|西安|xīān").first())?.id).toBe("c1");
+    expect((await db.cards.get("c2"))?.key).toBe("traditional|老師|lǎoshī");
   });
 });

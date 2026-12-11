@@ -1,9 +1,14 @@
 import { createEmptyCard } from "ts-fsrs";
 import type { Card, Script } from "../db/db.ts";
+import { pinyinKey } from "./pinyin.ts";
 
-/** A card's identity (glossary: one word in one script with one reading): `script|hanzi|pinyin`. */
+/**
+ * A card's identity (glossary: one word in one script with one reading):
+ * `script|hanzi|pinyinKey(pinyin)`, so readings that differ only in spacing, case, apostrophes or
+ * hyphens are one card (spec decision #56). The card keeps its pinyin as written, for display.
+ */
 export function cardKey(script: Script, hanzi: string, pinyin: string): string {
-  return `${script}|${hanzi}|${pinyin}`;
+  return `${script}|${hanzi}|${pinyinKey(pinyin)}`;
 }
 
 /** The characters of a word, by code point (so a character outside the BMP stays whole). */

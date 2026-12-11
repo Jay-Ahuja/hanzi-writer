@@ -2,7 +2,7 @@
 // per-character data, from downloaded sources to the app's static JSON. No I/O here.
 import { charactersOf } from "../../src/domain/card.ts";
 import type { HskWord } from "../../src/domain/hsk.ts";
-import { syllables } from "../../src/domain/pinyin.ts";
+import { normalizePinyin, pinyinKey, repairPinyin, syllables, toneless } from "../../src/domain/pinyin.ts";
 
 export type { HskWord };
 
@@ -32,51 +32,6 @@ export interface LevelReport {
 /** Corrections for words the sources get wrong, keyed by the list's `simplified|pinyin` (tone digits dropped). */
 export type Overrides = Readonly<Record<string, Partial<Pick<HskWord, "p" | "e">>>>;
 
-export function normalizePinyin(p: string): string {
-  return p.normalize("NFC").trim().replace(/\s+/g, " ");
-}
-
-const matchKey = (p: string) =>
-  p
-    .normalize("NFC")
-    .toLowerCase()
-    .replace(/u:/g, "ü")
-    .replace(/[\s'’-]/g, "");
-
-/** Without tone marks, ü kept apart from u: for matching a neutral tone the list marks differently. */
-const tonelessKey = (p: string) =>
-  matchKey(p)
-    .replace(/ü/g, "v")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
-const VOWEL_START = /^[aoeāáǎàōóǒòēéěè]/i;
-
-/**
- * Pinyin as the app needs it (see `syllables`): the tone digit some lists put on erhua dropped
- * ("yīhuìr5"), and apostrophes added before a, o, e syllables inside a word where the list left
- * them out ("bǎoān" → "bǎo'ān"), the fewest that let it split into `count` syllables. Unchanged
- * (digits dropped) when nothing works.
- */
-export function repairPinyin(pinyin: string, count: number): string {
-  const p = normalizePinyin(pinyin.replace(/\d/g, ""));
-  if (syllables(p, count)) return p;
-  const chars = Array.from(p);
-  const spots = chars
-    .map((_, i) => i)
-    .filter((i) => i > 0 && /\p{L}/u.test(chars[i - 1]) && VOWEL_START.test(chars[i]));
-  const withApostrophes = (at: readonly number[]) =>
-    chars.map((c, i) => (at.includes(i) ? `'${c}` : c)).join("");
-  // Subsets of the candidate spots, fewest first (words have only a few).
-  let subsets: number[][] = [[]];
-  for (let size = 1; size <= Math.min(3, spots.length); size++) {
-    subsets = subsets.flatMap((sub) => spots.filter((s) => s > (sub.at(-1) ?? -1)).map((s) => [...sub, s]));
-    const found = subsets.map(withApostrophes).find((candidate) => syllables(candidate, count));
-    if (found) return found;
-  }
-  return p;
-}
-
 const HAN = /^\p{Script=Han}+$/u;
 const UNWANTED = /^(CL:|variant of|old variant of|surname |abbr\. for|see |Taiwan pr\.)/i;
 const MAX_MEANINGS = 3;
@@ -94,10 +49,10 @@ export function englishFrom(pinyin: string, entry: DictEntry | undefined): strin
 
 function englishMatch(pinyin: string, entry: DictEntry | undefined) {
   const forms = entry?.f ?? [];
-  for (const key of [matchKey, tonelessKey]) {
+  for (const key of [pinyinKey, toneless]) {
     const meanings = forms.filter((f) => key(f.i.y) === key(pinyin)).flatMap((f) => f.m);
     const english = joinMeanings(meanings);
-    if (english) return { english, toneless: key === tonelessKey };
+    if (english) return { english, toneless: key === toneless };
   }
   return undefined;
 }

@@ -1,5 +1,6 @@
 import { Dexie, type EntityTable } from "dexie";
 import { createEmptyCard, type Card as FsrsCard } from "ts-fsrs";
+import { cardKey } from "../domain/card.ts";
 import type { Grade } from "../domain/grade.ts";
 
 export type { FsrsCard };
@@ -24,7 +25,7 @@ export interface Deck {
 
 export interface Card {
   id: string;
-  /** `script|hanzi|pinyin`, unique. */
+  /** `script|hanzi|canonical pinyin` (`cardKey`), unique. */
   key: string;
   script: Script;
   hanzi: string;
@@ -92,6 +93,18 @@ export function createDb(name: string = DB_NAME): HanziDb {
   db.version(3).stores({
     cards: "id, &key, fsrs.due, [fsrs.state+fsrs.due], introducedAt",
   });
+  // Version 4 (spec decision #56): the key uses canonical pinyin. Recompute it; the unique index
+  // fails the upgrade loudly if two cards would merge (none do in the HSK data).
+  db.version(4)
+    .stores({})
+    .upgrade((tx) =>
+      tx
+        .table("cards")
+        .toCollection()
+        .modify((c: Card) => {
+          c.key = cardKey(c.script, c.hanzi, c.pinyin);
+        }),
+    );
   return db;
 }
 

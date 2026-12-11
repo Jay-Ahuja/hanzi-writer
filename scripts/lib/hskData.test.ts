@@ -1,44 +1,9 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildCharacters,
-  buildLevel,
-  englishFrom,
-  normalizePinyin,
-  repairPinyin,
-  type DictEntry,
-} from "./hskData.ts";
+import { buildCharacters, buildLevel, englishFrom, type DictEntry } from "./hskData.ts";
 
 const dict = (s: string, forms: [string, string[]][], t = s): DictEntry => ({
   s,
   f: forms.map(([y, m]) => ({ t, i: { y }, m })),
-});
-
-describe("normalizePinyin", () => {
-  it("trims, collapses spaces and composes tone marks", () => {
-    expect(normalizePinyin("  huí  qu ")).toBe("huí qu");
-    expect(normalizePinyin("nu\u0308")).toBe("nü");
-  });
-});
-
-describe("repairPinyin", () => {
-  it("leaves pinyin that already splits alone", () => {
-    expect(repairPinyin("lǎoshī", 2)).toBe("lǎoshī");
-    expect(repairPinyin("bù kèqì", 3)).toBe("bù kèqì");
-  });
-
-  it("drops a tone digit on erhua", () => {
-    expect(repairPinyin("yīhuìr5", 3)).toBe("yīhuìr");
-  });
-
-  it("adds the fewest apostrophes before a, o, e syllables that make it split", () => {
-    expect(repairPinyin("bǎoān", 2)).toBe("bǎo'ān");
-    expect(repairPinyin("bùdéérzhī", 4)).toBe("bùdé'érzhī");
-    expect(repairPinyin("jiāotóu-jiēěr", 4)).toBe("jiāotóu-jiē'ěr");
-  });
-
-  it("returns the pinyin unchanged (digit dropped) when nothing makes it split", () => {
-    expect(repairPinyin("maxyz", 1)).toBe("maxyz");
-  });
 });
 
 describe("englishFrom", () => {
