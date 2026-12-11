@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { characterInfo } from "../../data/characters.ts";
+import { charactersOf } from "../../domain/card.ts";
 import type { CharacterResult, Grade } from "../../domain/grade.ts";
 import { syllables, toneOf } from "../../domain/pinyin.ts";
 import type { Card } from "../../db/db.ts";
@@ -28,7 +29,7 @@ function describe(result: CharacterResult): string {
  * also continues as Good when tapped anywhere outside a button (spec decision #26, #44).
  */
 export function ResultScreen({ card, characters, proposed, saving, onGrade }: Props) {
-  const chars = Array.from(card.hanzi);
+  const chars = charactersOf(card.hanzi);
   const split = syllables(card.pinyin, chars.length);
   const clean = proposed === "good";
   const proposedButton = useRef<HTMLButtonElement>(null);

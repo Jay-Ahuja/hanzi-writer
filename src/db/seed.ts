@@ -1,4 +1,4 @@
-import { createEmptyCard } from "ts-fsrs";
+import { newCard } from "../domain/card.ts";
 import { newId, type Card, type Deck, type HanziDb } from "./db.ts";
 
 export const SAMPLE_DECK_NAME = "HSK 1 sample";
@@ -31,15 +31,9 @@ export async function seed(db: HanziDb, now: Date = new Date()): Promise<void> {
     createdAt: now,
   };
   // New words, all due now, staggered by a second so they come up in list order.
-  const cards: Card[] = SAMPLE_WORDS.map((w, i) => ({
-    ...w,
-    id: newId(),
-    key: `${deck.script}|${w.hanzi}|${w.pinyin}`,
-    script: deck.script,
-    fsrs: createEmptyCard(new Date(now.getTime() - (SAMPLE_WORDS.length - i) * 1000)),
-    introducedAt: null,
-    createdAt: now,
-  }));
+  const cards: Card[] = SAMPLE_WORDS.map((w, i) =>
+    newCard({ ...w, script: deck.script }, now, new Date(now.getTime() - (SAMPLE_WORDS.length - i) * 1000)),
+  );
   await db.transaction("rw", db.tables, async () => {
     await Promise.all(db.tables.map((t) => t.clear()));
     await db.decks.add(deck);

@@ -1,4 +1,5 @@
 import { fsrs, Rating, type Grade as FsrsGrade } from "ts-fsrs";
+import { charactersOf } from "../domain/card.ts";
 import { proposeGrade, type CharacterResult, type Grade } from "../domain/grade.ts";
 import { newId, type HanziDb, type ReviewLog } from "./db.ts";
 
@@ -27,7 +28,7 @@ export async function saveReview(
   return db.transaction("rw", db.cards, db.reviewLogs, async () => {
     const card = await db.cards.get(cardId);
     if (!card) throw new Error(`Card ${cardId} not found`);
-    const length = Array.from(card.hanzi).length;
+    const length = charactersOf(card.hanzi).length;
     if (characters.length !== length) {
       throw new Error(`Expected ${length} characters for ${card.hanzi}, got ${characters.length}`);
     }

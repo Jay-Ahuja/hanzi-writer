@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { HanziDb } from "../../db/db.ts";
 import type { DueCard } from "../../domain/queue.ts";
 import type { CharacterResult } from "../../domain/grade.ts";
+import { charactersOf } from "../../domain/card.ts";
 import { CharacterQuiz } from "./CharacterQuiz.tsx";
 import { ResultScreen } from "./ResultScreen.tsx";
 import type { Summary } from "../../domain/session.ts";
@@ -138,7 +139,7 @@ function WordWriting({
   onExit,
 }: WordProps) {
   const { card, deck } = current;
-  const chars = Array.from(card.hanzi);
+  const chars = charactersOf(card.hanzi);
   const [done, setDone] = useState<CharacterResult[]>([]);
   const index = done.length;
   const showEnglish = deck.promptMode !== "pinyin";
