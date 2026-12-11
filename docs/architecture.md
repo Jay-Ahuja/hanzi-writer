@@ -45,6 +45,10 @@ Framework or library behaviour that surprised us. Read before UI or framework wo
 - `npm run db:seed` runs `.mts`/`.ts` with plain `node` (Node 22.18+ type stripping). Code that Node imports must use erasable TS only (no enums, namespaces or parameter properties); `erasableSyntaxOnly` enforces it. Imports need explicit `.ts` extensions.
 - The app's data lives in the browser, so `db:seed` can't fill "the" database from Node: it proves the seed on a fresh `fake-indexeddb`. To get sample data in the app, open `/?seed` on the dev server.
 - `@types/node` must match the pinned runtime (22), not the newest major the scaffold picked.
+- Hanzi Writer 3.7 listens to **mouse and touch events**, not pointer events, and maps clicks through the SVG's screen CTM. Playwright `page.mouse` strokes along Make Me a Hanzi medians are accepted (`e2e/strokes.ts` mirrors its Positioner: x 0..1024, y −124..900, y up).
+- Hanzi Writer doesn't remove a rejected stroke's `<path>`: it fades it to `opacity="0"` and removes it later. Assert visibility, not element count.
+- Hanzi Writer's `quiz()` promise never settles when stroke data fails to load; use `onLoadCharDataError`.
+- oxlint `react(refs)` rejects writing `ref.current` during render; keep latest callbacks in a ref from `useLayoutEffect`.
 
 ## Assumptions
 
@@ -56,6 +60,9 @@ True today, will break later. /handoff raises these when the next step crosses o
 - Stroke data and dictionary are served same-origin as static files. Breaks at: moving them to a CDN without CORS.
 - Data licences (Make Me a Hanzi: Arphic/LGPL; CC-CEDICT: CC BY-SA) are fine for a free personal app with attribution. Breaks at: public or paid release.
 - The context-note script needs an API key in a local .env, only when it is run. Breaks at: running it in CI.
+- **Unverified:** Hanzi Writer's touch handling works with finger and Apple Pencil on a real iPad/iPhone (Safari), with no scrolling or zoom over the grid. Only desktop Chromium mouse input has been tested. Breaks at: first real-device session; check before milestone 7.
+- Stroke data exists only for the 10 seed characters (copied from `hanzi-writer-data`, Arphic licence in `public/strokes/ARPHICPL.TXT`). Breaks at: any other word. Milestone 3 replaces it with the data pipeline.
+- "Due" is `fsrs.due <= now`, not the 4 am study day yet. Breaks at: milestone 3 (AC9).
 
 ## Decisions
 
@@ -63,4 +70,6 @@ One line each: date, decision, why. Only decisions worth remembering.
 
 - 2026-12-10: Vite + React + TS + Dexie + ts-fsrs + Hanzi Writer + vite-plugin-pwa (spec decision #20). Static offline PWA, no server.
 - 2026-12-10: Kept the scaffold's oxlint instead of adding ESLint: it's the official create-vite default, fast, and covers React hooks rules.
+- 2026-12-10: Card keeps its FSRS state as one nested `fsrs` object, exactly ts-fsrs's `Card` (indexed as `fsrs.due`), rather than the spec's flattened field list: no mapping code, and ReviewLog.before is the same shape for undo.
+- 2026-12-10: A grade is saved as soon as the last character is written (milestone 1 has no result screen); card update and ReviewLog share one Dexie transaction.
 - 2026-12-10: E2E harness translated from the Next.js + SQLite reference: "fresh temp database per run" becomes a fresh IndexedDB per browser context, plus an automatic fixture that resets it through the app's own code (`window.__e2e`, in a separate `dist-e2e` build).

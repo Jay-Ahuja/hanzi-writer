@@ -176,12 +176,12 @@ Deletion: deleting a deck deletes its DeckCards, then any card with no DeckCard 
 
 ## Acceptance criteria
 
-- [ ] AC1: Given a due card for 老师, drawing the correct strokes of 老 then 师 completes the word, with each completed character shown in its slot. [e2e]
-- [ ] AC2: A wrong stroke is rejected, not kept on the grid, and counted as a mistake for that character. [e2e]
+- [x] AC1: Given a due card for 老师, drawing the correct strokes of 老 then 师 completes the word, with each completed character shown in its slot. [e2e]
+- [x] AC2: A wrong stroke is rejected, not kept on the grid, and counted as a mistake for that character. [e2e]
 - [ ] AC3: After 3 mistakes on the same stroke, that stroke's outline is shown as a hint. [e2e]
-- [ ] AC4: Proposed grade: no mistakes and no hints → Good; mistakes, no hints → Hard; any hint or reveal → Again; the worst character decides. [unit]
+- [x] AC4: Proposed grade: no mistakes and no hints → Good; mistakes, no hints → Hard; any hint or reveal → Again; the worst character decides. [unit]
 - [ ] AC5: A clean word shows a brief result with Good and continues on tap; a word with mistakes shows four grade buttons with the proposed one highlighted, and tapping another saves that grade with overridden=true. [e2e]
-- [ ] AC6: Grading a card updates its FSRS state via ts-fsrs and writes a ReviewLog; reloading the page keeps the new due date. [unit + e2e]
+- [x] AC6: Grading a card updates its FSRS state via ts-fsrs and writes a ReviewLog; reloading the page keeps the new due date. [unit + e2e]
 - [ ] AC7: Undo restores the previous FSRS state and removes the log entry. [unit]
 - [ ] AC8: Cards graded Again reappear later in the same session. [unit]
 - [ ] AC9: Study day: at 23:00 a card due at 03:00 the next morning counts as due today; at 02:00 the new-per-day count still belongs to the previous day; at 04:00 it resets. [unit]
