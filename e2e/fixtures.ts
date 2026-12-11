@@ -1,12 +1,16 @@
 import { test as base, expect } from "@playwright/test";
 import type { E2eDump } from "../src/dev/testHooks.ts";
+import type { SeedOptions } from "../src/db/seed.ts";
 
 /** Data helpers that run inside the page, through the app's own Dexie schema (src/dev/testHooks.ts). */
 export interface Db {
-  seed(): Promise<void>;
+  /** Sample deck of 5 new words, or with `{ reviews: true }` 5 learned words due for review. */
+  seed(options?: SeedOptions): Promise<void>;
   reset(): Promise<void>;
   /** Saved cards and review logs, read through the app's own schema. */
   dump(): Promise<E2eDump>;
+  /** Review logs written in the last day: this session's, not the week-old ones `seed({ reviews: true })` adds. */
+  sessionLogs(): Promise<E2eDump["reviewLogs"]>;
   /** Delete one card by its word, behind the app's back. */
   deleteCard(hanzi: string): Promise<void>;
   /** Put back a card removed by deleteCard. */
@@ -51,9 +55,15 @@ export const test = base.extend<{ db: Db; consoleErrors: string[] }>({
       await ready();
       await page.evaluate(() => window.__e2e!.reset());
       await provide({
-        seed: async () => (await ready(), page.evaluate(() => window.__e2e!.seed())),
+        seed: async (options) => (await ready(), page.evaluate((o) => window.__e2e!.seed(o), options)),
         reset: async () => (await ready(), page.evaluate(() => window.__e2e!.reset())),
         dump: async () => (await ready(), page.evaluate(() => window.__e2e!.dump())),
+        sessionLogs: async () => {
+          await ready();
+          const { reviewLogs } = await page.evaluate(() => window.__e2e!.dump());
+          const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+          return reviewLogs.filter((l) => new Date(l.reviewedAt).getTime() > dayAgo);
+        },
         deleteCard: async (hanzi) => (
           await ready(),
           page.evaluate((h) => window.__e2e!.deleteCard(h), hanzi)

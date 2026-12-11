@@ -13,9 +13,9 @@ const VIEWPORTS = {
 for (const [name, viewport] of Object.entries(VIEWPORTS)) {
   test(`home and writing screen fit a ${name} viewport`, async ({ page, db }) => {
     await page.setViewportSize(viewport);
-    await db.seed();
+    await db.seed({ reviews: true });
     await page.goto("/");
-    await expect(page.getByText("0 due · 5 new", { exact: true })).toBeVisible();
+    await expect(page.getByText("5 due · 0 new", { exact: true })).toBeVisible();
     await page.screenshot({ path: `test-results/screenshots/home-${name}.png` });
 
     await page.getByRole("button", { name: "Study", exact: true }).click();

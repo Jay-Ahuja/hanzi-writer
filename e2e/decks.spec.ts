@@ -67,7 +67,7 @@ test("a traditional HSK deck makes separate cards and expects traditional stroke
 });
 
 test("studying one deck shows only its words, from that deck", async ({ page, db }) => {
-  await db.seed();
+  await db.seed({ reviews: true });
   await page.goto("/");
   await addHskDeck(page, "HSK 1", "Simplified");
   await expect(decks(page).getByRole("listitem")).toHaveCount(2);
@@ -81,7 +81,7 @@ test("prompt mode per deck: both, English with its context note only, pinyin onl
   page,
   db,
 }) => {
-  await db.seed();
+  await db.seed({ reviews: true });
   await db.setContextNote("老师", "(at school)");
   await page.goto("/");
   const mode = page.getByLabel("Prompt for HSK 1 sample");

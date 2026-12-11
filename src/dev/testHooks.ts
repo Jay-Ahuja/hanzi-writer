@@ -1,5 +1,5 @@
 import type { Card, HanziDb, ReviewLog } from "../db/db.ts";
-import { reset, seed } from "../db/seed.ts";
+import { reset, seed, type SeedOptions } from "../db/seed.ts";
 
 /** A snapshot of saved data, with dates as ISO strings so it survives page.evaluate. */
 export interface E2eDump {
@@ -18,7 +18,7 @@ export interface E2eDump {
 
 /** Hooks e2e tests call through `window.__e2e`. Only bundled in dev and e2e builds. */
 export interface E2eHooks {
-  seed(): Promise<void>;
+  seed(options?: SeedOptions): Promise<void>;
   reset(): Promise<void>;
   dump(): Promise<E2eDump>;
   /** Delete a card (by its word) behind the app's back, to make the next save fail. */
@@ -63,7 +63,7 @@ async function dump(db: HanziDb): Promise<E2eDump> {
 export async function installTestHooks(db: HanziDb): Promise<void> {
   const deleted = new Map<string, Card>();
   window.__e2e = {
-    seed: () => seed(db),
+    seed: (options) => seed(db, new Date(), options),
     reset: () => reset(db),
     dump: () => dump(db),
     deleteCard: async (hanzi) => {

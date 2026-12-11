@@ -46,7 +46,7 @@ test("3 mistakes on the same stroke show that stroke as a hint, and the word is 
   page,
   db,
 }) => {
-  await db.seed();
+  await db.seed({ reviews: true });
   await startStudy(page);
   await expect(grid(page)).toHaveAttribute("data-ready", "true");
 
@@ -68,7 +68,7 @@ test("3 mistakes on the same stroke show that stroke as a hint, and the word is 
 });
 
 test("Hint shows the next stroke's outline and makes the proposed grade Again", async ({ page, db }) => {
-  await db.seed();
+  await db.seed({ reviews: true });
   await startStudy(page);
   await expect(grid(page)).toHaveAttribute("data-ready", "true");
   await drawStroke(page, grid(page), medians("老")[0]);
@@ -91,7 +91,7 @@ test("Reveal animates the character, then the learner traces it over the outline
   page,
   db,
 }) => {
-  await db.seed();
+  await db.seed({ reviews: true });
   await startStudy(page);
   await expect(grid(page)).toHaveAttribute("data-ready", "true");
   expect(await visibleStrokes(grid(page), OUTLINE_RGB)).toBe(0);
@@ -121,7 +121,7 @@ test("a clean word shows a result with Good proposed and saves Good when tapped 
   page,
   db,
 }) => {
-  await db.seed();
+  await db.seed({ reviews: true });
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
@@ -129,12 +129,12 @@ test("a clean word shows a result with Good proposed and saves Good when tapped 
   await expectProposed(page, "Good");
   await expect(gradeButton(page, "Good")).toBeFocused();
   await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
-  expect((await db.dump()).reviewLogs).toEqual([]); // nothing saved until confirmed
+  expect(await db.sessionLogs()).toEqual([]); // nothing saved until confirmed
 
   await page.mouse.click(5, 5); // the page's corner, outside the result section and any button
   await expect(page.getByRole("status")).toHaveText("老师: Good");
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
-  expect((await db.dump()).reviewLogs).toEqual([
+  expect(await db.sessionLogs()).toEqual([
     expect.objectContaining({ proposedGrade: "good", finalGrade: "good", overridden: false }),
   ]);
 });
@@ -143,7 +143,7 @@ test("a word with mistakes shows four grades with Hard proposed; tapping Good sa
   page,
   db,
 }) => {
-  await db.seed();
+  await db.seed({ reviews: true });
   await startStudy(page);
   await expect(grid(page)).toHaveAttribute("data-ready", "true");
   await mistake(page, 1);
@@ -158,12 +158,12 @@ test("a word with mistakes shows four grades with Hard proposed; tapping Good sa
   await result(page).getByText("teacher", { exact: true }).click();
   await page.mouse.click(5, 5);
   await expect(result(page)).toBeVisible();
-  expect((await db.dump()).reviewLogs).toEqual([]);
+  expect(await db.sessionLogs()).toEqual([]);
 
   await gradeButton(page, "Good").click();
   await expect(page.getByRole("status")).toHaveText("老师: Good");
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
-  expect((await db.dump()).reviewLogs).toEqual([
+  expect(await db.sessionLogs()).toEqual([
     expect.objectContaining({
       proposedGrade: "hard",
       finalGrade: "good",
@@ -177,7 +177,7 @@ test("the result screen shows tone-coloured pinyin, a replay per character, and 
   page,
   db,
 }) => {
-  await db.seed();
+  await db.seed({ reviews: true });
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
@@ -216,14 +216,14 @@ test("the result screen shows tone-coloured pinyin, a replay per character, and 
 
   // Replaying didn't confirm the grade.
   await expect(r).toBeVisible();
-  expect((await db.dump()).reviewLogs).toEqual([]);
+  expect(await db.sessionLogs()).toEqual([]);
 });
 
 test("Undo on the next card restores the schedule, removes the log and returns to the result screen", async ({
   page,
   db,
 }) => {
-  await db.seed();
+  await db.seed({ reviews: true });
   await startStudy(page);
   const before = (await db.dump()).cards.find((c) => c.hanzi === "老师")!;
   await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0); // nothing to undo yet
@@ -231,7 +231,7 @@ test("Undo on the next card restores the schedule, removes the log and returns t
   await writeCharacter(page, grid(page), "师");
   await gradeButton(page, "Good").click();
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
-  expect((await db.dump()).reviewLogs).toHaveLength(1);
+  expect(await db.sessionLogs()).toHaveLength(1);
 
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(result(page)).toBeVisible();
@@ -239,44 +239,43 @@ test("Undo on the next card restores the schedule, removes the log and returns t
   await expectProposed(page, "Good");
   await expect(page.getByText("1 / 5")).toBeVisible();
   const undone = await db.dump();
-  expect(undone.reviewLogs).toEqual([]);
+  expect(await db.sessionLogs()).toEqual([]);
   const card = undone.cards.find((c) => c.hanzi === "老师")!;
-  expect(card).toMatchObject({ due: before.due, reps: 0, introducedAt: null });
+  // Back as seeded: still introduced (by its earlier review), due now again.
+  expect(card).toMatchObject({ due: before.due, reps: before.reps, introducedAt: before.introducedAt });
 
   // Grade again, differently; only one level of undo.
   await gradeButton(page, "Easy").click();
   await expect(page.getByRole("status")).toHaveText("老师: Easy");
-  expect((await db.dump()).reviewLogs).toEqual([
-    expect.objectContaining({ finalGrade: "easy", overridden: true }),
-  ]);
+  expect(await db.sessionLogs()).toEqual([expect.objectContaining({ finalGrade: "easy", overridden: true })]);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(result(page)).toBeVisible();
   await gradeButton(page, "Good").click();
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
-  // Undone reviews don't count: one review saved, 老师 back in a learning step.
-  await expect(page.getByText("2 / 6")).toBeVisible();
+  // Undone reviews don't count: one review saved, 老师 scheduled days ahead.
+  await expect(page.getByText("2 / 5")).toBeVisible();
 });
 
 test("Undo at session end returns to the last word's result screen", async ({ page, db }) => {
-  await db.seed();
+  await db.seed({ reviews: true });
   for (const w of ["学生", "你好", "中国", "谢谢"]) await db.deleteCard(w);
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
-  await gradeButton(page, "Easy").click(); // Easy graduates: no learning step to come back for
+  await gradeButton(page, "Easy").click(); // days ahead: nothing comes back today
   await expect(page.getByRole("heading", { name: "All done for now" })).toBeVisible();
   await expect(page.getByText("1 word reviewed, 0 graded Again.")).toBeVisible();
 
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(result(page).getByRole("heading", { level: 1 })).toHaveText("老师");
-  expect((await db.dump()).reviewLogs).toEqual([]);
+  expect(await db.sessionLogs()).toEqual([]);
 });
 
 test("a save that fails keeps the result screen with a message, and choosing a grade again saves it", async ({
   page,
   db,
 }) => {
-  await db.seed();
+  await db.seed({ reviews: true });
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
@@ -288,23 +287,21 @@ test("a save that fails keeps the result screen with a message, and choosing a g
   await expect(gradeButton(page, "Good")).toBeEnabled();
   await expect(gradeButton(page, "Good")).toBeFocused();
   await expect(page.locator("[aria-busy=true]")).toHaveCount(0);
-  expect((await db.dump()).reviewLogs).toEqual([]);
+  expect(await db.sessionLogs()).toEqual([]);
 
   await db.restoreCard("老师");
   await gradeButton(page, "Good").click();
   await expect(page.getByRole("status")).toHaveText("老师: Good");
   await expect(failed).toBeHidden();
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
-  expect((await db.dump()).reviewLogs).toEqual([
-    expect.objectContaining({ mistakes: [0, 0], finalGrade: "good" }),
-  ]);
+  expect(await db.sessionLogs()).toEqual([expect.objectContaining({ mistakes: [0, 0], finalGrade: "good" })]);
 });
 
 test("an undo that fails stays on the current word with a message, and Undo again succeeds", async ({
   page,
   db,
 }) => {
-  await db.seed();
+  await db.seed({ reviews: true });
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
@@ -315,26 +312,26 @@ test("an undo that fails stays on the current word with a message, and Undo agai
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Couldn't undo" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
-  expect((await db.dump()).reviewLogs).toHaveLength(1);
+  expect(await db.sessionLogs()).toHaveLength(1);
 
   await db.restoreCard("老师");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(result(page).getByRole("heading", { level: 1 })).toHaveText("老师");
-  expect((await db.dump()).reviewLogs).toEqual([]);
+  expect(await db.sessionLogs()).toEqual([]);
 });
 
 test("a double tap on a clean result saves one review", async ({ page, db }) => {
-  await db.seed();
+  await db.seed({ reviews: true });
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
   await result(page).getByText("teacher", { exact: true }).dblclick();
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
-  expect((await db.dump()).reviewLogs).toHaveLength(1);
+  expect(await db.sessionLogs()).toHaveLength(1);
 });
 
 test("a double tap on Undo undoes once, with no error", async ({ page, db, consoleErrors }) => {
-  await db.seed();
+  await db.seed({ reviews: true });
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
@@ -344,7 +341,7 @@ test("a double tap on Undo undoes once, with no error", async ({ page, db, conso
   await expect(result(page).getByRole("heading", { level: 1 })).toHaveText("老师");
   await expect(page.getByRole("status")).toHaveText("Undone: 老师");
   await expect(page.getByRole("alert").filter({ hasText: "Couldn't undo" })).toHaveCount(0);
-  expect((await db.dump()).reviewLogs).toEqual([]);
+  expect(await db.sessionLogs()).toEqual([]);
   expect(consoleErrors).toEqual([]);
 });
 
@@ -353,7 +350,7 @@ test("Hint and Reveal are off while a finished character pauses on the grid", as
   db,
   consoleErrors,
 }) => {
-  await db.seed();
+  await db.seed({ reviews: true });
   await startStudy(page);
   const strokes = medians("老");
   await writeCharacter(page, grid(page), "老", { to: strokes.length - 1 });
@@ -373,12 +370,12 @@ test("Hint and Reveal are off while a finished character pauses on the grid", as
 });
 
 test("the summary counts each word once, every review, and reviews graded Again", async ({ page, db }) => {
-  await db.seed();
+  await db.seed({ reviews: true });
   for (const w of ["学生", "你好", "中国", "谢谢"]) await db.deleteCard(w);
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
-  await gradeButton(page, "Again").click(); // override: comes back in a minute, pulled forward
+  await gradeButton(page, "Again").click(); // override: relearning in 10 minutes, pulled forward
   await expect(page.getByText("2 / 2")).toBeVisible();
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
