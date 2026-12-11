@@ -24,7 +24,9 @@ Milestone 2 (2026-12-11), AC3, AC5, AC7, AC8, AC18: hints, reveal, result screen
 - Character breakdown data is a stand-in for the 10 seed characters (`src/data/characters.ts`).
 - Tests: 40 unit, 24 e2e (runner counts). Try it: `npm run dev`, open `/?seed`, then reload `/` and press Study.
 
-Refactor (2026-12-11), architecture review #1: one study-queue module. `dueQueue` (pure, `src/domain/queue.ts`) decides what is due; `loadDueQueue` and `homeSummary` (`src/db/queue.ts`) read it for the session and home, with deck links in one query instead of one per due card. `reviews.ts` now only saves and undoes reviews. Behaviour unchanged. Tests: 54 unit, 24 e2e (runner counts).
+Refactor (2026-12-11), architecture review #1: one study-queue module. `dueQueue` (pure, `src/domain/queue.ts`) decides what is due; `loadDueQueue` and `homeSummary` (`src/db/queue.ts`) read it for the session and home, with deck links in one query instead of one per due card. `reviews.ts` now only saves and undoes reviews. Behaviour unchanged.
+
+Refactor (2026-12-11), architecture review #2: session bookkeeping (position and total, summary, undo, skipped words) is a pure, immutable module, `src/domain/session.ts`; `useStudySession` keeps only I/O, React state and the `busy` guard. Behaviour unchanged. Tests: 65 unit, 24 e2e (runner counts).
 
 ## In progress
 
@@ -36,7 +38,7 @@ Refactor (2026-12-11), architecture review #1: one study-queue module. `dueQueue
 
 ## Next step
 
-Optionally first `/build refactor: session bookkeeping` (docs/reviews/architecture-2026-12-11.md #2), which milestone 3 also leans on. Then `/build docs/specs/01-handwriting-srs.md milestone 3`: the HSK 3.0 data pipeline and decks, study day, queue builder and prompt modes (AC9, AC10, AC12, AC13, AC21). Study day, new-per-day and reviews-before-new go into `dueQueue` (`src/domain/queue.ts`). It replaces the stand-in character data in `src/data/characters.ts` and the seed-only stroke files. Its pinyin must split with `syllables()` (apostrophes before vowel-initial syllables), or tone colours fall back to plain text. Before it, consider `/polish` for the writing and result screens.
+`/build docs/specs/01-handwriting-srs.md milestone 3`: the HSK 3.0 data pipeline and decks, study day, queue builder and prompt modes (AC9, AC10, AC12, AC13, AC21). Study day, new-per-day and reviews-before-new go into `dueQueue` (`src/domain/queue.ts`); session counts (e.g. new words introduced today) go into `src/domain/session.ts`. Review #4 (`domain/card.ts`: card key, characters, new card) fits at the start of its data pipeline. It replaces the stand-in character data in `src/data/characters.ts` and the seed-only stroke files. Its pinyin must split with `syllables()` (apostrophes before vowel-initial syllables), or tone colours fall back to plain text. Before it, consider `/polish` for the writing and result screens.
 
 ## Maintenance
 

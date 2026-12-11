@@ -21,7 +21,7 @@ Example: Next.js (App Router) + TypeScript + Tailwind + shadcn/ui, Postgres via 
 - `src/App.tsx`: app shell (home for now).
 - `src/components/`: presentational UI (no data access).
 - `src/features/<flow>/`: screens and their hooks (writing, home, decks, …).
-- `src/domain/`: pure logic (grading, pinyin, the due queue in `queue.ts`; later study day and new-per-day), unit-tested without a browser.
+- `src/domain/`: pure logic (grading, pinyin, the due queue in `queue.ts`, session bookkeeping in `session.ts`; later study day and new-per-day), unit-tested without a browser.
 - `src/db/`: Dexie schema (`db.ts`), repositories (`reviews.ts` saves and undoes reviews; `queue.ts` loads the due queue and home's summary), sample data (`seed.ts`).
 - `src/dev/testHooks.ts`: `window.__e2e` (seed/reset) and the `/?seed` dev shortcut. Only bundled when `import.meta.env.DEV` or `VITE_E2E=1`.
 - `e2e/`: Playwright specs, `fixtures.ts` (automatic db reset + console-error check), `teardown.ts`.
@@ -91,4 +91,5 @@ One line each: date, decision, why. Only decisions worth remembering.
 - 2026-12-10: A grade is saved as soon as the last character is written (milestone 1 has no result screen); card update and ReviewLog share one Dexie transaction.
 - 2026-12-11: From milestone 2, nothing is saved until the learner confirms a grade on the result screen. Undo deletes the log and restores `ReviewLog.before` in one transaction, and only the card's latest review can be undone.
 - 2026-12-11: What is due is decided in one pure function, `dueQueue` (`src/domain/queue.ts`), fed by `loadDueQueue`; both the session and home use it. A card in several active decks is studied from the first by deck id. Milestone 3 adds study day, new-per-day and reviews-before-new there (architecture review 2026-12-11, #1).
+- 2026-12-11: Session bookkeeping (position, summary, undo, skipped words) is a pure immutable module, `src/domain/session.ts`; React hooks hold only I/O and state (architecture review 2026-12-11, #2). Avoid ES2023 array methods newer than Safari 15.4 (`toSpliced`, `toSorted`) in app code: iPad Safari is a target.
 - 2026-12-10: E2E harness translated from the Next.js + SQLite reference: "fresh temp database per run" becomes a fresh IndexedDB per browser context, plus an automatic fixture that resets it through the app's own code (`window.__e2e`, in a separate `dist-e2e` build).
