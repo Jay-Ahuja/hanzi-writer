@@ -21,8 +21,8 @@ Example: Next.js (App Router) + TypeScript + Tailwind + shadcn/ui, Postgres via 
 - `src/App.tsx`: app shell (home for now).
 - `src/components/`: presentational UI (no data access).
 - `src/features/<flow>/`: screens and their hooks (writing, home, decks, …).
-- `src/domain/`: pure logic (grading, study day, queue builder), unit-tested without a browser.
-- `src/db/`: Dexie schema (`db.ts`), repositories, sample data (`seed.ts`).
+- `src/domain/`: pure logic (grading, pinyin, the due queue in `queue.ts`; later study day and new-per-day), unit-tested without a browser.
+- `src/db/`: Dexie schema (`db.ts`), repositories (`reviews.ts` saves and undoes reviews; `queue.ts` loads the due queue and home's summary), sample data (`seed.ts`).
 - `src/dev/testHooks.ts`: `window.__e2e` (seed/reset) and the `/?seed` dev shortcut. Only bundled when `import.meta.env.DEV` or `VITE_E2E=1`.
 - `e2e/`: Playwright specs, `fixtures.ts` (automatic db reset + console-error check), `teardown.ts`.
 - `scripts/`: Node scripts (`seed.mts`; later the HSK/CC-CEDICT data build and the context-note generator).
@@ -59,6 +59,7 @@ Framework or library behaviour that surprised us. Read before UI or framework wo
 - Hanzi Writer's `animateCharacter()` cancels a running quiz, and `quiz()` restarts its mistake count. Reveal restarts the quiz afterwards, so `CharacterQuiz` counts mistakes itself.
 - A Hanzi Writer with `showOutline` draws every stroke twice (outline + character). Count the character's strokes as all visible paths minus `OUTLINE_RGB` ones.
 - `/?seed` on the dev server can render home before the seed transaction finishes; reload `/` if home shows no decks.
+- Dexie `db.transaction(mode, db.deckCards, …)` fails to typecheck: `EntityTable<DeckCard>` has no key type, so its hooks are typed `never`. Pass table names instead (`["cards", "deckCards", "decks"]`).
 
 ## Assumptions
 
@@ -78,7 +79,7 @@ True today, will break later. /handoff raises these when the next step crosses o
 - `syllables()` needs standard pinyin with tone marks and apostrophes before a, o, e syllables inside a word (erhua "r" for 儿 is handled); anything else shows uncoloured. Breaks at: milestone 3 if the HSK list or CC-CEDICT gives numbered or apostrophe-less pinyin (convert at build time).
 - Undo is one level, held in memory: leaving the session or reloading drops it.
 - Undo's "latest review of this card" check sorts by `reviewedAt` from the device clock. Breaks at: a clock change mid-session, or importing logs from a device with clock skew (milestone 7).
-- `nextDueCard`/`countDue` load every due card (now as full objects, plus learning cards in the learn-ahead window) and query `deckCards` one card at a time, on every word load. New cards are due from creation, so with all HSK decks active that is ~11k reads per word. Breaks at: milestone 3 with HSK decks, or thousands of due cards after a break; the queue builder must count with an index or a cached session queue.
+- `loadDueQueue` (`src/db/queue.ts`) reads every candidate card (due, plus learning cards in the learn-ahead window) as full objects, their links in one `anyOf` query and all decks, once per word load. New cards are due from creation, so with all HSK decks active that is still ~11k card objects per word (no longer ~11k queries). Breaks at: milestone 3 with HSK decks; new-per-day limits will shrink the candidates, or the session should hold its queue instead of reloading it.
 
 ## Decisions
 
@@ -89,4 +90,5 @@ One line each: date, decision, why. Only decisions worth remembering.
 - 2026-12-10: Card keeps its FSRS state as one nested `fsrs` object, exactly ts-fsrs's `Card` (indexed as `fsrs.due`), rather than the spec's flattened field list: no mapping code, and ReviewLog.before is the same shape for undo.
 - 2026-12-10: A grade is saved as soon as the last character is written (milestone 1 has no result screen); card update and ReviewLog share one Dexie transaction.
 - 2026-12-11: From milestone 2, nothing is saved until the learner confirms a grade on the result screen. Undo deletes the log and restores `ReviewLog.before` in one transaction, and only the card's latest review can be undone.
+- 2026-12-11: What is due is decided in one pure function, `dueQueue` (`src/domain/queue.ts`), fed by `loadDueQueue`; both the session and home use it. A card in several active decks is studied from the first by deck id. Milestone 3 adds study day, new-per-day and reviews-before-new there (architecture review 2026-12-11, #1).
 - 2026-12-10: E2E harness translated from the Next.js + SQLite reference: "fresh temp database per run" becomes a fresh IndexedDB per browser context, plus an automatic fixture that resets it through the app's own code (`window.__e2e`, in a separate `dist-e2e` build).
