@@ -41,6 +41,6 @@ Milestone 2 (2026-12-11), AC3, AC5, AC7, AC8, AC18: hints, reveal, result screen
 Written by /retro and /architecture-review when they run. Copied unchanged by /handoff.
 
 - `/retro`: 2026-12-11 after milestone 1 (0c989fa)
-- `/architecture-review`: not run yet
+- `/architecture-review`: 2026-12-11 after milestone 2 (d350a08), [report](reviews/architecture-2026-12-11.md)
 
 ## Last checked
