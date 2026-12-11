@@ -46,4 +46,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-11 after milestone 6 (editing, note pipeline): `npm run check` passed (format, lint with no warnings, typecheck, 295/295 unit tests). `npm run e2e -- --repeat-each=2`: 124/124 passed (62 tests). `npm run data:build` reproduces `public/data/` (11,034 HSK words, 17 overrides, 146,523 dictionary rows, 0 notes).
+2026-12-11 after milestone 6 (editing, note pipeline): `npm run check` passed (format, lint with no warnings, typecheck, 295/295 unit tests). `npm run e2e -- --repeat-each=2`: 124/124 passed (62 tests). `npm run data:build` reproduces `public/data/` (11,034 HSK words, 17 overrides, 146,525 dictionary rows, 0 notes).

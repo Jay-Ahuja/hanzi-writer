@@ -9,7 +9,7 @@ import { DICTIONARY_SHARDS, dictionaryShard, type DictionaryRow } from "../../sr
 import { HSK_LEVELS, type HskWord } from "../../src/domain/hsk.ts";
 import { syllables } from "../../src/domain/pinyin.ts";
 import { noteKey, noteProblem } from "./contextNotes.ts";
-import type { CharacterTable, ContextNotes } from "./hskData.ts";
+import { BRACKETED_READING, type CharacterTable, type ContextNotes } from "./hskData.ts";
 import { OVERRIDES } from "./hskOverrides.ts";
 
 const DATA = resolve(import.meta.dirname, "../../public/data");
@@ -36,7 +36,7 @@ describe.each(levels)("hsk-$n.json", ({ words }) => {
   });
 
   it('never names a reading in its English ("also pr. [qǐ lái]" shows pinyin in English-only mode)', () => {
-    expect(words.filter((w) => w.e.includes("[")).map((w) => `${w.s}: ${w.e}`)).toEqual([]);
+    expect(words.filter((w) => BRACKETED_READING.test(w.e)).map((w) => `${w.s}: ${w.e}`)).toEqual([]);
   });
 
   it("splits every pinyin into one syllable per character (tone colours)", () => {
@@ -134,7 +134,7 @@ describe("cedict/<n>.json", () => {
   it("never shows a character of the word in its own English, nor numbered pinyin from a cross-reference", () => {
     expect(rows.filter(([s, , e, t = s]) => showsAnswer(e, s, t))).toEqual([]);
     expect(rows.filter(([, , e]) => /\p{Script=Han}\[|erhua (variant|form) of/u.test(e))).toEqual([]);
-    expect(rows.filter(([, , e]) => e.includes("[")).slice(0, 5)).toEqual([]);
+    expect(rows.filter(([, , e]) => BRACKETED_READING.test(e)).slice(0, 5)).toEqual([]);
   });
 
   it("splits pinyin into one syllable per character, except vowelless readings (呒 ḿ, 哼 hng) and 儿 r", () => {

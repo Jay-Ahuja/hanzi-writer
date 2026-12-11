@@ -43,10 +43,12 @@ const MAX_MEANINGS = 3;
 
 // "single man (erhua form of 光棍)": a sense that names the word an erhua variant comes from.
 const ERHUA_MENTION = /erhua (?:variant|form) of/;
-// "(Taiwan pr. [hàn])", "(also pr. [wài mian] for this sense)": an aside naming another reading
-// in brackets. Dropped from the sense; a sense still holding "[…]" ("also pr. [qǐ lái]") is
-// dropped whole, since it shows pinyin in an English-only prompt.
-const BRACKETED_ASIDE = /\s*\([^()]*\[[^\]]*\][^()]*\)/g;
+// A reading in square brackets ("[qǐ lái]", "[jue2]"), not literal brackets ("square brackets [ ]").
+export const BRACKETED_READING = /\[[^\]]*\p{L}[^\]]*\]/u;
+// "(Taiwan pr. [hàn])", "(also pr. [wài mian] for this sense)": an aside naming another reading.
+// Dropped from the sense; a sense still naming one ("also pr. [qǐ lái]") is dropped whole, since
+// it shows pinyin in an English-only prompt.
+const BRACKETED_ASIDE = /\s*\([^()]*\[[^\]]*\p{L}[^\]]*\][^()]*\)/gu;
 
 /**
  * CC-CEDICT senses for one reading as one English line: senses split on ";", classifiers,
@@ -59,7 +61,7 @@ export function joinMeanings(meanings: readonly string[], word: readonly string[
   const showsAnswer = (m: string) => ERHUA_MENTION.test(m) || chars.some((c) => m.includes(c));
   const senses = meanings.flatMap((m) => m.split(/;\s*/)).map((m) => m.replace(BRACKETED_ASIDE, "").trim());
   const kept = [
-    ...new Set(senses.filter((m) => m && !UNWANTED.test(m) && !showsAnswer(m) && !m.includes("["))),
+    ...new Set(senses.filter((m) => m && !UNWANTED.test(m) && !showsAnswer(m) && !BRACKETED_READING.test(m))),
   ];
   return kept.slice(0, MAX_MEANINGS).join("; ");
 }

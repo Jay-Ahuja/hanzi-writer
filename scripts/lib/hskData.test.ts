@@ -64,6 +64,8 @@ describe("englishFrom", () => {
     expect(englishFrom("wàimian", waimian)).toBe("outside; surface");
     const jue = dict("嚼", [["jué", ["to chew", "also pr. [jue2]"]]]);
     expect(englishFrom("jué", jue)).toBe("to chew");
+    const brackets = dict("方括号", [["fāng kuò hào", ["square brackets [ ]"]]]);
+    expect(englishFrom("fāng kuò hào", brackets)).toBe("square brackets [ ]");
   });
 
   it("is undefined when no reading matches or the entry is missing", () => {
