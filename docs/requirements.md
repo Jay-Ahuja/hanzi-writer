@@ -23,7 +23,7 @@ Status: from docs/specs/01-handwriting-srs.md (approved 2026-12-10). The spec ho
 - [x] AC8: Cards graded Again reappear later in the same session. [unit]
 - [x] AC9: Study day: at 23:00 a card due at 03:00 the next morning counts as due today; at 02:00 the new-per-day count still belongs to the previous day; at 04:00 it resets. [unit]
 - [x] AC10: Study shows due reviews before new words; new words per deck never exceed that deck's newPerDay for the study day, counting shared cards once. [unit]
-- [ ] AC11: A new word plays the animation, then a trace step, then a from-memory step; only the from-memory step produces a grade. [e2e]
+- [x] AC11: A new word plays the animation, then a trace step, then a from-memory step; only the from-memory step produces a grade. [e2e]
 - [x] AC12: Prompt mode per deck: english+pinyin shows both, english shows English with its context note only, pinyin shows pinyin only. [e2e]
 - [x] AC13: Activating HSK 1 (simplified) creates the deck with its words; home shows its new count. [e2e]
 - [ ] AC14: Pasting words into a new custom deck auto-fills pinyin and English from CC-CEDICT; a multi-reading word asks for a reading; a word with a character lacking stroke data and a Latin line are rejected with reasons. [e2e]

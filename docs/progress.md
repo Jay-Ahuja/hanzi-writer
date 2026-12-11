@@ -42,20 +42,31 @@ Milestone 3 (2026-12-11), AC9, AC10, AC12, AC13, AC21: real HSK 3.0 content, dec
 - The result screen's breakdown uses the real character table, showing the reading that matches the word.
 - Tests: 168 unit (37 of them check the shipped data in `public/data/`), 36 e2e (runner counts). Try it: `npm run dev`, open `/` in a fresh profile (or after clearing site data), press **Start HSK 1**, then **Study**.
 
+Refactor (2026-12-11), architecture review #3: one Hanzi Writer seam, `createWriter` (`src/features/writing/writer.ts`), used by the quiz, the replay and the intro animation. Behaviour unchanged.
+
+Milestone 4 (2026-12-11), AC11: new-word intro.
+
+- A new word's characters each go through three steps, named on the prompt ("New word · Watch the stroke order of 老"): the stroke-order animation plays once over the outline, the learner traces it (no Hint/Reveal, mistakes not counted), then writes it from memory with Hint and Reveal as usual. Only the from-memory results are graded (`src/domain/intro.ts`, `WordWriting`).
+- A new word shows English and pinyin whatever the deck's prompt mode (spec decision #54). Once learned (also when it comes back later in the same session) there is no intro.
+- The grid now leaves 380 px for the rest of the screen, so **Leave session** fits a 1280×720 desktop (it was already cut off there on the review screen).
+- Review-flow e2e tests now seed learned words due for review (`db.seed({ reviews: true })`); intro tests use new words.
+- Tests: 172 unit, 43 e2e (runner counts). Try it: `npm run dev`, open `/?seed` (5 new words), reload `/`, press **Study**.
+
 ## In progress
 
 ## Blockers / known bugs
 
 - Undo stays visible while the next word loads after a skipped word (stroke data failed); pressing it then shows the undone result screen, which the in-flight load overwrites with the next word (position off by one). Pre-existing; for `/debug` (hide Undo during a load, or drop a stale load's result).
 - Grid size is fixed when the session starts (rotating mid-session keeps the old size) and capped at 480 px, leaving space unused on iPad. Resizing remounts the quiz and would lose the current character's mistakes, so it needs care. For `/polish`.
-- No loading spinner in the grid when stroke data takes over 300 ms (spec States section). For `/polish` (or milestone 4 with the Hanzi Writer seam, architecture review #3).
+- No loading spinner in the grid when stroke data takes over 300 ms (spec States section). For `/polish`: `createWriter`'s `loaded` promise is the signal.
+- On a 1280×720 desktop the result screen's **Leave session** is a few pixels below the fold (93 % visible). For `/polish`.
 - About 380 HSK English glosses are long (over 80 characters, straight from CC-CEDICT), 29 fall back to the list's noisier meanings, and 222 come from a reading matched without tones (most are only neutral-tone differences, but a wrong reading like 便宜 biànyí can hide there). For milestone 6 (context notes, editable English); fixes go in `OVERRIDES` in `scripts/lib/hskOverrides.ts`.
 - Character breakdown: when the character table fails to load, the result screen says so but offers no retry (grading still works).
 - Editing a card's English and context note from the result screen (spec States) is not built; it belongs with AC25 (milestone 6).
 
 ## Next step
 
-`/build docs/specs/01-handwriting-srs.md milestone 4`: the new-word intro (animate → trace → write from memory, AC11). Do architecture review #3 (one Hanzi Writer seam, `createWriter`) first or at its start, since the intro is the third writer use; the queue already marks new words (`DueCard.isNew`). Milestones 4, 5 and 6 can run in parallel after 3. Maintenance: `/retro` ran after milestone 3; the last `/architecture-review` was after milestone 2, so consider one after milestone 4.
+`/build docs/specs/01-handwriting-srs.md milestone 5`: custom decks from pasted hanzi with CC-CEDICT auto-fill (AC14, AC15, AC16); mind the card-key pinyin normalisation in Assumptions. Milestone 6 (context notes, editable English) can run in parallel. Maintenance: the last `/architecture-review` was after milestone 2 (its #3 is now done), so run one now, before milestone 5; `/retro` ran after milestone 3.
 
 ## Maintenance
 

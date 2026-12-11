@@ -186,7 +186,7 @@ Deletion: deleting a deck deletes its DeckCards, then any card with no DeckCard 
 - [x] AC8: Cards graded Again reappear later in the same session. [unit]
 - [x] AC9: Study day: at 23:00 a card due at 03:00 the next morning counts as due today; at 02:00 the new-per-day count still belongs to the previous day; at 04:00 it resets. [unit]
 - [x] AC10: Study shows due reviews before new words; new words per deck never exceed that deck's newPerDay for the study day, counting shared cards once. [unit]
-- [ ] AC11: A new word plays the animation, then a trace step, then a from-memory step; only the from-memory step produces a grade. [e2e]
+- [x] AC11: A new word plays the animation, then a trace step, then a from-memory step; only the from-memory step produces a grade. [e2e]
 - [x] AC12: Prompt mode per deck: english+pinyin shows both, english shows English with its context note only, pinyin shows pinyin only. [e2e]
 - [x] AC13: Activating HSK 1 (simplified) creates the deck with its words; home shows its new count. [e2e]
 - [ ] AC14: Pasting words into a new custom deck auto-fills pinyin and English from CC-CEDICT; a multi-reading word asks for a reading; a word with a character lacking stroke data and a Latin line are rejected with reasons. [e2e]
@@ -284,6 +284,8 @@ Tracer bullets: **milestone 1 is the thinnest end-to-end path** (UI â†’ logic â†
 | 51  | Shared new word and limits (AC10) | A new word in several active decks is listed once and uses a new-per-day slot in each; it waits while any of them is full. Words introduced today use slots in every active deck they're in  | Claude                 |
 | 52  | Session order                     | Due reviews (review cards due before 04:00, learning cards due now), then new words, then learning cards in the 20-min learn-ahead window, so a word just learned doesn't come straight back | Claude (refines #38)   |
 | 53  | Prompt mode for HSK decks         | Every deck, HSK included, has a prompt-mode select on home (Flow 4 named only custom decks)                                                                                                  | Claude                 |
+| 54  | Intro prompt                      | A new word shows English (with note) and pinyin during its intro and from-memory step, whatever the deck's prompt mode; the mode applies from its first review                               | Claude (milestone 4)   |
+| 55  | Intro steps                       | The animation plays once over the outline and moves on to tracing by itself; tracing has no Hint/Reveal and its mistakes are not counted; one line on the prompt names the step              | Claude (milestone 4)   |
 
 ## Open questions
 
