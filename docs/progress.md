@@ -73,6 +73,6 @@ Milestone 4 (2026-12-11), AC11: new-word intro.
 Written by /retro and /architecture-review when they run. Copied unchanged by /handoff.
 
 - `/retro`: 2026-12-11 after milestone 3 (cb75656)
-- `/architecture-review`: 2026-12-11 after milestone 2 (d350a08), [report](reviews/architecture-2026-12-11.md)
+- `/architecture-review`: 2026-12-11 after milestone 4 (1aa0c92), [report](reviews/architecture-2026-12-11-m4.md)
 
 ## Last checked
