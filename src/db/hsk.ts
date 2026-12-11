@@ -6,7 +6,7 @@ import { createDeck } from "./decks.ts";
 /**
  * Turn on the built-in deck for an HSK level in one script. The first time, this creates the
  * deck and its words in one transaction: each word becomes a new card, or is linked to the card
- * that already has its key (script|hanzi|pinyin), which keeps its progress. Words whose
+ * that already has its key (`cardKey`), which keeps its progress. Words whose
  * traditional form has no stroke data are not in the traditional deck. After that it only sets
  * the deck active. Two calls at once: IndexedDB runs the transactions one after the other, so
  * the second finds the deck and only activates it.

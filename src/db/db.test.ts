@@ -82,4 +82,30 @@ describe("schema upgrade", () => {
     expect((await db.cards.where("key").equals("simplified|西安|xīān").first())?.id).toBe("c1");
     expect((await db.cards.get("c2"))?.key).toBe("traditional|老師|lǎoshī");
   });
+
+  it("v3 → v4 fails to open, changing nothing, when two cards would get one key", async () => {
+    const name = `test-${crypto.randomUUID()}`;
+    const v3 = new Dexie(name);
+    v3.version(3).stores({
+      decks: "id, kind, active",
+      cards: "id, &key, fsrs.due, [fsrs.state+fsrs.due], introducedAt",
+      deckCards: "[deckId+cardId], deckId, cardId",
+      reviewLogs: "id, cardId, reviewedAt",
+    });
+    const card = { script: "simplified", hanzi: "老师", fsrs: createEmptyCard(new Date()) };
+    await v3.table("cards").bulkAdd([
+      { ...card, id: "c1", key: "simplified|老师|lǎoshī", pinyin: "lǎoshī" },
+      { ...card, id: "c2", key: "simplified|老师|lǎo shī", pinyin: "lǎo shī" },
+    ]);
+    v3.close();
+
+    db = createDb(name);
+    await expect(db.open()).rejects.toThrow();
+    db.close();
+    const after = new Dexie(name);
+    await after.open();
+    expect(after.verno).toBe(3);
+    expect(await after.table("cards").count()).toBe(2);
+    after.close();
+  });
 });

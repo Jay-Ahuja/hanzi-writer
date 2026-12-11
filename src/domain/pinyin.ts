@@ -25,6 +25,9 @@ export function toneOf(syllable: string): Tone {
 const SYLLABLE =
   /^(?:(?:zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])(?:iang|iong|uang|ueng|ang|eng|ong|ian|iao|uai|uan|ai|ei|ao|ou|an|en|er|ia|ie|iu|in|ing|ua|uo|ui|un|ue|a|o|e|i|u)|ang|eng|ai|ao|an|ou|en|er|ei|a|o|e)$/i;
 
+// What separates syllables without being one: spaces, apostrophes (straight, curly, modifier) and hyphens.
+const SEPARATORS = /[\s'‘’ʼ-]+/g;
+
 const bare = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const startsWithVowel = (s: string) => /^[aoe]/i.test(bare(s));
 
@@ -38,7 +41,7 @@ const startsWithVowel = (s: string) => /^[aoe]/i.test(bare(s));
 export function syllables(pinyin: string, count: number): Syllable[] | undefined {
   const letters: string[] = [];
   const runStarts = new Set<number>();
-  for (const run of pinyin.normalize("NFC").split(/[\s'’-]+/)) {
+  for (const run of pinyin.normalize("NFC").split(SEPARATORS)) {
     if (!run) continue;
     runStarts.add(letters.length);
     letters.push(...Array.from(run));
@@ -71,11 +74,7 @@ export function syllables(pinyin: string, count: number): Syllable[] | undefined
  * lowercase, u: as ü, without spaces, apostrophes or hyphens. Tones are kept.
  */
 export function pinyinKey(pinyin: string): string {
-  return pinyin
-    .normalize("NFC")
-    .toLowerCase()
-    .replace(/u:/g, "ü")
-    .replace(/[\s'’-]/g, "");
+  return pinyin.normalize("NFC").toLowerCase().replace(/u:/g, "ü").normalize("NFC").replace(SEPARATORS, "");
 }
 
 /** `pinyinKey` without tone marks, ü written v so it stays apart from u ("nǚ" → "nv"). */
@@ -90,24 +89,30 @@ export function toneless(pinyin: string): string {
 // Combining tone marks by tone number; 5 (neutral) has none.
 const MARK_OF_TONE = ["", "\u0304", "\u0301", "\u030C", "\u0300", ""];
 
-/** Where a syllable takes its tone mark: a or e, else the o of ou, else the last vowel. */
+/**
+ * Where a syllable takes its tone mark: a or e, else the o of ou, else the last vowel; with no
+ * vowel (m2, ng2), the m or n, so those readings keep their tones.
+ */
 function markAt(lower: string): number {
   const ae = lower.search(/[ae]/);
   if (ae >= 0) return ae;
   const ou = lower.indexOf("ou");
   if (ou >= 0) return ou;
   const vowels = [...lower.matchAll(/[iouü]/g)];
-  return vowels.at(-1)?.index ?? -1;
+  return vowels.at(-1)?.index ?? lower.search(/[mn]/);
 }
 
 /**
  * Numbered pinyin (CC-CEDICT's "lao3 shi1", "nu:3") as tone marks ("lǎo shī", "nǚ"), spacing and
- * capitals kept. u: and v become ü; 5 or no digit is the neutral tone (no mark). Text already
+ * capitals kept. u: becomes ü, and so does v after l or n (lv4, nv3); 5 or no digit is the neutral tone (no mark). Text already
  * tone-marked passes through unchanged.
  */
 export function fromNumbered(pinyin: string): string {
   return pinyin.normalize("NFC").replace(/([a-zü:]+)([1-5]?)/giu, (_, letters: string, digit: string) => {
-    const syllable = letters.replace(/u:|v/g, "ü").replace(/U:|V/g, "Ü");
+    const syllable = letters
+      .replace(/u:/g, "ü")
+      .replace(/U:/g, "Ü")
+      .replace(/(?<=[ln])v/gi, (v) => (v === "v" ? "ü" : "Ü"));
     const mark = MARK_OF_TONE[Number(digit || 5)];
     const at = markAt(syllable.toLowerCase());
     if (!mark || at < 0) return syllable;

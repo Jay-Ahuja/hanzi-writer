@@ -40,4 +40,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-11 after canonical pinyin (review m4 #2): `npm run check` passed (format, lint with no warnings, typecheck, 212/212 unit tests). `npm run e2e`: 43/43 passed. `npm run data:build` reproduces `public/data/` unchanged. No other worktrees.
+2026-12-11 after canonical pinyin (review m4 #2): `npm run check` passed (format, lint with no warnings, typecheck, 215/215 unit tests). `npm run e2e`: 43/43 passed. `npm run data:build` reproduces `public/data/` unchanged. No other worktrees.

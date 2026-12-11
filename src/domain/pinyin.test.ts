@@ -85,11 +85,14 @@ describe("pinyinKey", () => {
     expect(pinyinKey("lǎoshī")).toBe(pinyinKey("lǎo shī"));
     expect(pinyinKey("Xī'ān")).toBe(pinyinKey("xī ān"));
     expect(pinyinKey("Xī’ān")).toBe("xīān");
+    expect(pinyinKey("Xī‘ān")).toBe("xīān");
+    expect(pinyinKey("Xīʼān")).toBe("xīān");
     expect(pinyinKey("wúkě-hòufēi")).toBe("wúkěhòufēi");
   });
 
   it("composes tone marks and writes u: as ü", () => {
     expect(pinyinKey("nu\u0308\u030C")).toBe("nǚ");
+    expect(pinyinKey("lu:\u0300")).toBe(pinyinKey("lǜ"));
     expect(pinyinKey("nu:3")).toBe("nü3");
   });
 
@@ -140,6 +143,20 @@ describe("fromNumbered", () => {
   it("keeps capitals (proper nouns)", () => {
     expect(fromNumbered("Zhong1 guo2")).toBe("Zhōng guó");
     expect(fromNumbered("An1 hui1")).toBe("Ān huī");
+  });
+
+  it("marks m or n in syllables without a vowel, so their tones stay apart", () => {
+    expect(fromNumbered("m2")).toBe("ḿ");
+    expect(fromNumbered("ng2")).toBe("ńg");
+    expect(fromNumbered("ng3")).toBe("ňg");
+    expect(pinyinKey(fromNumbered("ng3"))).not.toBe(pinyinKey(fromNumbered("ng4")));
+    expect(fromNumbered("hm5")).toBe("hm");
+  });
+
+  it("reads v as ü only after l or n, leaving other Latin letters alone", () => {
+    expect(fromNumbered("lve4")).toBe("lüè");
+    expect(fromNumbered("DVD")).toBe("DVD");
+    expect(fromNumbered("V ling3")).toBe("V lǐng");
   });
 
   it("leaves tone-marked pinyin as it is", () => {
