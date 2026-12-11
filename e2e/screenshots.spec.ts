@@ -31,5 +31,12 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await writeCharacter(page, grid, "老");
     await expect(page.getByRole("list", { name: "Word" }).getByRole("listitem").first()).toHaveText("老");
     await page.screenshot({ path: `test-results/screenshots/writing-second-char-${name}.png` });
+
+    // Result screen (milestone 2): word, breakdown and the grade buttons fit without scrolling.
+    await writeCharacter(page, grid, "师");
+    const grades = page.getByRole("group", { name: "Grade" });
+    await expect(grades).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Leave session" })).toBeInViewport();
+    await page.screenshot({ path: `test-results/screenshots/result-${name}.png` });
   });
 }

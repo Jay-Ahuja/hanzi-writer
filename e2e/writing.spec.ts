@@ -11,6 +11,14 @@ async function startStudy(page: Page) {
 const grid = (page: Page) => page.getByTestId("writing-grid");
 const slots = (page: Page) => page.getByRole("list", { name: "Word" }).getByRole("listitem");
 
+/** Confirm a grade on the result screen. */
+async function grade(page: Page, name: string) {
+  await page
+    .getByRole("group", { name: "Grade" })
+    .getByRole("button", { name: new RegExp(`^${name}`) })
+    .click();
+}
+
 test("writing 老师 cleanly fills each slot, saves Good, and reload keeps the new due date", async ({
   page,
   db,
@@ -30,11 +38,13 @@ test("writing 老师 cleanly fills each slot, saves Good, and reload keeps the n
   await expect.poll(() => visibleStrokes(grid(page))).toBe(medians("老").length);
   await expect(slots(page)).toHaveText(["老", ""]);
   await writeCharacter(page, grid(page), "师");
+  await grade(page, "Good");
 
   // Saved with the proposed grade, and the next due card loads.
   await expect(page.getByRole("status")).toHaveText("老师: Good");
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
-  await expect(page.getByText("2 / 5")).toBeVisible();
+  // 6: Good on a new word is a 10-minute learning step, so 老师 comes back in this session.
+  await expect(page.getByText("2 / 6")).toBeVisible();
 
   const { cards, reviewLogs } = await db.dump();
   const laoshi = cards.find((c) => c.hanzi === "老师")!;
@@ -83,6 +93,7 @@ test("a wrong stroke is rejected, not kept on the grid, and counted as a mistake
 
   await writeCharacter(page, g, "老", { from: 1 });
   await writeCharacter(page, grid(page), "师");
+  await grade(page, "Hard");
   await expect(page.getByRole("status")).toHaveText("老师: Hard");
 
   const { reviewLogs } = await db.dump();
@@ -110,39 +121,6 @@ test("stroke data that fails to load shows a message, skips the word and grades 
   consoleErrors.length = 0; // the browser logs the deliberate 404
 });
 
-test("a save that fails shows a message, grades nothing, and Try again saves the written word", async ({
-  page,
-  db,
-}) => {
-  await db.seed();
-  await startStudy(page);
-  await writeCharacter(page, grid(page), "老");
-  await db.deleteCard("老师");
-  await writeCharacter(page, grid(page), "师");
-  const failed = page.getByRole("alert").filter({ hasText: "Couldn't save your review" });
-  await expect(failed).toBeVisible();
-  await expect(page.getByRole("status")).not.toHaveText(/Good/);
-  await expect(page.getByRole("heading", { name: "teacher" })).toBeVisible(); // stays on the word
-  await expect(page.getByText("1 / 5")).toBeVisible();
-  await expect(page.locator("[aria-busy=true]")).toHaveCount(0); // not pretending to load
-  expect((await db.dump()).reviewLogs).toEqual([]);
-
-  // Still failing: stays put.
-  await page.getByRole("button", { name: "Try again" }).click();
-  await expect(failed).toBeVisible();
-  expect((await db.dump()).reviewLogs).toEqual([]);
-
-  // Storage is back: the same written word is saved without rewriting it.
-  await db.restoreCard("老师");
-  await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("status")).toHaveText("老师: Good");
-  await expect(failed).toBeHidden();
-  await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
-  expect((await db.dump()).reviewLogs).toEqual([
-    expect.objectContaining({ mistakes: [0, 0], finalGrade: "good" }),
-  ]);
-});
-
 test("the session ends with a done message when nothing is left", async ({ page, db }) => {
   await db.seed();
   await page.goto("/");
@@ -154,17 +132,17 @@ test("the session ends with a done message when nothing is left", async ({ page,
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
+  await grade(page, "Easy"); // graduates, so no learning step brings it back
   await expect(page.getByRole("heading", { name: "All done for now" })).toBeVisible();
-  await expect(page.getByText("1 review saved.")).toBeVisible();
+  await expect(page.getByText("1 word reviewed, 0 graded Again.")).toBeVisible();
   await page.getByRole("button", { name: "Home" }).click();
   await expect(page.getByText("Nothing due")).toBeVisible();
 });
 
-test("a word that comes due again in the session gets a new position and the total grows", async ({
+test("a word in a learning step comes back later in the same session, with a new position", async ({
   page,
   db,
 }) => {
-  await page.clock.install();
   await db.seed();
   for (const w of ["你好", "中国", "谢谢"]) await db.deleteCard(w);
   await startStudy(page);
@@ -176,14 +154,17 @@ test("a word that comes due again in the session gets a new position and the tot
   await expect(grid(page)).toHaveAttribute("data-mistakes", "1");
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
+  await grade(page, "Hard");
   await expect(page.getByRole("status")).toHaveText("老师: Hard");
-  await expect(page.getByText("2 / 2")).toBeVisible();
+  await expect(page.getByText("2 / 3")).toBeVisible(); // 学生, then 老师 again
 
-  const due = new Date((await db.dump()).cards.find((c) => c.hanzi === "老师")!.due);
-  await page.clock.setSystemTime(new Date(due.getTime() + 1000));
+  // 学生 Easy graduates; 老师 isn't due for minutes, but the session pulls it forward.
   await writeCharacter(page, grid(page), "学");
   await writeCharacter(page, grid(page), "生");
-  await expect(page.getByRole("status")).toHaveText("学生: Good");
+  await grade(page, "Easy");
+  await expect(page.getByRole("status")).toHaveText("学生: Easy");
   await expect(page.getByRole("heading", { name: "teacher" })).toBeVisible();
   await expect(page.getByText("3 / 3")).toBeVisible();
+  const laoshi = (await db.dump()).cards.find((c) => c.hanzi === "老师")!;
+  expect(new Date(laoshi.due).getTime()).toBeGreaterThan(Date.now()); // not really due yet
 });

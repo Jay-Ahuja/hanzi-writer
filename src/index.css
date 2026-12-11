@@ -170,11 +170,135 @@ button.primary {
 }
 
 .leave {
+  flex: 1;
+}
+
+/* Hint/Reveal under the grid, and Undo/Leave at the bottom: wide buttons in one row. */
+.quiz-actions,
+.actions {
+  display: flex;
+  gap: 0.75rem;
   width: 100%;
   max-width: 480px;
 }
 
-.grid-finished {
+.quiz-actions button {
+  flex: 1;
+}
+
+/* Tone colours (spec): 1 red, 2 green, 3 blue, 4 purple, neutral grey. */
+.tone-1 {
+  color: #d32f2f;
+}
+.tone-2 {
+  color: #2e7d32;
+}
+.tone-3 {
+  color: #1565c0;
+}
+.tone-4 {
+  color: #7b1fa2;
+}
+.tone-5 {
+  color: #757575;
+}
+
+.study > .prompt-meta {
+  width: 100%;
+}
+
+/* Result screen: word, pinyin, English, breakdown, grades. */
+.result {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: center;
+}
+
+.result-word {
+  margin: 0;
+  font-size: 3rem;
+  letter-spacing: 0.1em;
+}
+
+.result-pinyin {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.result-english {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.breakdown {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  text-align: left;
+}
+
+.breakdown li {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.5rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.breakdown-text p {
+  margin: 0;
+}
+
+.breakdown-result {
+  opacity: 0.75;
+}
+
+.replay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.replay-char {
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 0.5rem;
+}
+
+.grades {
   display: grid;
-  place-items: center;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.grade {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.5rem 0.25rem;
+}
+
+.grade-proposed {
+  background: #2f5fd0;
+  border-color: #2f5fd0;
+  color: white;
+}
+
+.grade-tag {
+  font-size: 0.7rem;
+  opacity: 0.9;
+}
+
+.result-continue {
+  margin: 0;
+  opacity: 0.7;
 }

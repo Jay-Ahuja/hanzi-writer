@@ -1,0 +1,120 @@
+import { useEffect, useRef, type MouseEvent } from "react";
+import { characterInfo } from "../../data/characters.ts";
+import type { CharacterResult, Grade } from "../../domain/grade.ts";
+import { syllables, toneOf } from "../../domain/pinyin.ts";
+import type { Card } from "../../db/db.ts";
+import { GRADE_LABEL, GRADES } from "./grades.ts";
+import { StrokeReplay } from "./StrokeReplay.tsx";
+
+interface Props {
+  card: Card;
+  characters: CharacterResult[];
+  proposed: Grade;
+  saving: boolean;
+  onGrade(grade: Grade): void;
+}
+
+/** What happened to one character, in words: "no mistakes", "2 mistakes", "1 mistake, hint". */
+function describe(result: CharacterResult): string {
+  const parts: string[] = [];
+  if (result.mistakes > 0) parts.push(`${result.mistakes} ${result.mistakes === 1 ? "mistake" : "mistakes"}`);
+  if (result.hinted) parts.push("hint");
+  return parts.length ? parts.join(", ") : "no mistakes";
+}
+
+/**
+ * After the last character: the word in tone colours, a stroke-order replay and breakdown per
+ * character, and the four grades with the proposed one highlighted. A clean word (Good proposed)
+ * also continues as Good when tapped anywhere outside a button (spec decision #26, #44).
+ */
+export function ResultScreen({ card, characters, proposed, saving, onGrade }: Props) {
+  const chars = Array.from(card.hanzi);
+  const split = syllables(card.pinyin, chars.length);
+  const clean = proposed === "good";
+  const proposedButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    proposedButton.current?.focus();
+  }, []);
+
+  function tapAnywhere(e: MouseEvent) {
+    if (!clean || saving) return;
+    if ((e.target as Element).closest("button")) return;
+    onGrade("good");
+  }
+
+  return (
+    // Tap-anywhere is a pointer shortcut; keyboard users have the focused Good button.
+    <section className="result" aria-label="Result" onClick={tapAnywhere}>
+      <h1 className="result-word" lang="zh">
+        {chars.map((c, i) => (
+          <span key={i} className={split ? `tone-${split[i].tone}` : undefined}>
+            {c}
+          </span>
+        ))}
+      </h1>
+      <p className="result-pinyin" data-testid="result-pinyin">
+        {split
+          ? split.map((s, i) => (
+              <span key={i} className={`tone-${s.tone}`}>
+                {s.text}
+              </span>
+            ))
+          : card.pinyin}
+      </p>
+      <p className="result-english">
+        {card.english}
+        {card.contextNote && <span className="prompt-note"> {card.contextNote}</span>}
+      </p>
+
+      <ul className="breakdown" aria-label="Characters">
+        {chars.map((c, i) => {
+          const info = characterInfo(c);
+          const tone = info ? toneOf(info.pinyin) : undefined;
+          return (
+            <li key={i}>
+              <StrokeReplay char={c} />
+              <div className="breakdown-text">
+                {info ? (
+                  <>
+                    <p>
+                      <span className={`tone-${tone}`}>{info.pinyin}</span> (
+                      {tone === 5 ? "neutral tone" : `tone ${tone}`})
+                    </p>
+                    <p>{info.meaning}</p>
+                    <p>
+                      radical <span lang="zh">{info.radical}</span>
+                    </p>
+                  </>
+                ) : (
+                  <p>No details for this character yet.</p>
+                )}
+                <p className="breakdown-result">
+                  <span lang="zh">{c}</span>: {describe(characters[i])}
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="grades" role="group" aria-label="Grade">
+        {GRADES.map((g) => (
+          <button
+            key={g}
+            type="button"
+            ref={g === proposed ? proposedButton : undefined}
+            className={g === proposed ? "grade grade-proposed" : "grade"}
+            aria-current={g === proposed ? "true" : undefined}
+            disabled={saving}
+            onClick={() => onGrade(g)}
+          >
+            {GRADE_LABEL[g]}
+            {g === proposed && <span className="grade-tag">proposed</span>}
+          </button>
+        ))}
+      </div>
+      {clean && <p className="result-continue">Tap anywhere to continue</p>}
+    </section>
+  );
+}

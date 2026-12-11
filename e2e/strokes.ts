@@ -65,12 +65,22 @@ export async function writeCharacter(
   }
 }
 
+/** Colours the app gives Hanzi Writer (src/features/writing/writerColors.ts), as computed RGB. */
+export const HINT_RGB = "224, 138, 0"; // a hint: the next stroke, highlighted
+export const OUTLINE_RGB = "221, 221, 221"; // the whole character's outline, after Reveal
+
 /**
  * How many strokes the learner can see on the grid: Hanzi Writer paths (the learner's own ink
  * and the character's accepted strokes) whose effective opacity, ancestors included, is above 0.
+ * With `rgb` ("r, g, b"), only paths drawn in that colour count (e.g. HINT_RGB).
  */
-export function visibleStrokes(grid: Locator): Promise<number> {
-  return grid.locator(".grid-writer svg").evaluate((svg) => {
+export function visibleStrokes(grid: Locator, rgb?: string): Promise<number> {
+  return visiblePaths(grid.locator(".grid-writer svg"), rgb);
+}
+
+/** Visible stroke paths in any Hanzi Writer SVG (see visibleStrokes). */
+export function visiblePaths(svgLocator: Locator, rgb?: string): Promise<number> {
+  return svgLocator.evaluate((svg, rgb) => {
     const shown = (el: Element | null): boolean => {
       for (; el && el !== svg; el = el.parentElement) {
         const style = getComputedStyle(el);
@@ -78,8 +88,11 @@ export function visibleStrokes(grid: Locator): Promise<number> {
       }
       return true;
     };
-    return Array.from(svg.querySelectorAll("path")).filter((p) => !p.closest("defs") && shown(p)).length;
-  });
+    const colour = (p: Element) => (getComputedStyle(p).stroke.match(/\d+/g) ?? []).slice(0, 3).join(", ");
+    return Array.from(svg.querySelectorAll("path")).filter(
+      (p) => !p.closest("defs") && shown(p) && (!rgb || colour(p) === rgb),
+    ).length;
+  }, rgb);
 }
 
 /** A short stroke across the bottom-left corner, where no seed character has a stroke. */

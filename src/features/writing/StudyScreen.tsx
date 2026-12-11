@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { HanziDb } from "../../db/db.ts";
 import type { DueCard } from "../../db/reviews.ts";
 import type { CharacterResult } from "../../domain/grade.ts";
 import { CharacterQuiz } from "./CharacterQuiz.tsx";
-import { useStudySession, type Notice, type SaveState } from "./useStudySession.ts";
+import { ResultScreen } from "./ResultScreen.tsx";
+import { useStudySession, type Notice, type Summary } from "./useStudySession.ts";
 
 /** Grid side: as large as the screen allows, leaving room for the prompt and slots. */
 function gridSize(): number {
@@ -11,8 +12,13 @@ function gridSize(): number {
 }
 
 export function StudyScreen({ db, onExit }: { db: HanziDb; onExit(): void }) {
-  const { state, notice, finishWord, skipWord } = useStudySession(db);
+  const { state, notice, canUndo, finishWord, confirmGrade, undo, skipWord } = useStudySession(db);
   const [size] = useState(gridSize);
+  const undoButton = canUndo && (
+    <button type="button" onClick={() => void undo()}>
+      Undo
+    </button>
+  );
 
   return (
     <main className="app study">
@@ -29,27 +35,67 @@ export function StudyScreen({ db, onExit }: { db: HanziDb; onExit(): void }) {
       ) : state.kind === "done" ? (
         <section className="done">
           <h1>All done for now</h1>
-          <p>
-            {state.reviewed} {state.reviewed === 1 ? "review" : "reviews"} saved.
-          </p>
-          <button type="button" onClick={onExit}>
-            Home
-          </button>
+          <p>{summaryText(state.summary)}</p>
+          <div className="actions">
+            {undoButton}
+            <button type="button" onClick={onExit}>
+              Home
+            </button>
+          </div>
         </section>
+      ) : state.kind === "result" ? (
+        <>
+          <PromptMeta deckName={state.current.deck.name} position={state.position} total={state.total} />
+          <ResultScreen
+            card={state.current.card}
+            characters={state.characters}
+            proposed={state.proposed}
+            saving={state.saving}
+            onGrade={(grade) => void confirmGrade(state, grade)}
+          />
+          <div className="actions">
+            <LeaveButton onExit={onExit} />
+          </div>
+        </>
       ) : (
         <WordWriting
           key={state.current.card.id + state.position}
           current={state.current}
           position={state.position}
           total={state.total}
-          saving={state.saving}
           size={size}
-          onFinish={(chars) => void finishWord(state.current, chars)}
+          undoButton={undoButton}
+          onFinish={(chars) => finishWord(state, chars)}
           onLoadError={(char) => void skipWord(state.current, char)}
           onExit={onExit}
         />
       )}
     </main>
+  );
+}
+
+function summaryText({ words, reviews, again }: Summary): string {
+  const w = `${words} ${words === 1 ? "word" : "words"} reviewed`;
+  const r = reviews === words ? "" : ` (${reviews} reviews)`;
+  return `${w}${r}, ${again} graded Again.`;
+}
+
+function PromptMeta({ deckName, position, total }: { deckName: string; position: number; total: number }) {
+  return (
+    <div className="prompt-meta">
+      <span>{deckName}</span>
+      <span>
+        {position} / {total}
+      </span>
+    </div>
+  );
+}
+
+function LeaveButton({ onExit }: { onExit(): void }) {
+  return (
+    <button type="button" className="leave" onClick={onExit}>
+      Leave session
+    </button>
   );
 }
 
@@ -72,15 +118,24 @@ interface WordProps {
   current: DueCard;
   position: number;
   total: number;
-  saving: SaveState;
   size: number;
+  undoButton: ReactNode;
   onFinish(characters: CharacterResult[]): void;
   onLoadError(char: string): void;
   onExit(): void;
 }
 
 /** Prompt card, one slot per character, and the grid for the character being written. */
-function WordWriting({ current, position, total, saving, size, onFinish, onLoadError, onExit }: WordProps) {
+function WordWriting({
+  current,
+  position,
+  total,
+  size,
+  undoButton,
+  onFinish,
+  onLoadError,
+  onExit,
+}: WordProps) {
   const { card, deck } = current;
   const chars = Array.from(card.hanzi);
   const [done, setDone] = useState<CharacterResult[]>([]);
@@ -97,12 +152,7 @@ function WordWriting({ current, position, total, saving, size, onFinish, onLoadE
   return (
     <>
       <section className="prompt" aria-label="Prompt">
-        <div className="prompt-meta">
-          <span>{deck.name}</span>
-          <span>
-            {position} / {total}
-          </span>
-        </div>
+        <PromptMeta deckName={deck.name} position={position} total={total} />
         {showEnglish && (
           <h1 className="prompt-english">
             {card.english}
@@ -123,7 +173,7 @@ function WordWriting({ current, position, total, saving, size, onFinish, onLoadE
           </li>
         ))}
       </ol>
-      {index < chars.length ? (
+      {index < chars.length && (
         <CharacterQuiz
           key={index}
           char={chars[index]}
@@ -132,22 +182,11 @@ function WordWriting({ current, position, total, saving, size, onFinish, onLoadE
           onComplete={completeCharacter}
           onLoadError={onLoadError}
         />
-      ) : (
-        <div
-          className="grid grid-finished"
-          style={{ width: size, height: size }}
-          aria-busy={saving !== "failed"}
-        >
-          {saving === "failed" && (
-            <button type="button" className="primary" onClick={() => onFinish(done)}>
-              Try again
-            </button>
-          )}
-        </div>
       )}
-      <button type="button" className="leave" onClick={onExit}>
-        Leave session
-      </button>
+      <div className="actions">
+        {undoButton}
+        <LeaveButton onExit={onExit} />
+      </div>
     </>
   );
 }

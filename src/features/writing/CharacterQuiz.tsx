@@ -2,9 +2,12 @@ import HanziWriter from "hanzi-writer";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CharacterResult } from "../../domain/grade.ts";
 import { loadStrokeData } from "./strokeData.ts";
+import { HINT_COLOR, OUTLINE_COLOR } from "./writerColors.ts";
 
 /** How long a finished character stays on the grid, so its last stroke visibly snaps into place. */
 const FINISHED_PAUSE_MS = 400;
+/** Mistakes on one stroke before its outline shows as a hint (spec decision #6). */
+const HINT_AFTER_MISTAKES = 3;
 
 interface Props {
   char: string;
@@ -15,16 +18,29 @@ interface Props {
   onLoadError(char: string): void;
 }
 
+/** The running writer and how to (re)start its quiz; set by the effect, used by the buttons. */
+interface Live {
+  writer: HanziWriter;
+  startQuiz(): void;
+}
+
 /**
- * One 田字格 grid running a Hanzi Writer quiz for one character. Every stroke is checked as it
- * ends: a correct one stays, a wrong one is erased and counted as a mistake. Remount (via `key`)
- * for the next character.
+ * One 田字格 grid running a Hanzi Writer quiz for one character, with Hint and Reveal below it.
+ * Every stroke is checked as it ends: a correct one stays, a wrong one is erased and counted as
+ * a mistake. After 3 mistakes on a stroke, Hint, or Reveal, the character counts as hinted.
+ * Remount (via `key`) for the next character.
  */
 export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Props) {
   const target = useRef<HTMLDivElement>(null);
+  const live = useRef<Live | null>(null);
   const [ready, setReady] = useState(false);
   const [strokesDone, setStrokesDone] = useState(0);
   const [mistakes, setMistakes] = useState(0);
+  const [hinted, setHinted] = useState(false);
+  const [revealing, setRevealing] = useState(false);
+  // Read by Hanzi Writer's callbacks, which outlive any one render. Mistakes are counted here,
+  // not from the quiz, because Reveal restarts the quiz and the quiz's own count restarts with it.
+  const counts = useRef({ strokesDone: 0, mistakes: 0, hinted: false });
   // Latest callbacks without restarting the quiz when the parent re-renders.
   const callbacks = useRef({ onComplete, onLoadError });
   useLayoutEffect(() => {
@@ -32,74 +48,132 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
   });
   const padding = Math.round(size * 0.05);
 
+  const markHinted = () => {
+    counts.current.hinted = true;
+    setHinted(true);
+  };
+
   useEffect(() => {
     const el = target.current;
     if (!el) return;
-    let live = true;
+    let active = true;
     let finished: ReturnType<typeof setTimeout> | undefined;
+    counts.current = { strokesDone: 0, mistakes: 0, hinted: false };
     const writer = HanziWriter.create(el, char, {
       width: size,
       height: size,
       padding,
       showCharacter: false,
       showOutline: false,
-      // Hints are milestone 2 (AC3); until they are tracked for grading, never show one.
-      showHintAfterMisses: false,
+      showHintAfterMisses: HINT_AFTER_MISTAKES,
+      highlightColor: HINT_COLOR,
+      outlineColor: OUTLINE_COLOR,
+      // Slower than the default flash, so a hint is visible long enough to follow.
+      strokeHighlightSpeed: 0.5,
+      // Reveal: quick enough not to stall a session.
+      strokeAnimationSpeed: 1.5,
+      delayBetweenStrokes: 150,
       highlightOnComplete: false,
       charDataLoader: (c, onLoad, onError) => {
         loadStrokeData(c).then(onLoad, onError);
       },
       onLoadCharDataError: () => {
-        if (live) callbacks.current.onLoadError(char);
+        if (active) callbacks.current.onLoadError(char);
       },
     });
-    void writer
-      .quiz({
-        onCorrectStroke: (s) => {
-          if (live) setStrokesDone(s.strokeNum + 1);
-        },
-        onMistake: (s) => {
-          if (live) setMistakes(s.totalMistakes);
-        },
-        onComplete: ({ totalMistakes }) => {
-          finished = setTimeout(() => {
-            if (live) callbacks.current.onComplete({ mistakes: totalMistakes, hinted: false });
-          }, FINISHED_PAUSE_MS);
-        },
-      })
-      .then(() => {
-        if (live) setReady(true);
-      });
+    const startQuiz = () =>
+      writer
+        .quiz({
+          onCorrectStroke: (s) => {
+            if (!active) return;
+            counts.current.strokesDone = s.strokeNum + 1;
+            setStrokesDone(s.strokeNum + 1);
+          },
+          onMistake: (s) => {
+            if (!active) return;
+            counts.current.mistakes++;
+            setMistakes(counts.current.mistakes);
+            // Hanzi Writer shows the hint itself at this point (showHintAfterMisses).
+            if (s.mistakesOnStroke >= HINT_AFTER_MISTAKES) markHinted();
+          },
+          onComplete: () => {
+            const { mistakes: m, hinted: h } = counts.current;
+            finished = setTimeout(() => {
+              if (active) callbacks.current.onComplete({ mistakes: m, hinted: h });
+            }, FINISHED_PAUSE_MS);
+          },
+        })
+        .then(() => {
+          if (active) setReady(true);
+        });
+    live.current = { writer, startQuiz: () => void startQuiz() };
+    void startQuiz();
     return () => {
-      live = false;
+      active = false;
+      live.current = null;
       clearTimeout(finished);
       writer.cancelQuiz();
       el.replaceChildren();
     };
   }, [char, size, padding]);
 
+  function hint() {
+    if (!live.current) return;
+    markHinted();
+    void live.current.writer.highlightStroke(counts.current.strokesDone);
+  }
+
+  /** Animate the whole character, then restart the quiz over its outline for tracing. */
+  async function reveal() {
+    const current = live.current;
+    if (!current) return;
+    markHinted();
+    setRevealing(true);
+    await current.writer.animateCharacter();
+    if (live.current !== current) return; // unmounted or remounted meanwhile
+    await current.writer.showOutline();
+    if (live.current !== current) return;
+    counts.current.strokesDone = 0;
+    setStrokesDone(0);
+    current.startQuiz();
+    setRevealing(false);
+  }
+
+  const disabled = !ready || revealing;
   return (
-    <div
-      className="grid"
-      style={{ width: size, height: size }}
-      data-testid="writing-grid"
-      data-char={char}
-      data-size={size}
-      data-padding={padding}
-      data-ready={ready}
-      data-strokes-done={strokesDone}
-      data-mistakes={mistakes}
-      role="img"
-      aria-label={label}
-    >
-      <svg className="grid-lines" viewBox="0 0 100 100" aria-hidden="true" preserveAspectRatio="none">
-        <rect x="0.5" y="0.5" width="99" height="99" />
-        <line x1="50" y1="0" x2="50" y2="100" />
-        <line x1="0" y1="50" x2="100" y2="50" />
-        <line x1="0" y1="0" x2="100" y2="100" />
-        <line x1="100" y1="0" x2="0" y2="100" />
-      </svg>
-      <div ref={target} className="grid-writer" />
-    </div>
+    <>
+      <div
+        className="grid"
+        style={{ width: size, height: size }}
+        data-testid="writing-grid"
+        data-char={char}
+        data-size={size}
+        data-padding={padding}
+        data-ready={ready}
+        data-strokes-done={strokesDone}
+        data-mistakes={mistakes}
+        data-hinted={hinted}
+        data-revealing={revealing}
+        role="img"
+        aria-label={label}
+      >
+        <svg className="grid-lines" viewBox="0 0 100 100" aria-hidden="true" preserveAspectRatio="none">
+          <rect x="0.5" y="0.5" width="99" height="99" />
+          <line x1="50" y1="0" x2="50" y2="100" />
+          <line x1="0" y1="50" x2="100" y2="50" />
+          <line x1="0" y1="0" x2="100" y2="100" />
+          <line x1="100" y1="0" x2="0" y2="100" />
+        </svg>
+        <div ref={target} className="grid-writer" />
+      </div>
+      <div className="quiz-actions" style={{ width: size }}>
+        <button type="button" onClick={hint} disabled={disabled}>
+          Hint
+        </button>
+        <button type="button" onClick={() => void reveal()} disabled={disabled}>
+          Reveal
+        </button>
+      </div>
+    </>
   );
 }
