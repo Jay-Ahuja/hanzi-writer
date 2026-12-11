@@ -1,19 +1,10 @@
 // Pure transforms for `npm run data:build` (scripts/build-data.mts): HSK 3.0 word lists and
 // per-character data, from downloaded sources to the app's static JSON. No I/O here.
 import { charactersOf } from "../../src/domain/card.ts";
+import type { HskWord } from "../../src/domain/hsk.ts";
 import { syllables } from "../../src/domain/pinyin.ts";
 
-/** One word as the app ships it (public/data/hsk/<level>.json). */
-export interface HskWord {
-  /** Simplified. */
-  s: string;
-  /** Traditional, or null when it lacks stroke data (then it's not in the traditional deck). */
-  t: string | null;
-  /** Official HSK pinyin, tone marks, syllables joined as in the list ("lǎoshī", "bù kèqì"). */
-  p: string;
-  /** English. */
-  e: string;
-}
+export type { HskWord };
 
 /** A complete-hsk-vocabulary entry (CC-CEDICT readings for one simplified word), only what we read. */
 export interface DictEntry {

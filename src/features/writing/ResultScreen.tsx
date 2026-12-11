@@ -6,6 +6,7 @@ import { syllables, toneOf } from "../../domain/pinyin.ts";
 import type { Card } from "../../db/db.ts";
 import { GRADE_LABEL, GRADES } from "./grades.ts";
 import { StrokeReplay } from "./StrokeReplay.tsx";
+import { useCharacterTable } from "./useCharacterTable.ts";
 
 interface Props {
   card: Card;
@@ -32,6 +33,7 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade }: Pr
   const chars = charactersOf(card.hanzi);
   const split = syllables(card.pinyin, chars.length);
   const clean = proposed === "good";
+  const details = useCharacterTable();
   const proposedButton = useRef<HTMLButtonElement>(null);
 
   const latestOnGrade = useRef(onGrade);
@@ -84,7 +86,8 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade }: Pr
 
       <ul className="breakdown" aria-label="Characters">
         {chars.map((c, i) => {
-          const info = characterInfo(c);
+          const info =
+            details.kind === "ready" ? characterInfo(details.table, c, split?.[i].text) : undefined;
           const tone = info ? toneOf(info.pinyin) : undefined;
           return (
             <li key={i}>
@@ -101,8 +104,12 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade }: Pr
                       radical <span lang="zh">{info.radical}</span>
                     </p>
                   </>
+                ) : details.kind === "loading" ? (
+                  <p aria-busy="true">Loading details…</p>
+                ) : details.kind === "error" ? (
+                  <p>Couldn't load character details. You can still grade the word.</p>
                 ) : (
-                  <p>No details for this character yet.</p>
+                  <p>No details for this character.</p>
                 )}
                 <p className="breakdown-result">
                   <span lang="zh">{c}</span>: {describe(characters[i])}

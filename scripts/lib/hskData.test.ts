@@ -16,7 +16,7 @@ const dict = (s: string, forms: [string, string[]][], t = s): DictEntry => ({
 describe("normalizePinyin", () => {
   it("trims, collapses spaces and composes tone marks", () => {
     expect(normalizePinyin("  huí  qu ")).toBe("huí qu");
-    expect(normalizePinyin("nü")).toBe("nü");
+    expect(normalizePinyin("nu\u0308")).toBe("nü");
   });
 });
 

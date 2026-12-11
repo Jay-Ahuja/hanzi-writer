@@ -198,7 +198,7 @@ test("the result screen shows tone-coloured pinyin, a replay per character, and 
   await expect(chars.nth(0)).toContainText("old");
   await expect(chars.nth(0)).toContainText("radical 老");
   await expect(chars.nth(1)).toContainText("shī (tone 1)");
-  await expect(chars.nth(1)).toContainText("teacher, master");
+  await expect(chars.nth(1)).toContainText("teacher, professional, master");
   await expect(chars.nth(1)).toContainText("radical 巾");
 
   // Replay: the character is shown whole over its outline; the replay redraws it stroke by stroke.

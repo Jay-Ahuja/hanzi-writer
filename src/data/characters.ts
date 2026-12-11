@@ -6,21 +6,43 @@ export interface CharacterInfo {
   radical: string;
 }
 
-// Stand-in for the seed characters only, until milestone 3's data pipeline builds per-character
-// data (meaning, pinyin, radical, decomposition) for every HSK character.
-const SAMPLE: Record<string, CharacterInfo> = {
-  老: { pinyin: "lǎo", meaning: "old", radical: "老" },
-  师: { pinyin: "shī", meaning: "teacher, master", radical: "巾" },
-  学: { pinyin: "xué", meaning: "study, learn", radical: "子" },
-  生: { pinyin: "shēng", meaning: "be born, life", radical: "生" },
-  你: { pinyin: "nǐ", meaning: "you", radical: "亻" },
-  好: { pinyin: "hǎo", meaning: "good, well", radical: "女" },
-  中: { pinyin: "zhōng", meaning: "middle, centre", radical: "丨" },
-  国: { pinyin: "guó", meaning: "country", radical: "囗" },
-  谢: { pinyin: "xiè", meaning: "thank", radical: "讠" },
-};
+/**
+ * public/data/characters.json (Make Me a Hanzi, built by scripts/build-data.mts): per character,
+ * [readings joined with ", ", meaning, radical].
+ */
+export type CharacterTable = Record<string, [string, string, string]>;
 
-/** Breakdown data for one character, or undefined when the app has none for it. */
-export function characterInfo(char: string): CharacterInfo | undefined {
-  return SAMPLE[char];
+let table: Promise<CharacterTable> | undefined;
+
+/** Fetch the character table once per page; a failed load is tried again on the next call. */
+export function loadCharacterTable(): Promise<CharacterTable> {
+  table ??= (async () => {
+    const res = await fetch(`${import.meta.env.BASE_URL}data/characters.json`);
+    if (!res.ok) throw new Error(`Character data: HTTP ${res.status}`);
+    return (await res.json()) as CharacterTable;
+  })().catch((e: unknown) => {
+    table = undefined;
+    throw e;
+  });
+  return table;
+}
+
+const toneless = (p: string) =>
+  p
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+/**
+ * Breakdown data for one character, or undefined when the table has none. With the character's
+ * syllable in the word ("háng" in 银行), the pinyin is the reading that matches it in its citation
+ * tone (a neutral-tone "sheng" gives "shēng"); otherwise the first reading.
+ */
+export function characterInfo(t: CharacterTable, char: string, syllable?: string): CharacterInfo | undefined {
+  const row = t[char];
+  if (!row) return undefined;
+  const [readings, meaning, radical] = row;
+  const list = readings.split(", ");
+  const pinyin = (syllable && list.find((r) => toneless(r) === toneless(syllable))) || list[0];
+  return { pinyin, meaning, radical };
 }
