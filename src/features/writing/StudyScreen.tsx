@@ -3,6 +3,7 @@ import type { HanziDb } from "../../db/db.ts";
 import type { DueCard } from "../../domain/queue.ts";
 import type { CharacterResult } from "../../domain/grade.ts";
 import { charactersOf } from "../../domain/card.ts";
+import { promptParts } from "../../domain/prompt.ts";
 import { CharacterQuiz } from "./CharacterQuiz.tsx";
 import { ResultScreen } from "./ResultScreen.tsx";
 import type { Summary } from "../../domain/session.ts";
@@ -13,8 +14,8 @@ function gridSize(): number {
   return Math.round(Math.max(200, Math.min(480, window.innerWidth - 32, window.innerHeight - 320)));
 }
 
-export function StudyScreen({ db, onExit }: { db: HanziDb; onExit(): void }) {
-  const { state, notice, canUndo, finishWord, confirmGrade, undo, skipWord } = useStudySession(db);
+export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: string; onExit(): void }) {
+  const { state, notice, canUndo, finishWord, confirmGrade, undo, skipWord } = useStudySession(db, deckId);
   const [size] = useState(gridSize);
   const undoButton = canUndo && (
     <button type="button" onClick={() => void undo()}>
@@ -142,8 +143,7 @@ function WordWriting({
   const chars = charactersOf(card.hanzi);
   const [done, setDone] = useState<CharacterResult[]>([]);
   const index = done.length;
-  const showEnglish = deck.promptMode !== "pinyin";
-  const showPinyin = deck.promptMode !== "english";
+  const { english: showEnglish, pinyin: showPinyin } = promptParts(deck.promptMode);
 
   function completeCharacter(result: CharacterResult) {
     const next = [...done, result];

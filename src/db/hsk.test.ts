@@ -3,7 +3,8 @@ import { State } from "ts-fsrs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { HskWord } from "../domain/hsk.ts";
 import { createDb, type HanziDb } from "./db.ts";
-import { activateHskDeck, setDeckActive } from "./hsk.ts";
+import { setDeckActive, setPromptMode } from "./decks.ts";
+import { activateHskDeck } from "./hsk.ts";
 import { homeSummary, loadDueQueue } from "./queue.ts";
 import { saveReview } from "./reviews.ts";
 
@@ -121,5 +122,18 @@ describe("setDeckActive", () => {
 
   it("fails for a deck that doesn't exist", async () => {
     await expect(setDeckActive(db, "nope", true)).rejects.toThrow(/nope/);
+  });
+});
+
+describe("setPromptMode", () => {
+  it("saves the deck's prompt mode, which the queue then carries", async () => {
+    const deck = await activateHskDeck(db, 1, "simplified", LEVEL_1, NOW);
+    await setPromptMode(db, deck.id, "pinyin");
+    expect((await loadDueQueue(db, NOW))[0].deck.promptMode).toBe("pinyin");
+  });
+
+  it("fails for a deck that doesn't exist, adding nothing", async () => {
+    await expect(setPromptMode(db, "nope", "english")).rejects.toThrow(/nope/);
+    expect(await db.decks.count()).toBe(0);
   });
 });

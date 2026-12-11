@@ -53,10 +53,10 @@ function message(e: unknown): string {
 }
 
 /**
- * One study session: due cards one at a time (learning cards due soon come back in it). Each
+ * One study session, of every active deck or only `deckId`: due cards one at a time (learning cards due soon come back in it). Each
  * written word goes to its result screen and is saved with the grade the learner confirms.
  */
-export function useStudySession(db: HanziDb) {
+export function useStudySession(db: HanziDb, deckId?: string) {
   const [state, setState] = useState<SessionState>({ kind: "loading" });
   const [notice, setNotice] = useState<Notice | null>(null);
   const [lastReview, setLastReview] = useState<LastReview | null>(null);
@@ -69,14 +69,18 @@ export function useStudySession(db: HanziDb) {
 
   const loadNext = useCallback(async () => {
     const p = progress.current;
-    const queue = await loadDueQueue(db, new Date(), { skip: p.skipped, learnAheadMs: LEARN_AHEAD_MS });
+    const queue = await loadDueQueue(db, new Date(), {
+      skip: p.skipped,
+      learnAheadMs: LEARN_AHEAD_MS,
+      deckId,
+    });
     const next = queue.at(0);
     if (!next) {
       setState({ kind: "done", summary: summary(p) });
       return;
     }
     setState({ kind: "writing", current: next, ...place(p, queue.length) });
-  }, [db]);
+  }, [db, deckId]);
 
   const loadNextOrFail = useCallback(
     () => loadNext().catch((e: unknown) => setState({ kind: "error", message: message(e) })),

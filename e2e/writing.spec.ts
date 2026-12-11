@@ -25,7 +25,7 @@ test("writing 老师 cleanly fills each slot, saves Good, and reload keeps the n
 }) => {
   await db.seed();
   await page.goto("/");
-  await expect(page.getByText("5 due")).toBeVisible();
+  await expect(page.getByText("0 due · 5 new", { exact: true })).toBeVisible();
   await startStudy(page);
 
   await expect(page.getByText("lǎoshī")).toBeVisible();
@@ -61,7 +61,7 @@ test("writing 老师 cleanly fills each slot, saves Good, and reload keeps the n
   expect(new Date(laoshi.due).getTime()).toBeGreaterThan(Date.now());
 
   await page.reload();
-  await expect(page.getByText("4 due")).toBeVisible();
+  await expect(page.getByText("0 due · 4 new", { exact: true })).toBeVisible();
   const reloaded = (await db.dump()).cards.find((c) => c.hanzi === "老师")!;
   expect(reloaded.due).toBe(laoshi.due);
   await page.getByRole("button", { name: "Study" }).click();
@@ -117,18 +117,18 @@ test("stroke data that fails to load shows a message, skips the word and grades 
   expect((await db.dump()).reviewLogs).toEqual([]);
 
   await page.getByRole("button", { name: "Leave session" }).click();
-  await expect(page.getByText("5 due")).toBeVisible();
+  await expect(page.getByText("0 due · 5 new", { exact: true })).toBeVisible();
   consoleErrors.length = 0; // the browser logs the deliberate 404
 });
 
 test("the session ends with a done message when nothing is left", async ({ page, db }) => {
   await db.seed();
   await page.goto("/");
-  await expect(page.getByText("5 due")).toBeVisible();
+  await expect(page.getByText("0 due · 5 new", { exact: true })).toBeVisible();
   // Leave only 老师 due, so one word ends the session.
   for (const w of ["学生", "你好", "中国", "谢谢"]) await db.deleteCard(w);
   await page.reload();
-  await expect(page.getByText("1 due")).toBeVisible();
+  await expect(page.getByText("0 due · 1 new", { exact: true })).toBeVisible();
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
@@ -136,7 +136,8 @@ test("the session ends with a done message when nothing is left", async ({ page,
   await expect(page.getByRole("heading", { name: "All done for now" })).toBeVisible();
   await expect(page.getByText("1 word reviewed, 0 graded Again.")).toBeVisible();
   await page.getByRole("button", { name: "Home" }).click();
-  await expect(page.getByText("Nothing due")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "All done for today" })).toBeVisible();
+  await expect(page.getByText(/^Next review: /)).toBeVisible(); // 老师, graded Easy
 });
 
 test("a word in a learning step comes back later in the same session, with a new position", async ({

@@ -25,6 +25,8 @@ export interface E2eHooks {
   deleteCard(hanzi: string): Promise<void>;
   /** Put back a card removed by deleteCard, unchanged. */
   restoreCard(hanzi: string): Promise<void>;
+  /** Give a card (by its word) a context note; built-in notes arrive in milestone 6. */
+  setContextNote(hanzi: string, note: string): Promise<void>;
 }
 
 declare global {
@@ -72,6 +74,10 @@ export async function installTestHooks(db: HanziDb): Promise<void> {
       if (!card) throw new Error(`No deleted card for ${hanzi}`);
       await db.cards.add(card);
       deleted.delete(hanzi);
+    },
+    setContextNote: async (hanzi, note) => {
+      const n = await db.cards.filter((c) => c.hanzi === hanzi).modify({ contextNote: note });
+      if (n !== 1) throw new Error(`Expected one card for ${hanzi}, changed ${n}`);
     },
   };
   // Dev convenience: open /?seed to load sample data.

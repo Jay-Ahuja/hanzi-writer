@@ -56,9 +56,3 @@ export async function activateHskDeck(
     return deck;
   });
 }
-
-/** Include a deck in Study and due counts, or leave it out. Its cards and progress stay. */
-export async function setDeckActive(db: HanziDb, deckId: string, active: boolean): Promise<void> {
-  const changed = await db.decks.update(deckId, { active });
-  if (!changed && !(await db.decks.get(deckId))) throw new Error(`Deck ${deckId} not found`);
-}

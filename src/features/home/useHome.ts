@@ -1,0 +1,86 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { loadHskWords } from "../../data/hsk.ts";
+import type { HanziDb, PromptMode, Script } from "../../db/db.ts";
+import { setDeckActive, setPromptMode } from "../../db/decks.ts";
+import { activateHskDeck } from "../../db/hsk.ts";
+import { homeSummary, type HomeSummary } from "../../db/queue.ts";
+import { hskLevelName } from "../../domain/hsk.ts";
+
+function message(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+/**
+ * Home's data: the summary, re-read after every change, and the deck actions. One action at a
+ * time: `busy` is set when an action starts and cleared when it ends, success or failure; an
+ * action asked for meanwhile (a double tap) does nothing.
+ */
+export function useHome(db: HanziDb) {
+  const [summary, setSummary] = useState<HomeSummary | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const running = useRef(false);
+  const mounted = useRef(true);
+
+  const reload = useCallback(
+    () =>
+      homeSummary(db, new Date()).then(
+        (s) => mounted.current && setSummary(s),
+        (e: unknown) => mounted.current && setLoadError(message(e)),
+      ),
+    [db],
+  );
+
+  useEffect(() => {
+    mounted.current = true;
+    homeSummary(db, new Date()).then(
+      (s) => mounted.current && setSummary(s),
+      (e: unknown) => mounted.current && setLoadError(message(e)),
+    );
+    return () => {
+      mounted.current = false;
+    };
+  }, [db]);
+
+  const run = useCallback(
+    async (label: string, failure: string, action: () => Promise<unknown>) => {
+      if (running.current) return;
+      running.current = true;
+      setBusy(label);
+      setActionError(null);
+      try {
+        await action();
+      } catch (e) {
+        if (mounted.current) setActionError(`${failure} (${message(e)})`);
+      } finally {
+        running.current = false;
+        if (mounted.current) setBusy(null);
+      }
+      await reload();
+    },
+    [reload],
+  );
+
+  const addHskDeck = useCallback(
+    (level: number, script: Script) =>
+      run(`Adding ${hskLevelName(level)}…`, `Couldn't add ${hskLevelName(level)}. Try again.`, async () =>
+        activateHskDeck(db, level, script, await loadHskWords(level)),
+      ),
+    [db, run],
+  );
+
+  const setActive = useCallback(
+    (deckId: string, active: boolean) =>
+      run("Saving…", "Couldn't change the deck.", () => setDeckActive(db, deckId, active)),
+    [db, run],
+  );
+
+  const changePromptMode = useCallback(
+    (deckId: string, mode: PromptMode) =>
+      run("Saving…", "Couldn't change the prompt.", () => setPromptMode(db, deckId, mode)),
+    [db, run],
+  );
+
+  return { summary, loadError, actionError, busy, addHskDeck, setActive, changePromptMode };
+}

@@ -15,7 +15,7 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await page.setViewportSize(viewport);
     await db.seed();
     await page.goto("/");
-    await expect(page.getByText("5 due")).toBeVisible();
+    await expect(page.getByText("0 due · 5 new", { exact: true })).toBeVisible();
     await page.screenshot({ path: `test-results/screenshots/home-${name}.png` });
 
     await page.getByRole("button", { name: "Study" }).click();
@@ -38,5 +38,29 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await expect(grades).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("button", { name: "Leave session" })).toBeInViewport();
     await page.screenshot({ path: `test-results/screenshots/result-${name}.png` });
+  });
+}
+
+for (const [name, viewport] of Object.entries(VIEWPORTS)) {
+  test(`home with HSK decks fits a ${name} viewport`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Start HSK 1" })).toBeVisible();
+    await page.screenshot({ path: `test-results/screenshots/home-first-run-${name}.png` });
+
+    await page.getByRole("button", { name: "Start HSK 1" }).click();
+    const add = page.getByRole("region", { name: "Add an HSK deck" });
+    await add.getByLabel("Script").selectOption({ label: "Traditional" });
+    await add.getByRole("button", { name: "Add" }).click();
+    await add.getByLabel("Level").selectOption({ label: "HSK 2" });
+    await add.getByLabel("Script").selectOption({ label: "Simplified" });
+    await add.getByRole("button", { name: "Add" }).click();
+    await page.getByRole("button", { name: "Turn off HSK 1 · traditional" }).click();
+    await expect(page.getByRole("list", { name: "Turned-off decks" })).toContainText("HSK 1 · traditional");
+    await expect(page.getByRole("button", { name: "Study" })).toBeInViewport();
+    // Nothing wider than the screen.
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/screenshots/home-hsk-${name}.png`, fullPage: true });
   });
 }

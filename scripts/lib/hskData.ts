@@ -74,7 +74,8 @@ const UNWANTED = /^(CL:|variant of|old variant of|surname |abbr\. for|see |Taiwa
 const MAX_MEANINGS = 3;
 
 function joinMeanings(meanings: readonly string[]): string {
-  const kept = [...new Set(meanings.map((m) => m.trim()).filter((m) => m && !UNWANTED.test(m)))];
+  const senses = meanings.flatMap((m) => m.split(/;\s*/)).map((m) => m.trim());
+  const kept = [...new Set(senses.filter((m) => m && !UNWANTED.test(m)))];
   return kept.slice(0, MAX_MEANINGS).join("; ");
 }
 

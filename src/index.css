@@ -308,3 +308,56 @@ button.primary {
   margin: 0;
   opacity: 0.7;
 }
+
+/* Home: decks with counts, per-deck prompt and on/off, adding HSK decks. */
+.deck {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.deck-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.deck-study {
+  padding: 0.5rem 0.75rem;
+  font-weight: 600;
+}
+
+.deck-settings,
+.add-hsk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+select {
+  font: inherit;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+}
+
+select:focus-visible {
+  outline: 3px solid #4a7dff;
+  outline-offset: 2px;
+}
+
+.first-run,
+.all-done,
+.add-hsk {
+  margin: 1.5rem 0;
+}
+
+.all-done h2 {
+  margin-bottom: 0.25rem;
+}

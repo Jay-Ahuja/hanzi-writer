@@ -65,6 +65,11 @@ describe("englishFrom", () => {
     expect(englishFrom("cèlüè", dict("策略", [["cè lu:è", ["tactics"]]]))).toBe("tactics");
   });
 
+  it("counts meanings within one item (CC-CEDICT joins related senses with ';')", () => {
+    const entry = dict("爱", [["ài", ["to love; to be fond of; to like", "affection"]]]);
+    expect(englishFrom("ài", entry)).toBe("to love; to be fond of; to like");
+  });
+
   it("is undefined when no reading matches or the entry is missing", () => {
     expect(englishFrom("hēi", dict("白", [["bái", ["white"]]]))).toBeUndefined();
     expect(englishFrom("bái", undefined)).toBeUndefined();

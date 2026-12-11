@@ -11,6 +11,8 @@ export interface Db {
   deleteCard(hanzi: string): Promise<void>;
   /** Put back a card removed by deleteCard. */
   restoreCard(hanzi: string): Promise<void>;
+  /** Give a card (by its word) a context note. */
+  setContextNote(hanzi: string, note: string): Promise<void>;
 }
 
 /**
@@ -56,6 +58,10 @@ export const test = base.extend<{ db: Db; consoleErrors: string[] }>({
         restoreCard: async (hanzi) => (
           await ready(),
           page.evaluate((h) => window.__e2e!.restoreCard(h), hanzi)
+        ),
+        setContextNote: async (hanzi, note) => (
+          await ready(),
+          page.evaluate(([h, n]) => window.__e2e!.setContextNote(h, n), [hanzi, note] as const)
         ),
       });
     },
