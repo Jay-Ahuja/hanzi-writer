@@ -106,27 +106,24 @@ export function useDeckEditor(db: HanziDb, deckId: string) {
 
   /**
    * Save a word's English and note (AC25). Resolves null once saved and re-read, or a message for
-   * the edit form (which shows it in place of the page's error line). One action at a time, as above.
+   * the edit form, which shows it in place of the page's error line. Runs through `run`: one
+   * action at a time, and it clears an earlier action's error.
    */
   const editText = useCallback(
     async (cardId: string, text: CardText): Promise<string | null> => {
-      if (running.current) return "Another change is still saving. Try again.";
-      running.current = true;
-      setBusy(true);
-      try {
+      let failure: string | null = null;
+      const saved = await run("", async () => {
         try {
           await updateCardText(db, cardId, text);
+          return true;
         } catch (e) {
-          return `Couldn't save the English and note. Try again. (${message(e)})`;
+          failure = `Couldn't save the English and note. Try again. (${message(e)})`;
+          return false;
         }
-        await reload();
-        return null;
-      } finally {
-        running.current = false;
-        if (mounted.current) setBusy(false);
-      }
+      });
+      return failure ?? (saved ? null : "Another change is still saving. Try again.");
     },
-    [db, reload],
+    [db, run],
   );
 
   const destroy = useCallback(

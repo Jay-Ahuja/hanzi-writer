@@ -23,6 +23,7 @@ const notes = JSON.parse(readFileSync(NOTES_FILE, "utf8")) as ContextNotes;
 const [command = "status", ...args] = process.argv.slice(2);
 
 function readStdin(): string {
+  if (process.stdin.isTTY) console.log("Paste a reply, then press Ctrl-D (or pipe one: pbpaste | …)");
   return readFileSync(0, "utf8");
 }
 

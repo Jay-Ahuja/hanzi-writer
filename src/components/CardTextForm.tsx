@@ -26,9 +26,10 @@ export function CardTextForm({
   const [errors, setErrors] = useState<CardTextErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  // Set while a save is running; a second Save meanwhile does nothing. Cleared when it fails
-  // (on success the form closes).
+  // Set while a save is running: a second Save, Cancel or Escape meanwhile does nothing (a cancel
+  // couldn't stop the save). Cleared when it fails; on success the form closes.
   const saving = useRef(false);
+  const [savingShown, setSavingShown] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const englishRef = useRef<HTMLInputElement>(null);
   const id = useId();
@@ -39,6 +40,7 @@ export function CardTextForm({
   }, [attempt]);
 
   const close = () => {
+    if (saving.current) return;
     onClose();
     opener.current?.focus();
   };
@@ -53,13 +55,15 @@ export function CardTextForm({
       return;
     }
     saving.current = true;
+    setSavingShown(true);
     setFailure(null);
     const problem = await onSave(text);
+    saving.current = false;
     if (problem === null) {
       close();
       return;
     }
-    saving.current = false;
+    setSavingShown(false);
     setFailure(problem);
   }
 
@@ -118,8 +122,8 @@ export function CardTextForm({
         </p>
       )}
       <div className="study-row">
-        <button type="submit" className="primary">
-          Save
+        <button type="submit" className="primary" aria-disabled={savingShown}>
+          {savingShown ? "Saving…" : "Save"}
         </button>
         <button type="button" onClick={close}>
           Cancel

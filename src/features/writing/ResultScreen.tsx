@@ -63,8 +63,9 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
     return () => document.removeEventListener("click", tapAnywhere);
   }, [clean, saving, editing]);
 
+  // While English and note are being edited the grades wait, so a stray tap can't drop the edit.
   function grade(g: Grade) {
-    if (!saving) onGrade(g);
+    if (!saving && !editing) onGrade(g);
   }
 
   return (
@@ -154,7 +155,7 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
             ref={g === proposed ? proposedButton : undefined}
             className={g === proposed ? "grade grade-proposed" : "grade"}
             // aria-disabled, not disabled: the clicked button keeps focus through a failed save.
-            aria-disabled={saving}
+            aria-disabled={saving || editing}
             onClick={() => grade(g)}
           >
             {GRADE_LABEL[g]}
@@ -162,7 +163,7 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
           </button>
         ))}
       </div>
-      {clean && <p className="result-continue">Tap anywhere to continue</p>}
+      {clean && !editing && <p className="result-continue">Tap anywhere to continue</p>}
     </section>
   );
 }

@@ -70,6 +70,17 @@ test("the edit form closes on Escape without saving, and marks English left blan
   await expect(edit).toBeFocused();
   await expect(result(page).getByText("teacher", { exact: true })).toBeVisible();
 
+  // While the form is open the grades wait: a tap on one neither grades the word nor drops the edit.
+  await edit.click();
+  await form(page, "老师").getByLabel("English").fill("half-typed");
+  await expect(result(page).getByText("Tap anywhere to continue")).toBeHidden();
+  await expect(gradeButton(page, "Good")).toHaveAttribute("aria-disabled", "true");
+  await gradeButton(page, "Good").click({ force: true }); // aria-disabled, but still tappable
+  await expect(form(page, "老师").getByLabel("English")).toHaveValue("half-typed");
+  expect(await db.sessionLogs()).toEqual([]);
+  await form(page, "老师").getByRole("button", { name: "Cancel" }).click(); // the tap left focus on Good
+  await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
+
   await edit.click();
   const english = form(page, "老师").getByLabel("English");
   const note = form(page, "老师").getByLabel("Context note");
@@ -122,4 +133,25 @@ test("editing a word from a custom deck's word list saves its English and note",
   await edit.click();
   await page.keyboard.press("Escape");
   await expect(edit).toBeFocused();
+});
+
+test("a successful edit in the word list clears an earlier action's error", async ({ page, db }) => {
+  await db.seed();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Edit HSK 1 sample" }).click();
+  const words = page.getByRole("list", { name: "Words in this deck" });
+  await db.closeDb();
+  await words.getByRole("button", { name: "Remove 你好" }).click();
+  await page.getByRole("group", { name: "Remove 你好?" }).getByRole("button", { name: "Remove" }).click();
+  const failed = page.getByRole("alert").filter({ hasText: "Couldn't remove the word" });
+  await expect(failed).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await db.openDb();
+  await words.getByRole("button", { name: "Edit 学生" }).click();
+  await form(page, "学生").getByLabel("English").fill("pupil");
+  await form(page, "学生").getByRole("button", { name: "Save" }).click();
+  await expect(form(page, "学生")).toBeHidden();
+  await expect(failed).toBeHidden();
+  await expect(words).toContainText("pupil");
 });

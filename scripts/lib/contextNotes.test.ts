@@ -31,6 +31,8 @@ describe("noteProblem (spec decision #61: a prompt never shows the answer)", () 
     expect(noteProblem("(as in 會議)")).toMatch(/Chinese/);
     expect(noteProblem("(read huì)")).toMatch(/pinyin/);
     expect(noteProblem("(skill, huì)")).toMatch(/pinyin/);
+    expect(noteProblem("(not hui4)")).toMatch(/pinyin/);
+    expect(noteProblem("(lu:3 reading)")).toMatch(/pinyin/);
     expect(noteProblem("(see [hui4])")).toMatch(/bracket/);
   });
 });
@@ -87,6 +89,12 @@ describe("importReplies", () => {
     expect(result.rejected).toEqual([["能|néng", expect.stringMatching(/Chinese/), "not 会"]]);
     expect(result.unknown).toEqual(["猫|māo"]);
     expect(result.missing).toEqual(["能|néng"]);
+  });
+
+  it("matches a key whose pinyin came back decomposed (NFD) from the chat", () => {
+    const result = importReplies([HUI], {}, [{ ["会|huì".normalize("NFD")]: "learned skill" }]);
+    expect(result.notes).toEqual({ "会|huì": "(learned skill)" });
+    expect(result.unknown).toEqual([]);
   });
 
   it("returns notes sorted by key, so the committed file diffs cleanly", () => {

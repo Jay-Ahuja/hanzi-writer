@@ -34,6 +34,8 @@ export function senseKeys(english: string): string[] {
 // Tone-marked vowels, except é (café, résumé): a note with one is showing pinyin.
 const TONE_MARK = /[āáǎàēěèīíǐìōóǒòūúǔùǖǘǚǜ]/i;
 const HAN = /\p{Script=Han}/u;
+// Numbered pinyin: "hui4", "lu:3".
+const NUMBERED_PINYIN = /\b[a-zü:]+[1-5]\b/i;
 
 /**
  * Why a note can't ship, or null when it can: blank, too long, or giving the answer away. A note
@@ -46,8 +48,8 @@ export function noteProblem(note: string): string | null {
   if (text.length > MAX_NOTE_LENGTH)
     return `too long (${text.length} characters, at most ${MAX_NOTE_LENGTH})`;
   if (HAN.test(text)) return "contains Chinese characters";
-  if (TONE_MARK.test(text)) return "contains pinyin";
   if (/[[\]]/.test(text)) return "contains square brackets";
+  if (TONE_MARK.test(text) || NUMBERED_PINYIN.test(text)) return "contains pinyin";
   return null;
 }
 
@@ -190,7 +192,8 @@ export function importReplies(
   const rejected: [string, string, string][] = [];
   const unknown: string[] = [];
   for (const reply of replies) {
-    for (const [key, raw] of Object.entries(reply)) {
+    for (const [rawKey, raw] of Object.entries(reply)) {
+      const key = rawKey.normalize("NFC"); // a chat may return pinyin decomposed (a + ̌)
       if (!byKey.has(key)) {
         unknown.push(key);
         continue;
