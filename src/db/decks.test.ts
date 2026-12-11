@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { newCard, type CardFields } from "../domain/card.ts";
 import { DEFAULT_NEW_PER_DAY, newDeck } from "../domain/deck.ts";
 import { createDb, type HanziDb } from "./db.ts";
-import { addWords, createDeck, deleteDeck, removeWords, updateDeck } from "./decks.ts";
+import { addWords, createDeck, deckWords, deleteDeck, removeWords, updateDeck } from "./decks.ts";
 import { saveReview } from "./reviews.ts";
 
 const NOW = new Date("2026-12-11T15:00:00Z");
@@ -224,6 +224,29 @@ describe("deleteDeck", () => {
 
   it("fails for a deck that doesn't exist", async () => {
     await expect(deleteDeck(db, "nope")).rejects.toThrow(/nope/);
+  });
+});
+
+describe("deckWords", () => {
+  it("lists a deck's cards, oldest first, saying which another deck also has", async () => {
+    const food = custom("Food");
+    const other = custom("Other");
+    await createDeck(db, food, [LAOSHI, XUESHENG], NOW);
+    await createDeck(db, other, [ZHONGGUO], new Date(NOW.getTime() + 1000));
+    await addWords(db, food.id, [ZHONGGUO]);
+    const words = await deckWords(db, food.id);
+    expect(words.map((w) => [w.card.hanzi, w.shared])).toEqual([
+      ["学生", false],
+      ["老师", false],
+      ["中国", true],
+    ]);
+  });
+
+  it("is empty for a deck with no words, and fails for a deck that doesn't exist", async () => {
+    const food = custom("Food");
+    await createDeck(db, food, [], NOW);
+    expect(await deckWords(db, food.id)).toEqual([]);
+    await expect(deckWords(db, "nope")).rejects.toThrow("Deck nope not found");
   });
 });
 

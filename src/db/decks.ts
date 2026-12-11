@@ -77,6 +77,29 @@ export async function deleteDeck(db: HanziDb, deckId: string): Promise<void> {
   });
 }
 
+/** A card in a deck; `shared` when another deck has it too, so it keeps its progress if this deck goes. */
+export interface DeckWord {
+  card: Card;
+  shared: boolean;
+}
+
+/** A deck's cards, oldest first (ties by hanzi), each saying whether another deck has it too. */
+export async function deckWords(db: HanziDb, deckId: string): Promise<DeckWord[]> {
+  return db.transaction("r", DECK_TABLES, async () => {
+    await existingDeck(db, deckId);
+    const ids = (await db.deckCards.where("deckId").equals(deckId).toArray()).map((dc) => dc.cardId);
+    const cards = (await db.cards.bulkGet(ids)).filter((c) => c !== undefined);
+    const shared = new Set(
+      (await db.deckCards.where("cardId").anyOf(ids).toArray())
+        .filter((dc) => dc.deckId !== deckId)
+        .map((dc) => dc.cardId),
+    );
+    return cards
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.hanzi < b.hanzi ? -1 : 1))
+      .map((card) => ({ card, shared: shared.has(card.id) }));
+  });
+}
+
 export type DeckChange = Partial<Pick<Deck, "name" | "promptMode" | "newPerDay" | "active">>;
 
 /**
