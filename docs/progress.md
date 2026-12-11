@@ -11,13 +11,17 @@ Milestone 1 (2026-12-10), AC1, AC2, AC4, AC6: write and grade one word end to en
 - Home shows decks, the due count and a **Study** button.
 - The writing screen shows the prompt (deck, position, English, pinyin), one slot per character and a 田字格 grid. Every stroke is checked by Hanzi Writer as it ends: wrong strokes fade out and count as mistakes.
 - A finished word gets its proposed grade (`src/domain/grade.ts`), saved with ts-fsrs and a ReviewLog in one transaction (`src/db/reviews.ts`), and the next due card loads. The session ends with "All done for now".
-- Unhappy paths: stroke data that fails to load skips the word ungraded; a failed save stays on the word with a message.
+- Unhappy paths: stroke data that fails to load skips the word ungraded; a failed save stays on the word with a message and a **Try again** button that re-saves the written word.
 - Seed: 5 HSK 1 words (simplified, english+pinyin), all due now. Stroke data only for those 10 characters (`public/strokes/`).
-- Tests: 19 unit, 7 e2e. E2E draws real strokes from stroke medians (`e2e/strokes.ts`), so the spec's main testing risk is retired.
+- Tests: 20 unit, 11 e2e (including a screenshot spec for phone, iPad and desktop that saves to `test-results/screenshots/`). E2E draws real strokes from stroke medians (`e2e/strokes.ts`), so the spec's main testing risk is retired.
 
 ## In progress
 
 ## Blockers / known bugs
+
+- Grid size is fixed when the session starts (rotating mid-session keeps the old size) and capped at 480 px, leaving space unused on iPad. Resizing remounts the quiz and would lose the current character's mistakes, so it needs care. For `/polish`.
+- No loading spinner in the grid when stroke data takes over 300 ms (spec States section). For milestone 2 or `/polish`.
+- Until milestone 2 there are no hints, so a learner stuck on a stroke can only leave the session.
 
 ## Next step
 

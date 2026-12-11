@@ -48,6 +48,10 @@ Framework or library behaviour that surprised us. Read before UI or framework wo
 - Hanzi Writer 3.7 listens to **mouse and touch events**, not pointer events, and maps clicks through the SVG's screen CTM. Playwright `page.mouse` strokes along Make Me a Hanzi medians are accepted (`e2e/strokes.ts` mirrors its Positioner: x 0..1024, y −124..900, y up).
 - Hanzi Writer doesn't remove a rejected stroke's `<path>`: it fades it to `opacity="0"` and removes it later. Assert visibility, not element count.
 - Hanzi Writer's `quiz()` promise never settles when stroke data fails to load; use `onLoadCharDataError`.
+- Hanzi Writer adds `mouseup`/`touchend` listeners on `document` per instance and never removes them (no destroy method), so `replaceChildren()` doesn't free a writer. Two per character; fine for a session, revisit if it shows up in memory.
+- Hanzi Writer calls the quiz's `onComplete` synchronously inside the last stroke's handler; unmounting then hides the final stroke's snap. `CharacterQuiz` waits 400 ms first, so e2e helpers wait for the grid's `data-char` before drawing the next character.
+- `main.tsx` installs `window.__e2e` after a dynamic import, which can finish after `page.goto` resolves. The e2e `db` fixture waits for it before every call; any new hook caller must too.
+- `page.clock.install()` works with Hanzi Writer's animations (time keeps flowing); use `clock.setSystemTime` to make a card come due again mid-test.
 - oxlint `react(refs)` rejects writing `ref.current` during render; keep latest callbacks in a ref from `useLayoutEffect`.
 
 ## Assumptions
@@ -63,6 +67,8 @@ True today, will break later. /handoff raises these when the next step crosses o
 - **Unverified:** Hanzi Writer's touch handling works with finger and Apple Pencil on a real iPad/iPhone (Safari), with no scrolling or zoom over the grid. Only desktop Chromium mouse input has been tested. Breaks at: first real-device session; check before milestone 7.
 - Stroke data exists only for the 10 seed characters (copied from `hanzi-writer-data`, Arphic licence in `public/strokes/ARPHICPL.TXT`). Breaks at: any other word. Milestone 3 replaces it with the data pipeline.
 - "Due" is `fsrs.due <= now`, not the 4 am study day yet. Breaks at: milestone 3 (AC9).
+- ts-fsrs default learning steps bring a new word back within minutes (Again 1 min, Hard 6 min, Good 10 min), so one session can show a word twice. The session recounts its total on every load, and each return gets a new position. Breaks at: AC8 (milestone 2): decide whether returning words count as new positions.
+- `nextDueCard`/`countDue` load every due card and query `deckCards` one card at a time. Breaks at: thousands of due cards after a break (spec edge case); fix with the milestone 3 queue builder.
 
 ## Decisions
 
