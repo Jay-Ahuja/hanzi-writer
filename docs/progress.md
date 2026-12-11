@@ -28,18 +28,34 @@ Refactor (2026-12-11), architecture review #1: one study-queue module. `dueQueue
 
 Refactor (2026-12-11), architecture review #2: session bookkeeping (position and total, summary, undo, skipped words) is a pure, immutable module, `src/domain/session.ts`; `useStudySession` keeps only I/O, React state and the `busy` guard. Behaviour unchanged. Tests: 65 unit, 24 e2e (runner counts).
 
+Milestone 3 (2026-12-11), AC9, AC10, AC12, AC13, AC21: real HSK 3.0 content, decks, study day and queue.
+
+- `npm run data:build` writes the HSK 3.0 (2021) word lists, 1–6 and 7–9, 11,034 words, plus a character table for 9,574 characters to `public/data/`. Sources: official pinyin and traditional forms, English from CC-CEDICT, Make Me a Hanzi; licences are in `public/data/SOURCES.md`. Pinyin is repaired at build time, so every word gets tone colours.
+- Stroke files are copied from `hanzi-writer-data` before dev, build and e2e (`public/strokes/` is no longer committed).
+- Home:
+  - first run offers **Start HSK 1**
+  - active decks show "N due · M new" and can be studied one at a time; **Study** covers all
+  - each deck has a prompt-mode select and **Turn off**/**Turn on**
+  - **Add an HSK deck** picks a level and script
+  - "All done for today" shows the next review time
+- Queue (`src/domain/queue.ts`): due reviews (by the 04:00 study day), then new words within every active deck's new-per-day limit (counted from `introducedAt`), then learn-ahead cards. Schema v3 indexes `[fsrs.state+fsrs.due]` and `introducedAt`, so new cards are read as keys only.
+- The result screen's breakdown uses the real character table, showing the reading that matches the word.
+- Tests: 126 unit, 33 e2e (runner counts). Try it: `npm run dev`, open `/` in a fresh profile (or after clearing site data), press **Start HSK 1**, then **Study**.
+
 ## In progress
 
 ## Blockers / known bugs
 
 - Undo stays visible while the next word loads after a skipped word (stroke data failed); pressing it then shows the undone result screen, which the in-flight load overwrites with the next word (position off by one). Pre-existing; for `/debug` (hide Undo during a load, or drop a stale load's result).
 - Grid size is fixed when the session starts (rotating mid-session keeps the old size) and capped at 480 px, leaving space unused on iPad. Resizing remounts the quiz and would lose the current character's mistakes, so it needs care. For `/polish`.
-- No loading spinner in the grid when stroke data takes over 300 ms (spec States section). For milestone 3 or `/polish`.
+- No loading spinner in the grid when stroke data takes over 300 ms (spec States section). For `/polish` (or milestone 4 with the Hanzi Writer seam, architecture review #3).
+- About 380 HSK English glosses are long (over 80 characters, straight from CC-CEDICT), and 36 fall back to the list's noisier meanings. For milestone 6 (context notes, editable English).
+- Character breakdown: when the character table fails to load, the result screen says so but offers no retry (grading still works).
 - Editing a card's English and context note from the result screen (spec States) is not built; it belongs with AC25 (milestone 6).
 
 ## Next step
 
-`/build docs/specs/01-handwriting-srs.md milestone 3`: the HSK 3.0 data pipeline and decks, study day, queue builder and prompt modes (AC9, AC10, AC12, AC13, AC21). Study day, new-per-day and reviews-before-new go into `dueQueue` (`src/domain/queue.ts`); the new-per-day limit must come from saved data (`introducedAt`), since it spans sessions and reloads; `src/domain/session.ts` holds only in-session counts (e.g. new words in this session's summary). Review #4 (`domain/card.ts`: card key, characters, new card) fits at the start of its data pipeline. It replaces the stand-in character data in `src/data/characters.ts` and the seed-only stroke files. Its pinyin must split with `syllables()` (apostrophes before vowel-initial syllables), or tone colours fall back to plain text. Before it, consider `/polish` for the writing and result screens.
+`/build docs/specs/01-handwriting-srs.md milestone 4`: the new-word intro (animate → trace → write from memory, AC11). Do architecture review #3 (one Hanzi Writer seam, `createWriter`) first or at its start, since the intro is the third writer use; the queue already marks new words (`DueCard.isNew`). Milestones 4, 5 and 6 can run in parallel after 3. Maintenance: the last `/architecture-review` was after milestone 2 and the last `/retro` after milestone 1, so a `/retro` is due now.
 
 ## Maintenance
 

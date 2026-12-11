@@ -21,12 +21,13 @@ Example: Next.js (App Router) + TypeScript + Tailwind + shadcn/ui, Postgres via 
 - `src/App.tsx`: app shell (home for now).
 - `src/components/`: presentational UI (no data access).
 - `src/features/<flow>/`: screens and their hooks (writing, home, decks, …).
-- `src/domain/`: pure logic (grading, pinyin, the due queue in `queue.ts`, session bookkeeping in `session.ts`; later study day and new-per-day), unit-tested without a browser.
-- `src/db/`: Dexie schema (`db.ts`), repositories (`reviews.ts` saves and undoes reviews; `queue.ts` loads the due queue and home's summary), sample data (`seed.ts`).
+- `src/domain/`: pure logic (grading, pinyin, card key and new card in `card.ts`, the 04:00 study day in `studyDay.ts`, the queue with new-per-day limits in `queue.ts`, session bookkeeping in `session.ts`, prompt modes in `prompt.ts`, HSK deck names and ids in `hsk.ts`), unit-tested without a browser.
+- `src/data/`: fetchers for the static data in `public/data/` (HSK word lists, the character table).
+- `src/db/`: Dexie schema (`db.ts`), repositories (`reviews.ts` saves and undoes reviews; `queue.ts` loads the due queue and home's summary; `hsk.ts` activates HSK decks; `decks.ts` turns decks on and off and sets prompt mode), sample data (`seed.ts`).
 - `src/dev/testHooks.ts`: `window.__e2e` (seed/reset) and the `/?seed` dev shortcut. Only bundled when `import.meta.env.DEV` or `VITE_E2E=1`.
 - `e2e/`: Playwright specs, `fixtures.ts` (automatic db reset + console-error check), `teardown.ts`.
-- `scripts/`: Node scripts (`seed.mts`; later the HSK/CC-CEDICT data build and the context-note generator).
-- `public/`: static files served as-is (later stroke data, word lists, dictionary).
+- `scripts/`: Node scripts: `seed.mts`; `build-data.mts` (`npm run data:build`, downloads sources into `.data-cache/` and writes `public/data/`, pure transforms in `scripts/lib/hskData.ts`, unit-tested); `copy-strokes.mts` (runs before dev, build and e2e). Later the context-note generator.
+- `public/`: static files served as-is. `public/data/` (committed, generated): `hsk-<n>.json` per level (7 = levels 7–9), `characters.json`, `SOURCES.md` with licences. `public/strokes/` (gitignored): stroke files copied from `hanzi-writer-data`.
 
 ## Data flow
 
@@ -60,6 +61,11 @@ Framework or library behaviour that surprised us. Read before UI or framework wo
 - A Hanzi Writer with `showOutline` draws every stroke twice (outline + character). Count the character's strokes as all visible paths minus `OUTLINE_RGB` ones.
 - `/?seed` on the dev server can render home before the seed transaction finishes; reload `/` if home shows no decks.
 - Dexie `db.transaction(mode, db.deckCards, …)` fails to typecheck: `EntityTable<DeckCard>` has no key type, so its hooks are typed `never`. Pass table names instead (`["cards", "deckCards", "decks"]`).
+- Vite 8 refuses a second dev server for the same project ("Found another Vite dev process", `vite:command-lock`). To check the dev build while one is running, use that server in a fresh headless browser (own IndexedDB) rather than starting another.
+- Writing a file whose text contains `\u0300`-style escapes through the Write tool can store the literal characters instead (invisible combining marks in a regex). Check with `grep -c 'u0300'` after writing such code.
+- The HSK 3.0 list's pinyin leaves out apostrophes (`bǎoān`) and writes erhua as `r5`; CC-CEDICT spaces syllables and marks neutral tones differently (`bái tiān` vs `báitian`). `repairPinyin` and tone-insensitive matching in `scripts/lib/hskData.ts` handle both at build time.
+- CC-CEDICT glosses join several senses with `;` inside one item; count senses after splitting on `;`, or a "three meanings" English runs to six.
+- IndexedDB leaves a record out of an index when the indexed value is null, so `where("introducedAt")` only sees introduced cards. Handy for today's new-word count; don't use it to find new words.
 
 ## Assumptions
 
@@ -72,14 +78,17 @@ True today, will break later. /handoff raises these when the next step crosses o
 - Data licences (Make Me a Hanzi: Arphic/LGPL; CC-CEDICT: CC BY-SA) are fine for a free personal app with attribution. Breaks at: public or paid release.
 - The context-note script needs an API key in a local .env, only when it is run. Breaks at: running it in CI.
 - **Unverified:** Hanzi Writer's touch handling works with finger and Apple Pencil on a real iPad/iPhone (Safari), with no scrolling or zoom over the grid. Only desktop Chromium mouse input has been tested. Breaks at: first real-device session; check before milestone 7.
-- Stroke data exists only for the 10 seed characters (copied from `hanzi-writer-data`, Arphic licence in `public/strokes/ARPHICPL.TXT`). Breaks at: any other word. Milestone 3 replaces it with the data pipeline.
-- "Due" is `fsrs.due <= now`, not the 4 am study day yet. Breaks at: milestone 3 (AC9).
-- A session pulls forward any (re)learning card due within 20 min (`LEARN_AHEAD_MS`, spec decision #45); ts-fsrs's default steps (Again 1 min, Hard 6, Good 10) mean a new word comes up twice in its first session, each time at a new position. Home's due count does not learn ahead. Breaks at: changing ts-fsrs `learning_steps`, or milestone 3's queue builder, which must keep learn-ahead for cards seen in the session.
-- Character breakdown data (meaning, pinyin, radical) exists only for the 10 seed characters (`src/data/characters.ts`); others show "No details for this character yet." Breaks at: milestone 3, which must build it for every character.
-- `syllables()` needs standard pinyin with tone marks and apostrophes before a, o, e syllables inside a word (erhua "r" for 儿 is handled); anything else shows uncoloured. Breaks at: milestone 3 if the HSK list or CC-CEDICT gives numbered or apostrophe-less pinyin (convert at build time).
+- Stroke files are copied from the `hanzi-writer-data` devDependency into `public/strokes/` (gitignored, ~9,500 files, ~47 MB) by `predev`/`prebuild` and the e2e web server command. Breaks at: a deploy step that runs `vite build` without `npm run build`, or a precache (milestone 7) that tries to cache every file instead of HSK characters only.
+- Review cards are due before the end of the 04:00 study day; learning cards only by the clock (plus learn-ahead). FSRS review intervals are at least a day, so a card reviewed today never comes due again today. Breaks at: FSRS settings with sub-day review intervals.
+- A session pulls forward any (re)learning card due within 20 min (`LEARN_AHEAD_MS`, spec decision #45), after the due reviews and new words (decision #52); ts-fsrs's default steps (Again 1 min, Hard 6, Good 10) mean a new word comes up twice in its first session. Home's counts do not learn ahead. Breaks at: changing ts-fsrs `learning_steps`.
+- The character table (`public/data/characters.json`, ~490 KB, ~160 KB gzipped) is fetched whole the first time a result screen shows. Breaks at: a slow first result screen on a poor connection before milestone 7 precaches it.
+- `syllables()` needs standard pinyin with tone marks and apostrophes before a, o, e syllables inside a word (erhua "r" for 儿 is handled); anything else shows uncoloured. All 11,034 built-in HSK words split (build report: `unsplitPinyin 0`). Breaks at: milestone 5 if CC-CEDICT's numbered pinyin isn't converted with the same rules.
 - Undo is one level, held in memory: leaving the session or reloading drops it.
 - Undo's "latest review of this card" check sorts by `reviewedAt` from the device clock. Breaks at: a clock change mid-session, or importing logs from a device with clock skew (milestone 7).
-- `loadDueQueue` (`src/db/queue.ts`) reads every candidate card (due, plus learning cards in the learn-ahead window) as full objects, their links in one `anyOf` query and all decks, once per word load. New cards are due from creation, so with all HSK decks active that is still ~11k card objects per word (no longer ~11k queries). Breaks at: milestone 3 with HSK decks; new-per-day limits will shrink the candidates, or the session should hold its queue instead of reloading it.
+- `loadDueQueue` reads learned cards due by the end of the study day as objects, new cards as keys only (`[fsrs.state+fsrs.due]`), and every link of the active decks (~11k small objects with all HSK decks on), once per word load; it fetches only the new cards it chooses. Breaks at: a large review backlog after a break (thousands of due cards read per word); then the session should hold its queue instead of reloading it.
+- Card identity includes the pinyin exactly as written (`script|hanzi|pinyin`): HSK words use the list's joined, repaired pinyin ("lǎoshī"). Breaks at: milestone 5, where a custom word's pinyin from CC-CEDICT must be normalised the same way, or the same word becomes two cards.
+- HSK new words get a fixed due time per level and list position (`hskNewWordDue`, from 2000-01-01), so levels come in order however they're activated; custom decks' new words are due at creation, after all HSK words. Each deck has its own new-per-day limit, so this changes order only, not how many. Breaks at: a feature that reads `fsrs.due` of a new card as a real date.
+- English for 36 HSK words falls back to the list's own (noisier) meaning, and about 380 CC-CEDICT glosses are over 80 characters. Breaks at: milestone 6, which should fix these along with context notes and editable English.
 - Browser floor is Vite 8's default build target (`baseline-widely-available`: Safari/iOS 16.4, Chrome 111); `vite.config.ts` sets no `build.target`. Breaks at: an older iPad that can't update past iOS 15.
 - Session progress (`src/domain/session.ts`: position, summary, Undo's bookkeeping) is in memory only and restarts from zero on remount or reload. Breaks at: the spec's "device sleeps mid-session, resumes from the current word" if iOS evicts the page.
 
@@ -94,4 +103,6 @@ One line each: date, decision, why. Only decisions worth remembering.
 - 2026-12-11: From milestone 2, nothing is saved until the learner confirms a grade on the result screen. Undo deletes the log and restores `ReviewLog.before` in one transaction, and only the card's latest review can be undone.
 - 2026-12-11: What is due is decided in one pure function, `dueQueue` (`src/domain/queue.ts`), fed by `loadDueQueue`; both the session and home use it. A card in several active decks is studied from the first by deck id. Milestone 3 adds study day, new-per-day and reviews-before-new there (architecture review 2026-12-11, #1).
 - 2026-12-11: Session bookkeeping (position, summary, undo, skipped words) is a pure immutable module, `src/domain/session.ts`; React hooks hold only I/O and state (architecture review 2026-12-11, #2).
+- 2026-12-11: Milestone 3 data: HSK lists, English and character data are generated by `npm run data:build` and committed (`public/data/`, ~1.4 MB); stroke files are copied from the `hanzi-writer-data` package at dev/build time, not committed. CC-CEDICT moves to milestone 5 (spec #48).
+- 2026-12-11: The queue is three groups (due, new within limits, learn-ahead; spec #51, #52). New words are chosen on ids by `chooseNewWords`, so the db layer reads only the cards it introduces; home counts new words without reading any card.
 - 2026-12-10: E2E harness translated from the Next.js + SQLite reference: "fresh temp database per run" becomes a fresh IndexedDB per browser context, plus an automatic fixture that resets it through the app's own code (`window.__e2e`, in a separate `dist-e2e` build).
