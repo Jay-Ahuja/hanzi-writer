@@ -78,6 +78,23 @@ describe("loadDueQueue", () => {
     expect(q).toHaveLength(SAMPLE_WORDS.length);
   });
 
+  it("includes a learning card due exactly at the edge of the learn-ahead window", async () => {
+    await seeded();
+    await saveReview(db, (await cardFor("老师")).id, HINTED, LATER);
+    const due = (await cardFor("老师")).fsrs.due.getTime();
+    const edge = new Date(due - LEARN_AHEAD_MS);
+    expect(hanzi(await loadDueQueue(db, edge, { learnAheadMs: LEARN_AHEAD_MS }))).toContain("老师");
+    const before = new Date(due - LEARN_AHEAD_MS - 1);
+    expect(hanzi(await loadDueQueue(db, before, { learnAheadMs: LEARN_AHEAD_MS }))).not.toContain("老师");
+  });
+
+  it("doesn't pull forward a card that graduated to review (Easy)", async () => {
+    await seeded();
+    await saveReview(db, (await cardFor("老师")).id, CLEAN, LATER, "easy");
+    const almost = new Date((await cardFor("老师")).fsrs.due.getTime() - 60_000);
+    expect(hanzi(await loadDueQueue(db, almost, { learnAheadMs: LEARN_AHEAD_MS }))).not.toContain("老师");
+  });
+
   it("studies a card in two active decks once, from the deck with the lower id", async () => {
     await seeded();
     const sample = (await db.decks.toArray())[0];

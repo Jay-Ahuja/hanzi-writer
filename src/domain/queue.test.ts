@@ -95,7 +95,7 @@ describe("dueQueue", () => {
   it("lists a card in two decks once, from its first active deck by deck id", () => {
     const q = dueQueue({
       cards: [card("a", NOW)],
-      links: [link("d3", "a"), link("d1", "a"), link("d2", "a")],
+      links: [link("d2", "a"), link("d1", "a"), link("d3", "a")], // lowest active deck isn't the last link
       decks: [deck("d1", false), deck("d2"), deck("d3")],
       now: NOW,
     });

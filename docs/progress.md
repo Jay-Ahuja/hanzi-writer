@@ -24,7 +24,7 @@ Milestone 2 (2026-12-11), AC3, AC5, AC7, AC8, AC18: hints, reveal, result screen
 - Character breakdown data is a stand-in for the 10 seed characters (`src/data/characters.ts`).
 - Tests: 40 unit, 24 e2e (runner counts). Try it: `npm run dev`, open `/?seed`, then reload `/` and press Study.
 
-Refactor (2026-12-11), architecture review #1: one study-queue module. `dueQueue` (pure, `src/domain/queue.ts`) decides what is due; `loadDueQueue` and `homeSummary` (`src/db/queue.ts`) read it for the session and home, with deck links in one query instead of one per due card. `reviews.ts` now only saves and undoes reviews. Behaviour unchanged. Tests: 52 unit, 24 e2e (runner counts).
+Refactor (2026-12-11), architecture review #1: one study-queue module. `dueQueue` (pure, `src/domain/queue.ts`) decides what is due; `loadDueQueue` and `homeSummary` (`src/db/queue.ts`) read it for the session and home, with deck links in one query instead of one per due card. `reviews.ts` now only saves and undoes reviews. Behaviour unchanged. Tests: 54 unit, 24 e2e (runner counts).
 
 ## In progress
 
