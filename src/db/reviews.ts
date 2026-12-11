@@ -16,10 +16,18 @@ export interface DueCard {
   deck: Deck;
 }
 
-/** The earliest-due card in an active deck that is due at `now`, with the deck it is studied from. */
-export async function nextDueCard(db: HanziDb, now: Date = new Date()): Promise<DueCard | undefined> {
+/**
+ * The earliest-due card in an active deck that is due at `now`, with the deck it is studied
+ * from. Cards in `skip` (e.g. ones whose stroke data failed to load this session) are left out.
+ */
+export async function nextDueCard(
+  db: HanziDb,
+  now: Date = new Date(),
+  skip: ReadonlySet<string> = new Set(),
+): Promise<DueCard | undefined> {
   const due = await db.cards.where("fsrs.due").belowOrEqual(now).sortBy("fsrs.due");
   for (const card of due) {
+    if (skip.has(card.id)) continue;
     const links = await db.deckCards.where("cardId").equals(card.id).toArray();
     const decks = await db.decks.bulkGet(links.map((l) => l.deckId));
     const deck = decks.find((d) => d?.active);

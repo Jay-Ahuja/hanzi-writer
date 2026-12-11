@@ -31,6 +31,13 @@ describe("nextDueCard", () => {
     expect(next?.deck.name).toBe("HSK 1 sample");
   });
 
+  it("leaves out the cards the session asked to skip", async () => {
+    db = createDb(name());
+    await seed(db, T0);
+    const laoshi = await cardFor("老师");
+    expect((await nextDueCard(db, LATER, new Set([laoshi.id])))?.card.hanzi).toBe(SAMPLE_WORDS[1].hanzi);
+  });
+
   it("skips cards whose only deck is inactive", async () => {
     db = createDb(name());
     await seed(db, T0);

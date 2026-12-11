@@ -1,0 +1,63 @@
+import fs from "node:fs";
+import path from "node:path";
+import { expect, type Locator, type Page } from "@playwright/test";
+
+type Point = [number, number];
+
+/** Stroke medians for a character, from the same stroke data the app serves. */
+export function medians(char: string): Point[][] {
+  const file = path.resolve(import.meta.dirname, "..", "public", "strokes", `${char}.json`);
+  return (JSON.parse(fs.readFileSync(file, "utf8")) as { medians: Point[][] }).medians;
+}
+
+// Make Me a Hanzi coordinates: x 0..1024, y -124..900, with y pointing up. Mirrors
+// Hanzi Writer's Positioner so a median lands where the grid draws that stroke.
+const FROM = { x: 0, y: -124 };
+const TO = { x: 1024, y: 900 };
+
+async function toScreen(grid: Locator) {
+  const size = Number(await grid.getAttribute("data-size"));
+  const padding = Number(await grid.getAttribute("data-padding"));
+  const box = await grid.boundingBox(); // the writer's SVG fills the grid exactly
+  if (!box || !size) throw new Error("writing grid has no size");
+  const inner = size - 2 * padding;
+  const scale = Math.min(inner / (TO.x - FROM.x), inner / (TO.y - FROM.y));
+  const xOffset = -FROM.x * scale + padding + (inner - scale * (TO.x - FROM.x)) / 2;
+  const yOffset = -FROM.y * scale + padding + (inner - scale * (TO.y - FROM.y)) / 2;
+  return ([x, y]: Point) => ({ x: box.x + x * scale + xOffset, y: box.y + size - yOffset - y * scale });
+}
+
+/**
+ * Draw one stroke through the given points (character coordinates) with the mouse. With
+ * `release: false` the pen stays down, so a test can look at the stroke before it is checked.
+ */
+export async function drawStroke(
+  page: Page,
+  grid: Locator,
+  points: Point[],
+  { release = true } = {},
+): Promise<void> {
+  const map = await toScreen(grid);
+  const screen = points.map(map);
+  await page.mouse.move(screen[0].x, screen[0].y);
+  await page.mouse.down();
+  for (const p of screen.slice(1)) await page.mouse.move(p.x, p.y, { steps: 4 });
+  if (release) await page.mouse.up();
+}
+
+/** Write a whole character correctly, stroke by stroke, waiting for each stroke to be accepted. */
+export async function writeCharacter(page: Page, grid: Locator, char: string): Promise<void> {
+  await expect(grid).toHaveAttribute("data-ready", "true");
+  const strokes = medians(char);
+  for (const [i, stroke] of strokes.entries()) {
+    await drawStroke(page, grid, stroke);
+    if (i < strokes.length - 1) await expect(grid).toHaveAttribute("data-strokes-done", String(i + 1));
+  }
+}
+
+/** A short stroke across the bottom-left corner, where no seed character has a stroke. */
+export const WRONG_STROKE: Point[] = [
+  [40, -80],
+  [120, -60],
+  [200, -40],
+];

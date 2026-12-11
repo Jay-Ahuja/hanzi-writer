@@ -1,9 +1,14 @@
 import { test as base, expect } from "@playwright/test";
+import type { E2eDump } from "../src/dev/testHooks.ts";
 
 /** Data helpers that run inside the page, through the app's own Dexie schema (src/dev/testHooks.ts). */
 export interface Db {
   seed(): Promise<void>;
   reset(): Promise<void>;
+  /** Saved cards and review logs, read through the app's own schema. */
+  dump(): Promise<E2eDump>;
+  /** Delete one card by its word, behind the app's back. */
+  deleteCard(hanzi: string): Promise<void>;
 }
 
 /**
@@ -27,13 +32,18 @@ export const test = base.extend<{ db: Db; consoleErrors: string[] }>({
         return;
       }
       await page.goto("/");
-      const call = (name: keyof Db) =>
-        page.evaluate(async (n) => {
+      const hooks = () =>
+        page.evaluate(() => {
           if (!window.__e2e) throw new Error("window.__e2e missing: is this an e2e build (VITE_E2E=1)?");
-          await window.__e2e[n]();
-        }, name);
-      await call("reset");
-      await provide({ seed: () => call("seed"), reset: () => call("reset") });
+        });
+      await hooks();
+      await page.evaluate(() => window.__e2e!.reset());
+      await provide({
+        seed: () => page.evaluate(() => window.__e2e!.seed()),
+        reset: () => page.evaluate(() => window.__e2e!.reset()),
+        dump: () => page.evaluate(() => window.__e2e!.dump()),
+        deleteCard: (hanzi) => page.evaluate((h) => window.__e2e!.deleteCard(h), hanzi),
+      });
     },
     { auto: true },
   ],

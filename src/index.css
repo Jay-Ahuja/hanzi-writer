@@ -32,3 +32,144 @@ body {
 .deck-count {
   opacity: 0.7;
 }
+
+button {
+  font: inherit;
+  min-height: 44px;
+  padding: 0.5rem 1.25rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid #4a7dff;
+  outline-offset: 2px;
+}
+
+button.primary {
+  background: #2f5fd0;
+  border-color: #2f5fd0;
+  color: white;
+}
+
+.study-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.due-count {
+  font-size: 1.25rem;
+}
+
+/* Writing screen (spec layout C): prompt card, slots, grid, buttons, one centred column. */
+.study {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+}
+
+.notice {
+  min-height: 1.5rem;
+  margin: 0;
+  opacity: 0.8;
+}
+
+.notice-error {
+  opacity: 1;
+  color: #c62828;
+}
+
+.prompt {
+  width: 100%;
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  text-align: center;
+}
+
+.prompt-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.prompt h1 {
+  margin: 0.25rem 0 0;
+  font-size: 1.6rem;
+}
+
+.prompt-note {
+  font-size: 1rem;
+  font-weight: normal;
+  opacity: 0.75;
+}
+
+.prompt-pinyin {
+  margin: 0.25rem 0 0;
+  font-size: 1.2rem;
+}
+
+.slots {
+  display: flex;
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.slot {
+  width: 3rem;
+  height: 3rem;
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.slot-current {
+  border: 2px solid #2f5fd0;
+}
+
+.grid {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.grid-lines,
+.grid-writer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.grid-lines {
+  fill: none;
+  stroke: #c62828;
+  stroke-width: 0.3;
+  stroke-dasharray: 1.5 1.5;
+  opacity: 0.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.grid-lines rect {
+  stroke-dasharray: none;
+}
+
+.leave {
+  width: 100%;
+  max-width: 480px;
+}
