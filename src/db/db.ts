@@ -87,6 +87,11 @@ export function createDb(name: string = DB_NAME): HanziDb {
           c.fsrs ??= createEmptyCard(new Date());
         }),
     );
+  // Version 3 (milestone 3): the queue reads new cards as keys only, in list order, by state and
+  // due; and counts today's new words by introducedAt (null, for a new word, is left out of the index).
+  db.version(3).stores({
+    cards: "id, &key, fsrs.due, [fsrs.state+fsrs.due], introducedAt",
+  });
   return db;
 }
 

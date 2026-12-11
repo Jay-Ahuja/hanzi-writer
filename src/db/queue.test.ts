@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LEARN_AHEAD_MS } from "../domain/queue.ts";
+import { studyDay } from "../domain/studyDay.ts";
 import { createDb, newId, type HanziDb } from "./db.ts";
 import { homeSummary, loadDueQueue } from "./queue.ts";
 import { saveReview } from "./reviews.ts";
@@ -88,10 +89,10 @@ describe("loadDueQueue", () => {
     expect(hanzi(await loadDueQueue(db, before, { learnAheadMs: LEARN_AHEAD_MS }))).not.toContain("老师");
   });
 
-  it("doesn't pull forward a card that graduated to review (Easy)", async () => {
+  it("doesn't pull forward a card that graduated to review (Easy) before its study day", async () => {
     await seeded();
     await saveReview(db, (await cardFor("老师")).id, CLEAN, LATER, "easy");
-    const almost = new Date((await cardFor("老师")).fsrs.due.getTime() - 60_000);
+    const almost = new Date(studyDay((await cardFor("老师")).fsrs.due).start.getTime() - 60_000);
     expect(hanzi(await loadDueQueue(db, almost, { learnAheadMs: LEARN_AHEAD_MS }))).not.toContain("老师");
   });
 
@@ -115,12 +116,12 @@ describe("loadDueQueue", () => {
 });
 
 describe("homeSummary", () => {
-  it("lists decks with their word counts and the due count", async () => {
+  it("lists decks with their word counts and the due and new counts", async () => {
     await seeded();
     const empty = { id: newId(), name: "Empty", kind: "custom" as const, script: "simplified" as const };
     await db.decks.add({ ...empty, promptMode: "english", newPerDay: 5, active: true, createdAt: T0 });
     const s = await homeSummary(db, LATER);
-    expect(s.due).toBe(SAMPLE_WORDS.length);
+    expect([s.due, s.new]).toEqual([0, SAMPLE_WORDS.length]); // all new words, nothing to review yet
     expect(s.decks.map((d) => [d.name, d.wordCount]).sort()).toEqual([
       ["Empty", 0],
       [SAMPLE_DECK_NAME, SAMPLE_WORDS.length],
@@ -130,11 +131,100 @@ describe("homeSummary", () => {
   it("doesn't count a learning card that isn't due yet (no learn-ahead on home)", async () => {
     await seeded();
     await saveReview(db, (await cardFor("老师")).id, HINTED, LATER);
-    expect((await homeSummary(db, LATER)).due).toBe(SAMPLE_WORDS.length - 1);
+    const s = await homeSummary(db, LATER);
+    expect([s.due, s.new]).toEqual([0, SAMPLE_WORDS.length - 1]);
   });
 
   it("is empty for a brand-new database", async () => {
     db = createDb(`test-${crypto.randomUUID()}`);
-    expect(await homeSummary(db, LATER)).toEqual({ decks: [], due: 0 });
+    expect(await homeSummary(db, LATER)).toEqual({ decks: [], due: 0, new: 0, nextDue: null });
+  });
+});
+
+async function setNewPerDay(n: number) {
+  await db.decks.toCollection().modify({ newPerDay: n });
+}
+
+describe("loadDueQueue: new words and the study day", () => {
+  it("introduces at most the deck's newPerDay, reading only the cards it chooses", async () => {
+    await seeded();
+    await setNewPerDay(2);
+    const bulkGet = vi.spyOn(db.cards, "bulkGet");
+    const q = await loadDueQueue(db, LATER);
+    expect(hanzi(q)).toEqual(SAMPLE_WORDS.slice(0, 2).map((w) => w.hanzi));
+    expect(q.every((e) => e.isNew)).toBe(true);
+    expect(bulkGet).toHaveBeenCalledTimes(1);
+    expect(bulkGet.mock.calls[0][0]).toHaveLength(2);
+  });
+
+  it("counts a word introduced earlier in the study day against the limit", async () => {
+    await seeded();
+    await setNewPerDay(2);
+    const laoshi = await cardFor("老师");
+    await saveReview(db, laoshi.id, CLEAN, LATER);
+    const q = await loadDueQueue(db, LATER, { learnAheadMs: LEARN_AHEAD_MS });
+    // 学生 takes the last slot; 老师 comes back last, in its learning step.
+    expect(hanzi(q)).toEqual(["学生", "老师"]);
+  });
+
+  it("keeps the day's new-word count until 04:00 local, then resets it (AC9)", async () => {
+    await seeded();
+    await setNewPerDay(1);
+    // Vitest runs in America/New_York. Introduce 老师 at 23:00 local on the 10th.
+    const at23 = new Date("2026-12-11T04:00:00Z");
+    await saveReview(db, (await cardFor("老师")).id, CLEAN, at23, "easy");
+    const at02 = new Date("2026-12-11T07:00:00Z");
+    expect((await loadDueQueue(db, at02)).filter((e) => e.isNew)).toEqual([]);
+    const at04 = new Date("2026-12-11T09:00:00Z");
+    expect(hanzi((await loadDueQueue(db, at04)).filter((e) => e.isNew))).toEqual(["学生"]);
+  });
+
+  it("studies only the deck asked for", async () => {
+    await seeded();
+    const sample = (await db.decks.toArray())[0];
+    const other = { ...sample, id: "0-first", name: "Other" };
+    await db.decks.add(other);
+    await db.deckCards.add({ deckId: other.id, cardId: (await cardFor("中国")).id });
+    const q = await loadDueQueue(db, LATER, { deckId: other.id });
+    expect(q.map((e) => [e.card.hanzi, e.deck.name])).toEqual([["中国", "Other"]]);
+  });
+
+  it("includes a review card due later in the study day", async () => {
+    await seeded();
+    await saveReview(db, (await cardFor("老师")).id, CLEAN, LATER, "easy");
+    const card = await cardFor("老师");
+    const sameDay = new Date(card.fsrs.due.getTime() - 60 * 60_000);
+    // Only if an hour before it is due is still the same study day as `due` itself.
+    const dayOf = (d: Date) => new Date(d.getTime() - 4 * 3600_000).toDateString();
+    expect(dayOf(sameDay)).toBe(dayOf(card.fsrs.due));
+    expect(hanzi(await loadDueQueue(db, sameDay))).toContain("老师");
+  });
+});
+
+describe("homeSummary: counts per deck", () => {
+  it("shows each active deck's due and new counts, and none for an inactive deck", async () => {
+    await seeded();
+    await setNewPerDay(3);
+    await saveReview(db, (await cardFor("老师")).id, HINTED, LATER);
+    const sample = (await db.decks.toArray())[0];
+    await db.decks.add({ ...sample, id: "zz-off", name: "Off", active: false });
+    await db.deckCards.add({ deckId: "zz-off", cardId: (await cardFor("中国")).id });
+    const s = await homeSummary(db, new Date(LATER.getTime() + 2 * 60_000)); // 老师 (Again, 1 min) is due
+    expect(s.due).toBe(1);
+    expect(s.new).toBe(2); // 3 per day, 老师 already introduced
+    expect(s.decks.map((d) => [d.name, d.due, d.new])).toEqual([
+      [SAMPLE_DECK_NAME, 1, 2],
+      ["Off", 0, 0],
+    ]);
+  });
+
+  it("gives the next due time when nothing is left today", async () => {
+    await seeded();
+    await setNewPerDay(0);
+    await saveReview(db, (await cardFor("老师")).id, CLEAN, LATER, "easy");
+    const next = (await cardFor("老师")).fsrs.due;
+    const s = await homeSummary(db, LATER);
+    expect([s.due, s.new]).toEqual([0, 0]);
+    expect(s.nextDue).toEqual(next);
   });
 });

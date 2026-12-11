@@ -1,49 +1,127 @@
-import { dueQueue, type DueCard } from "../domain/queue.ts";
-import type { Deck, HanziDb } from "./db.ts";
+import { Dexie } from "dexie";
+import { State } from "ts-fsrs";
+import { chooseNewWords, dueQueue, type DueCard, type QueueInput } from "../domain/queue.ts";
+import { studyDay } from "../domain/studyDay.ts";
+import type { Card, Deck, HanziDb } from "./db.ts";
 
 export interface QueueOptions {
   /** Cards the session has set aside. */
   skip?: ReadonlySet<string>;
   /** A session passes LEARN_AHEAD_MS; home passes nothing. */
   learnAheadMs?: number;
+  /** Study only this deck. */
+  deckId?: string;
 }
 
-export type DeckRow = Deck & { wordCount: number };
+export type DeckRow = Deck & {
+  wordCount: number;
+  /** Reviews due today (no learn-ahead); 0 for an inactive deck. */
+  due: number;
+  /** New words this deck can still introduce today; 0 for an inactive deck. */
+  new: number;
+};
 
 export interface HomeSummary {
-  /** Every deck, ordered by id, with how many cards it holds. */
+  /** Every deck, ordered by id, with its word count and today's counts. */
   decks: DeckRow[];
-  /** Cards due now in active decks (no learn-ahead). */
+  /** Reviews due today in active decks, each card once (no learn-ahead). */
   due: number;
+  /** New words left for today across active decks, each card once. */
+  new: number;
+  /** When the next review in an active deck comes due, if any (for "All done for today"). */
+  nextDue: Date | null;
+}
+
+const LEARNED = [State.Learning, State.Review, State.Relearning];
+
+/**
+ * Everything the queue needs, read in one transaction. Learned cards are read up to the end of
+ * the study day (or the learn-ahead window); new cards only as keys, in list order, so their
+ * number doesn't matter; links for the active decks in one query.
+ */
+async function readQueueInput(db: HanziDb, now: Date, learnAheadMs: number) {
+  const day = studyDay(now);
+  const until = new Date(Math.max(day.end.getTime(), now.getTime() + learnAheadMs));
+  const byStateDue = db.cards.where("[fsrs.state+fsrs.due]");
+  const learned = (
+    await Promise.all(
+      LEARNED.map((s) => byStateDue.between([s, Dexie.minKey], [s, until], true, true).toArray()),
+    )
+  ).flat();
+  const newIds = (await byStateDue
+    .between([State.New, Dexie.minKey], [State.New, now], true, true)
+    .primaryKeys()) as string[];
+  const introducedToday = new Set(
+    (await db.cards.where("introducedAt").aboveOrEqual(day.start).primaryKeys()) as string[],
+  );
+  const decks = await db.decks.toArray();
+  const links = await db.deckCards
+    .where("deckId")
+    .anyOf(decks.filter((d) => d.active).map((d) => d.id))
+    .toArray();
+  return { learned, newIds, introducedToday, decks, links };
 }
 
 /**
- * The cards to study at `now` (see dueQueue). Reads the candidate cards by due index, their deck
- * links in one query and the decks once, whatever the number of due cards.
+ * The cards to study at `now` (see dueQueue): due reviews, then today's new words, then learning
+ * cards in the learn-ahead window. Reads only the new cards it chooses.
  */
 export async function loadDueQueue(db: HanziDb, now: Date, opts: QueueOptions = {}): Promise<DueCard[]> {
   const learnAheadMs = opts.learnAheadMs ?? 0;
   // Table names, not objects: deckCards' EntityTable has no key type, which transaction() rejects.
   return db.transaction("r", ["cards", "deckCards", "decks"], async () => {
-    const cards = await db.cards
-      .where("fsrs.due")
-      .belowOrEqual(new Date(now.getTime() + learnAheadMs))
-      .toArray();
-    const links = await db.deckCards
-      .where("cardId")
-      .anyOf(cards.map((c) => c.id))
-      .toArray();
-    const decks = await db.decks.toArray();
-    return dueQueue({ cards, links, decks, now, skip: opts.skip, learnAheadMs });
+    const { learned, newIds, ...rest } = await readQueueInput(db, now, learnAheadMs);
+    const input: Omit<QueueInput, "cards"> = {
+      ...rest,
+      now,
+      skip: opts.skip,
+      learnAheadMs,
+      deckId: opts.deckId,
+    };
+    const chosen = chooseNewWords({ ...input, ids: newIds });
+    const fresh = (await db.cards.bulkGet(chosen.map((c) => c.id))).filter((c): c is Card => c !== undefined);
+    return dueQueue({ ...input, cards: [...learned, ...fresh] });
   });
 }
 
-/** What home shows: decks with word counts, and how many cards are due now. */
+/** What home shows: decks with word counts and today's due and new counts, and the next due time. */
 export async function homeSummary(db: HanziDb, now: Date): Promise<HomeSummary> {
-  const all = await db.decks.orderBy("id").toArray();
-  const decks = await Promise.all(
-    all.map(async (d) => ({ ...d, wordCount: await db.deckCards.where("deckId").equals(d.id).count() })),
+  return db.transaction("r", ["cards", "deckCards", "decks"], async () => {
+    const { learned, newIds, ...input } = await readQueueInput(db, now, 0);
+    const counts = (deckId?: string) => ({
+      due: dueQueue({ ...input, now, cards: learned, deckId }).length,
+      new: chooseNewWords({ ...input, ids: newIds, deckId }).length,
+    });
+    const decks = await Promise.all(
+      input.decks
+        .sort((a, b) => (a.id < b.id ? -1 : 1))
+        .map(async (d) => ({
+          ...d,
+          wordCount: await db.deckCards.where("deckId").equals(d.id).count(),
+          ...(d.active ? counts(d.id) : { due: 0, new: 0 }),
+        })),
+    );
+    const total = counts();
+    return { decks, ...total, nextDue: await nextDue(db, now, input) };
+  });
+}
+
+/** The earliest due time after today of a learned card in an active deck. */
+async function nextDue(
+  db: HanziDb,
+  now: Date,
+  { links }: { links: readonly { cardId: string }[] },
+): Promise<Date | null> {
+  const inActive = new Set(links.map((l) => l.cardId));
+  const firsts = await Promise.all(
+    LEARNED.map((s) =>
+      db.cards
+        .where("[fsrs.state+fsrs.due]")
+        .between([s, now], [s, Dexie.maxKey], false, true)
+        .filter((c) => inActive.has(c.id))
+        .first(),
+    ),
   );
-  const due = (await loadDueQueue(db, now)).length;
-  return { decks, due };
+  const dues = firsts.filter((c): c is Card => c !== undefined).map((c) => c.fsrs.due.getTime());
+  return dues.length ? new Date(Math.min(...dues)) : null;
 }

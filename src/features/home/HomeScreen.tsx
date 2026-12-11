@@ -32,8 +32,10 @@ export function HomeScreen({ db, onStudy }: { db: HanziDb; onStudy(): void }) {
       ) : (
         <>
           <div className="study-row">
-            <span className="due-count">{data.due > 0 ? `${data.due} due` : "Nothing due"}</span>
-            {data.due > 0 && (
+            <span className="due-count">
+              {data.due + data.new > 0 ? `${data.due} due, ${data.new} new` : "Nothing due"}
+            </span>
+            {data.due + data.new > 0 && (
               <button type="button" className="primary" onClick={onStudy}>
                 Study
               </button>
