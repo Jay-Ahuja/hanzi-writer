@@ -200,7 +200,7 @@ Deletion: deleting a deck deletes its DeckCards, then any card with no DeckCard 
 - [ ] AC22: The weak-characters list ranks characters by mistakes + hints in the last 30 days; practising them doesn't change any card's FSRS state. [unit + e2e]
 - [ ] AC23: Stats show reviews today, streak, words learned per deck, 7-day forecast and override rate, computed from ReviewLogs. [unit]
 - [ ] AC24: Light and dark themes follow the system setting. [e2e]
-- [ ] AC25: HSK words have context notes, and editing a card's English or note persists and appears in its next prompt. [unit + e2e]
+- [ ] AC25: HSK words have context notes (none containing a character of the word, decision #61), and editing a card's English or note persists and appears in its next prompt. [unit + e2e]
 
 ## Milestones
 
@@ -291,6 +291,7 @@ Tracer bullets: **milestone 1 is the thinnest end-to-end path** (UI → logic �
 | 58  | Editing English and note          | Milestone 5 edits them before saving (paste review). Editing saved cards, from the word list and the result screen, moves to milestone 6 with AC25                                                                                                                                                                                                                       | user (milestone 5)             |
 | 59  | Readings of a pasted word         | Common readings before proper nouns (CC-CEDICT capitalises them, e.g. 水 Shuǐ); readings that are the same card merge, keeping the common pinyin. A word with one reading is chosen; with several, none until the learner picks; one card per reading picked                                                                                                             | Claude (milestone 5)           |
 | 60  | Pasted word not in CC-CEDICT      | Typed pinyin (tone marks or numbers, e.g. mao1) and English; it must split into one syllable per character; blank pinyin leaves the word out. Re-looking up keeps edits to words still pasted; changing the script drops looked-up words; saving needs the text to be what was last looked up; a word the dictionary has only in the other script is rejected, not typed | Claude (milestone 5)           |
+| 61  | Prompt never shows the answer     | A prompt's English and context note never contain any character of the word, in either script (no "erhua variant of 好玩", no "used in 家伙"). Build scripts drop such senses and `shippedData.test.ts` checks every shipped file; a word left without English gets a hand-written override. Notes from milestone 6 follow the same rule                                 |
 
 ## Open questions
 

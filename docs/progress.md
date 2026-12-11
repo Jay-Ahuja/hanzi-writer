@@ -26,7 +26,7 @@ Nothing is in progress; `main` is clean.
   - there is no spinner when stroke data takes over 300 ms
   - **Leave session** on the result screen sits a few pixels below the fold at 1280×720
   - when the character table fails to load, the breakdown offers no retry
-- **For milestone 6:** about 380 English glosses are long, 29 use the list's fallback meaning and 222 were matched only without tones. Fixes go in `scripts/lib/hskOverrides.ts`. Editing a saved card's English and note (from a custom deck's word list and from the result screen) is not built yet (AC25, spec decision #58); milestone 5 edits them only before saving.
+- **For milestone 6:** about 380 English glosses are long, 36 use the list's fallback meaning, 224 were matched only without tones, and about 25 give the reading away ("also pr. [qǐ lái]"). Fixes go in `scripts/lib/hskOverrides.ts`. Context notes must follow spec decision #61 (no character of the word). Editing a saved card's English and note (from a custom deck's word list and from the result screen) is not built yet (AC25, spec decision #58); milestone 5 edits them only before saving.
 - **For `/polish`:** CC-CEDICT English can be long ("(bound form) row; line; …") and fills the paste review's inputs; the edit-deck screen has no way to reopen a removed word's progress (Remove is final after its confirm).
 
 ## Next step
@@ -37,9 +37,9 @@ Nothing is in progress; `main` is clean.
 
 Written by /retro and /architecture-review when they run. Copied unchanged by /handoff.
 
-- `/retro`: 2026-12-11 after milestone 3 (cb75656)
+- `/retro`: 2026-12-11 after milestone 5 (eab08e8 fix; HSK English no longer shows the answer)
 - `/architecture-review`: 2026-12-11 after milestone 4 (1aa0c92), [report](reviews/architecture-2026-12-11-m4.md)
 
 ## Last checked
 
-2026-12-11 after milestone 5 and its review fixes: `npm run check` passed (format, lint with no warnings, typecheck, 260/260 unit tests). `npm run e2e -- --repeat-each=2`: 116/116 passed (58 tests). `npm run data:build` reproduces `public/data/` (HSK lists and characters unchanged; `cedict/` rebuilt with cleaned English).
+2026-12-11 after the milestone 5 retro (HSK English answer-leak fix): `npm run check` passed (format, lint with no warnings, typecheck, 269/269 unit tests). `npm run e2e`: 58/58 passed. `npm run data:build` reproduces `public/data/` (11,034 HSK words, 17 overrides, 146,521 dictionary rows).

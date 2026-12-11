@@ -22,6 +22,8 @@ Test observable behavior, failure paths and regressions. Keep tests deterministi
 
 **An e2e test must neither read real user state nor be disturbed by it.** Reading the developer's own config makes a suite that passes only on one machine; depending on a resource the real app holds (a global hotkey, a port, a lock) makes it fail for a reason the error never names. Inject the state, and when a genuinely global resource is unavailable, say so in the failure.
 
+**Generated or imported data is code.** Test its invariants on the committed output (required fields non-empty, keys unique, references resolve, nothing that gives the answer away), and spot-check a sample of entries against a trusted source before shipping. A build report's counts are not a check. A data fix or check added for one output applies to every output built from the same source: put the rule where all of them pass through, and the invariant on each file.
+
 **A test's name is a promise.** Every behaviour named in the title ("read, then unread") must actually be exercised and asserted. Failing first only proves the test fails _now_. If the whole feature is missing, every test is red, including ones that would still pass with half the feature broken. For each behaviour, ask: "what one-line bug would slip past this test?" If the answer is easy, add the step or assertion that catches it.
 
 **Browser (e2e) tests:**
