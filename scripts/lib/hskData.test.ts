@@ -53,6 +53,19 @@ describe("englishFrom", () => {
     expect(englishFrom("gè", traditional)).toBe("individual");
   });
 
+  it("drops senses and asides that give another reading away (pinyin-only prompts would show it)", () => {
+    const entry = dict("起来", [["qǐ lai", ["to stand up", "to get up", "also pr. [qǐ lái]"]]]);
+    expect(englishFrom("qǐ lai", entry)).toBe("to stand up; to get up");
+    const he = dict("和", [["hé", ["(joining two nouns) and", "with (Taiwan pr. [hàn])"]]]);
+    expect(englishFrom("hé", he)).toBe("(joining two nouns) and; with");
+    const xue = dict("血", [["xuè", ["blood", "colloquial pr. [xiě]"]]]);
+    expect(englishFrom("xuè", xue)).toBe("blood");
+    const waimian = dict("外面", [["wàimian", ["outside (also pr. [wài mian] for this sense)", "surface"]]]);
+    expect(englishFrom("wàimian", waimian)).toBe("outside; surface");
+    const jue = dict("嚼", [["jué", ["to chew", "also pr. [jue2]"]]]);
+    expect(englishFrom("jué", jue)).toBe("to chew");
+  });
+
   it("is undefined when no reading matches or the entry is missing", () => {
     expect(englishFrom("hēi", dict("白", [["bái", ["white"]]]))).toBeUndefined();
     expect(englishFrom("bái", undefined)).toBeUndefined();
