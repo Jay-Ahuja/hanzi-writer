@@ -75,9 +75,10 @@ True today, will break later. /handoff raises these when the next step crosses o
 - "Due" is `fsrs.due <= now`, not the 4 am study day yet. Breaks at: milestone 3 (AC9).
 - A session pulls forward any (re)learning card due within 20 min (`LEARN_AHEAD_MS`, spec decision #45); ts-fsrs's default steps (Again 1 min, Hard 6, Good 10) mean a new word comes up twice in its first session, each time at a new position. Home's due count does not learn ahead. Breaks at: changing ts-fsrs `learning_steps`, or milestone 3's queue builder, which must keep learn-ahead for cards seen in the session.
 - Character breakdown data (meaning, pinyin, radical) exists only for the 10 seed characters (`src/data/characters.ts`); others show "No details for this character yet." Breaks at: milestone 3, which must build it for every character.
-- `syllables()` needs standard pinyin with tone marks and apostrophes before a, o, e syllables inside a word; anything else shows uncoloured. Breaks at: milestone 3 if the HSK list or CC-CEDICT gives numbered or apostrophe-less pinyin (convert at build time).
+- `syllables()` needs standard pinyin with tone marks and apostrophes before a, o, e syllables inside a word (erhua "r" for 儿 is handled); anything else shows uncoloured. Breaks at: milestone 3 if the HSK list or CC-CEDICT gives numbered or apostrophe-less pinyin (convert at build time).
 - Undo is one level, held in memory: leaving the session or reloading drops it.
-- `nextDueCard`/`countDue` load every due card and query `deckCards` one card at a time. Breaks at: thousands of due cards after a break (spec edge case); fix with the milestone 3 queue builder.
+- Undo's "latest review of this card" check sorts by `reviewedAt` from the device clock. Breaks at: a clock change mid-session, or importing logs from a device with clock skew (milestone 7).
+- `nextDueCard`/`countDue` load every due card (now as full objects, plus learning cards in the learn-ahead window) and query `deckCards` one card at a time, on every word load. New cards are due from creation, so with all HSK decks active that is ~11k reads per word. Breaks at: milestone 3 with HSK decks, or thousands of due cards after a break; the queue builder must count with an index or a cached session queue.
 
 ## Decisions
 

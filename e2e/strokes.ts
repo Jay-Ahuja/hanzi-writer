@@ -46,20 +46,20 @@ export async function drawStroke(
 }
 
 /**
- * Write a character correctly, stroke by stroke from stroke `from` (default 0) to the end,
- * waiting for each stroke to be accepted.
+ * Write a character correctly, stroke by stroke from stroke `from` (default 0) up to, not
+ * including, stroke `to` (default: the end), waiting for each stroke to be accepted.
  */
 export async function writeCharacter(
   page: Page,
   grid: Locator,
   char: string,
-  { from = 0 } = {},
+  { from = 0, to = Infinity } = {},
 ): Promise<void> {
   await expect(grid).toHaveAttribute("data-char", char); // not the previous character's grid
   await expect(grid).toHaveAttribute("data-ready", "true");
   const strokes = medians(char);
   for (const [i, stroke] of strokes.entries()) {
-    if (i < from) continue;
+    if (i < from || i >= to) continue;
     await drawStroke(page, grid, stroke);
     if (i < strokes.length - 1) await expect(grid).toHaveAttribute("data-strokes-done", String(i + 1));
   }
@@ -76,6 +76,27 @@ export const OUTLINE_RGB = "221, 221, 221"; // the whole character's outline, af
  */
 export function visibleStrokes(grid: Locator, rgb?: string): Promise<number> {
   return visiblePaths(grid.locator(".grid-writer svg"), rgb);
+}
+
+/**
+ * Which strokes in one colour are visible, by stroke number: Hanzi Writer draws one path per
+ * stroke in each layer, in stroke order, so a hint on stroke 2 gives [1].
+ */
+export function visibleStrokeIndexes(grid: Locator, rgb: string): Promise<number[]> {
+  return grid.locator(".grid-writer svg").evaluate((svg, rgb) => {
+    const shown = (el: Element | null): boolean => {
+      for (; el && el !== svg; el = el.parentElement) {
+        const style = getComputedStyle(el);
+        if (style.display === "none" || Number(style.opacity) === 0) return false;
+      }
+      return true;
+    };
+    const colour = (p: Element) => (getComputedStyle(p).stroke.match(/\d+/g) ?? []).slice(0, 3).join(", ");
+    const layer = Array.from(svg.querySelectorAll("path")).filter(
+      (p) => !p.closest("defs") && colour(p) === rgb,
+    );
+    return layer.flatMap((p, i) => (shown(p) ? [i] : []));
+  }, rgb);
 }
 
 /** Visible stroke paths in any Hanzi Writer SVG (see visibleStrokes). */

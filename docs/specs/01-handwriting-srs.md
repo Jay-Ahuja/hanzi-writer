@@ -277,6 +277,7 @@ Tracer bullets: **milestone 1 is the thinnest end-to-end path** (UI â†’ logic â†
 | 44  | Clean-word result (milestone 2)   | Same result screen with all four grade buttons, Good highlighted; tapping anywhere outside a button continues as Good. Keeps Easy reachable from a clean word (refines #26)                | user                   |
 | 45  | Which words return in-session     | Every card still in a (re)learning step due within 20 min (learn-ahead), not only Again: a new word written cleanly comes up twice in its first session. Home due counts don't learn ahead | user                   |
 | 46  | Reveal (milestone 2)              | Animate the whole character, then restart it from stroke 1 over its outline for tracing; mistakes while tracing still count                                                                | Claude                 |
+| 47  | What a hint looks like            | A slow flash (about 1 s) of the next stroke in the hint colour, Hanzi Writer's built-in highlight, not an outline that stays; pressing Hint again repeats it (refines AC3 "outline")       | Claude                 |
 
 ## Open questions
 

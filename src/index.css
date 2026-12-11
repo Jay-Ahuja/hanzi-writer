@@ -49,6 +49,12 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
+button:disabled,
+button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 button.primary {
   background: #2f5fd0;
   border-color: #2f5fd0;

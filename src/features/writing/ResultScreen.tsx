@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { characterInfo } from "../../data/characters.ts";
 import type { CharacterResult, Grade } from "../../domain/grade.ts";
 import { syllables, toneOf } from "../../domain/pinyin.ts";
@@ -33,19 +33,33 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade }: Pr
   const clean = proposed === "good";
   const proposedButton = useRef<HTMLButtonElement>(null);
 
+  const latestOnGrade = useRef(onGrade);
+  useLayoutEffect(() => {
+    latestOnGrade.current = onGrade;
+  });
+
   useEffect(() => {
     proposedButton.current?.focus();
   }, []);
 
-  function tapAnywhere(e: MouseEvent) {
+  // A clean word continues as Good on a tap anywhere on the page outside a button. A pointer
+  // shortcut; keyboard users have the focused Good button.
+  useEffect(() => {
     if (!clean || saving) return;
-    if ((e.target as Element).closest("button")) return;
-    onGrade("good");
+    const tapAnywhere = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest("button")) return;
+      latestOnGrade.current("good");
+    };
+    document.addEventListener("click", tapAnywhere);
+    return () => document.removeEventListener("click", tapAnywhere);
+  }, [clean, saving]);
+
+  function grade(g: Grade) {
+    if (!saving) onGrade(g);
   }
 
   return (
-    // Tap-anywhere is a pointer shortcut; keyboard users have the focused Good button.
-    <section className="result" aria-label="Result" onClick={tapAnywhere}>
+    <section className="result" aria-label="Result">
       <h1 className="result-word" lang="zh">
         {chars.map((c, i) => (
           <span key={i} className={split ? `tone-${split[i].tone}` : undefined}>
@@ -105,9 +119,9 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade }: Pr
             type="button"
             ref={g === proposed ? proposedButton : undefined}
             className={g === proposed ? "grade grade-proposed" : "grade"}
-            aria-current={g === proposed ? "true" : undefined}
-            disabled={saving}
-            onClick={() => onGrade(g)}
+            // aria-disabled, not disabled: the clicked button keeps focus through a failed save.
+            aria-disabled={saving}
+            onClick={() => grade(g)}
           >
             {GRADE_LABEL[g]}
             {g === proposed && <span className="grade-tag">proposed</span>}

@@ -38,9 +38,11 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
   const [mistakes, setMistakes] = useState(0);
   const [hinted, setHinted] = useState(false);
   const [revealing, setRevealing] = useState(false);
+  // The last stroke is in: the character pauses on the grid, and Hint/Reveal are off.
+  const [complete, setComplete] = useState(false);
   // Read by Hanzi Writer's callbacks, which outlive any one render. Mistakes are counted here,
   // not from the quiz, because Reveal restarts the quiz and the quiz's own count restarts with it.
-  const counts = useRef({ strokesDone: 0, mistakes: 0, hinted: false });
+  const counts = useRef({ strokesDone: 0, mistakes: 0, hinted: false, complete: false });
   // Latest callbacks without restarting the quiz when the parent re-renders.
   const callbacks = useRef({ onComplete, onLoadError });
   useLayoutEffect(() => {
@@ -58,7 +60,7 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
     if (!el) return;
     let active = true;
     let finished: ReturnType<typeof setTimeout> | undefined;
-    counts.current = { strokesDone: 0, mistakes: 0, hinted: false };
+    counts.current = { strokesDone: 0, mistakes: 0, hinted: false, complete: false };
     const writer = HanziWriter.create(el, char, {
       width: size,
       height: size,
@@ -97,6 +99,8 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
             if (s.mistakesOnStroke >= HINT_AFTER_MISTAKES) markHinted();
           },
           onComplete: () => {
+            counts.current.complete = true;
+            setComplete(true);
             const { mistakes: m, hinted: h } = counts.current;
             finished = setTimeout(() => {
               if (active) callbacks.current.onComplete({ mistakes: m, hinted: h });
@@ -117,8 +121,12 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
     };
   }, [char, size, padding]);
 
+  // Off while loading, revealing, or pausing after the last stroke (there is no next stroke, and
+  // a hint then would not count). aria-disabled, not disabled, so a focused button keeps focus.
+  const off = !ready || revealing || complete;
+
   function hint() {
-    if (!live.current) return;
+    if (!live.current || off || counts.current.complete) return;
     markHinted();
     void live.current.writer.highlightStroke(counts.current.strokesDone);
   }
@@ -126,7 +134,7 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
   /** Animate the whole character, then restart the quiz over its outline for tracing. */
   async function reveal() {
     const current = live.current;
-    if (!current) return;
+    if (!current || off || counts.current.complete) return;
     markHinted();
     setRevealing(true);
     await current.writer.animateCharacter();
@@ -139,7 +147,6 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
     setRevealing(false);
   }
 
-  const disabled = !ready || revealing;
   return (
     <>
       <div
@@ -167,10 +174,10 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
         <div ref={target} className="grid-writer" />
       </div>
       <div className="quiz-actions" style={{ width: size }}>
-        <button type="button" onClick={hint} disabled={disabled}>
+        <button type="button" onClick={hint} aria-disabled={off}>
           Hint
         </button>
-        <button type="button" onClick={() => void reveal()} disabled={disabled}>
+        <button type="button" onClick={() => void reveal()} aria-disabled={off}>
           Reveal
         </button>
       </div>

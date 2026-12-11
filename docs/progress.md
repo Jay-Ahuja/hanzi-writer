@@ -22,7 +22,7 @@ Milestone 2 (2026-12-11), AC3, AC5, AC7, AC8, AC18: hints, reveal, result screen
 - **Undo** on the next word or at session end restores the card's FSRS state, removes the log, and returns to that word's result screen (`undoReview`, one level).
 - Learning cards due within 20 min come back in the same session (`LEARN_AHEAD_MS`); the session ends with "N words reviewed, M graded Again."
 - Character breakdown data is a stand-in for the 10 seed characters (`src/data/characters.ts`).
-- Tests: 37 unit, 22 e2e (runner counts). Try it: `npm run dev`, open `/?seed`, then reload `/` and press Study.
+- Tests: 40 unit, 24 e2e (runner counts). Try it: `npm run dev`, open `/?seed`, then reload `/` and press Study.
 
 ## In progress
 

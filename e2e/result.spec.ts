@@ -5,6 +5,7 @@ import {
   medians,
   OUTLINE_RGB,
   visiblePaths,
+  visibleStrokeIndexes,
   visibleStrokes,
   WRONG_STROKE,
   writeCharacter,
@@ -25,6 +26,15 @@ const gradeButton = (page: Page, grade: string) =>
   result(page)
     .getByRole("group", { name: "Grade" })
     .getByRole("button", { name: new RegExp(`^${grade}`) });
+
+/** The proposed grade is highlighted and named "<Grade> proposed"; the others aren't. */
+async function expectProposed(page: Page, grade: string) {
+  for (const g of ["Again", "Hard", "Good", "Easy"]) {
+    await expect(gradeButton(page, g)).toHaveAccessibleName(g === grade ? `${g} proposed` : g);
+    if (g === grade) await expect(gradeButton(page, g)).toHaveClass(/grade-proposed/);
+    else await expect(gradeButton(page, g)).not.toHaveClass(/grade-proposed/);
+  }
+}
 
 /** Draw the wrong stroke and wait until it is counted. */
 async function mistake(page: Page, count: number) {
@@ -48,12 +58,12 @@ test("3 mistakes on the same stroke show that stroke as a hint, and the word is 
   await expect(grid(page)).toHaveAttribute("data-hinted", "false");
 
   await mistake(page, 3);
-  await expect.poll(() => visibleStrokes(grid(page), HINT_RGB), { intervals: [50] }).toBe(1);
+  await expect.poll(() => visibleStrokeIndexes(grid(page), HINT_RGB), { intervals: [50] }).toEqual([0]);
   await expect(grid(page)).toHaveAttribute("data-hinted", "true");
 
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
-  await expect(gradeButton(page, "Again")).toHaveAttribute("aria-current", "true");
+  await expectProposed(page, "Again");
   await expect(result(page).getByText("老: 3 mistakes, hint")).toBeVisible();
 });
 
@@ -66,13 +76,13 @@ test("Hint shows the next stroke's outline and makes the proposed grade Again", 
   expect(await visibleStrokes(grid(page), HINT_RGB)).toBe(0);
 
   await page.getByRole("button", { name: "Hint" }).click();
-  await expect.poll(() => visibleStrokes(grid(page), HINT_RGB), { intervals: [50] }).toBe(1);
+  await expect.poll(() => visibleStrokeIndexes(grid(page), HINT_RGB), { intervals: [50] }).toEqual([1]);
   await expect(grid(page)).toHaveAttribute("data-hinted", "true");
   await expect(grid(page)).toHaveAttribute("data-mistakes", "0");
 
   await writeCharacter(page, grid(page), "老", { from: 1 });
   await writeCharacter(page, grid(page), "师");
-  await expect(gradeButton(page, "Again")).toHaveAttribute("aria-current", "true");
+  await expectProposed(page, "Again");
   await expect(result(page).getByText("老: hint")).toBeVisible();
   await expect(result(page).getByText("师: no mistakes")).toBeVisible();
 });
@@ -85,6 +95,9 @@ test("Reveal animates the character, then the learner traces it over the outline
   await startStudy(page);
   await expect(grid(page)).toHaveAttribute("data-ready", "true");
   expect(await visibleStrokes(grid(page), OUTLINE_RGB)).toBe(0);
+  await mistake(page, 1);
+  await drawStroke(page, grid(page), medians("老")[0]);
+  await expect(grid(page)).toHaveAttribute("data-strokes-done", "1");
 
   await page.getByRole("button", { name: "Reveal" }).click();
   await expect(grid(page)).toHaveAttribute("data-revealing", "true");
@@ -93,12 +106,15 @@ test("Reveal animates the character, then the learner traces it over the outline
   await expect.poll(() => visibleStrokes(grid(page))).toBeGreaterThanOrEqual(medians("老").length);
   await expect(grid(page)).toHaveAttribute("data-revealing", "false", { timeout: 15_000 });
   await expect.poll(() => visibleStrokes(grid(page), OUTLINE_RGB)).toBe(medians("老").length);
+  // Tracing starts again from stroke 1; the mistake made before Reveal still counts.
   await expect(grid(page)).toHaveAttribute("data-strokes-done", "0");
+  await expect(grid(page)).toHaveAttribute("data-mistakes", "1");
+  await expect(page.getByRole("button", { name: "Reveal" })).toBeFocused(); // focus not dropped
 
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
-  await expect(gradeButton(page, "Again")).toHaveAttribute("aria-current", "true");
-  await expect(result(page).getByText("老: hint")).toBeVisible();
+  await expectProposed(page, "Again");
+  await expect(result(page).getByText("老: 1 mistake, hint")).toBeVisible();
 });
 
 test("a clean word shows a result with Good proposed and saves Good when tapped anywhere", async ({
@@ -110,14 +126,12 @@ test("a clean word shows a result with Good proposed and saves Good when tapped 
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
 
-  await expect(gradeButton(page, "Good")).toHaveAttribute("aria-current", "true");
+  await expectProposed(page, "Good");
   await expect(gradeButton(page, "Good")).toBeFocused();
-  for (const g of ["Again", "Hard", "Easy"])
-    await expect(gradeButton(page, g)).not.toHaveAttribute("aria-current");
   await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
   expect((await db.dump()).reviewLogs).toEqual([]); // nothing saved until confirmed
 
-  await result(page).getByText("teacher", { exact: true }).click(); // not a button
+  await page.mouse.click(5, 5); // the page's corner, outside the result section and any button
   await expect(page.getByRole("status")).toHaveText("老师: Good");
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
   expect((await db.dump()).reviewLogs).toEqual([
@@ -138,10 +152,11 @@ test("a word with mistakes shows four grades with Hard proposed; tapping Good sa
 
   const grades = result(page).getByRole("group", { name: "Grade" }).getByRole("button");
   await expect(grades).toHaveCount(4);
-  await expect(gradeButton(page, "Hard")).toHaveAttribute("aria-current", "true");
+  await expectProposed(page, "Hard");
   await expect(result(page).getByText("Tap anywhere to continue")).toHaveCount(0);
   // Tapping outside a button doesn't confirm a word with mistakes.
   await result(page).getByText("teacher", { exact: true }).click();
+  await page.mouse.click(5, 5);
   await expect(result(page)).toBeVisible();
   expect((await db.dump()).reviewLogs).toEqual([]);
 
@@ -221,7 +236,7 @@ test("Undo on the next card restores the schedule, removes the log and returns t
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(result(page)).toBeVisible();
   await expect(result(page).getByRole("heading", { level: 1 })).toHaveText("老师");
-  await expect(gradeButton(page, "Good")).toHaveAttribute("aria-current", "true");
+  await expectProposed(page, "Good");
   await expect(page.getByText("1 / 5")).toBeVisible();
   const undone = await db.dump();
   expect(undone.reviewLogs).toEqual([]);
@@ -238,6 +253,8 @@ test("Undo on the next card restores the schedule, removes the log and returns t
   await expect(result(page)).toBeVisible();
   await gradeButton(page, "Good").click();
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
+  // Undone reviews don't count: one review saved, 老师 back in a learning step.
+  await expect(page.getByText("2 / 6")).toBeVisible();
 });
 
 test("Undo at session end returns to the last word's result screen", async ({ page, db }) => {
@@ -269,6 +286,7 @@ test("a save that fails keeps the result screen with a message, and choosing a g
   await expect(failed).toBeVisible();
   await expect(result(page)).toBeVisible();
   await expect(gradeButton(page, "Good")).toBeEnabled();
+  await expect(gradeButton(page, "Good")).toBeFocused();
   await expect(page.locator("[aria-busy=true]")).toHaveCount(0);
   expect((await db.dump()).reviewLogs).toEqual([]);
 
@@ -328,4 +346,42 @@ test("a double tap on Undo undoes once, with no error", async ({ page, db, conso
   await expect(page.getByRole("alert").filter({ hasText: "Couldn't undo" })).toHaveCount(0);
   expect((await db.dump()).reviewLogs).toEqual([]);
   expect(consoleErrors).toEqual([]);
+});
+
+test("Hint and Reveal are off while a finished character pauses on the grid", async ({
+  page,
+  db,
+  consoleErrors,
+}) => {
+  await db.seed();
+  await startStudy(page);
+  const strokes = medians("老");
+  await writeCharacter(page, grid(page), "老", { to: strokes.length - 1 });
+  await drawStroke(page, grid(page), strokes[strokes.length - 1]);
+  // In one read, while 老 is still on the grid: both buttons are off.
+  const now = await page.evaluate(() => ({
+    char: document.querySelector("[data-testid=writing-grid]")?.getAttribute("data-char"),
+    off: Array.from(document.querySelectorAll("button"))
+      .filter((b) => b.textContent === "Hint" || b.textContent === "Reveal")
+      .map((b) => b.disabled || b.getAttribute("aria-disabled") === "true"),
+  }));
+  expect(now).toEqual({ char: "老", off: [true, true] });
+  await page.getByRole("button", { name: "Hint" }).click({ force: true });
+  await writeCharacter(page, grid(page), "师");
+  await expectProposed(page, "Good"); // the click did nothing: not hinted
+  expect(consoleErrors).toEqual([]);
+});
+
+test("the summary counts each word once, every review, and reviews graded Again", async ({ page, db }) => {
+  await db.seed();
+  for (const w of ["学生", "你好", "中国", "谢谢"]) await db.deleteCard(w);
+  await startStudy(page);
+  await writeCharacter(page, grid(page), "老");
+  await writeCharacter(page, grid(page), "师");
+  await gradeButton(page, "Again").click(); // override: comes back in a minute, pulled forward
+  await expect(page.getByText("2 / 2")).toBeVisible();
+  await writeCharacter(page, grid(page), "老");
+  await writeCharacter(page, grid(page), "师");
+  await gradeButton(page, "Easy").click();
+  await expect(page.getByText("1 word reviewed (2 reviews), 1 graded Again.")).toBeVisible();
 });

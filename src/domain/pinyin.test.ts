@@ -41,6 +41,30 @@ describe("syllables", () => {
     expect(syllables("Běijīng", 2)!.map((s) => s.text)).toEqual(["Běi", "jīng"]);
   });
 
+  it("splits erhua: a trailing r is the 儿 syllable, neutral tone", () => {
+    expect(syllables("nǎr", 2)).toEqual([
+      { text: "nǎ", tone: 3 },
+      { text: "r", tone: 5 },
+    ]);
+    expect(syllables("yìdiǎnr", 3)!.map((s) => s.text)).toEqual(["yì", "diǎn", "r"]);
+    expect(syllables("yíhuìr", 3)!.map((s) => s.text)).toEqual(["yí", "huì", "r"]);
+    expect(syllables("huār", 2)!.map((s) => s.text)).toEqual(["huā", "r"]);
+    expect(syllables("ér", 1)!.map((s) => s.text)).toEqual(["ér"]); // 儿 on its own
+  });
+
+  it("allows a syllable without an initial only for finals that stand alone (a, o, e …)", () => {
+    expect(syllables("jiu", 2)).toBeUndefined(); // not ji + u
+    expect(syllables("liúyī", 3)).toBeUndefined(); // not li + ú + yī
+    expect(syllables("ài", 1)!.map((s) => s.text)).toEqual(["ài"]);
+    expect(syllables("ōu", 1)!.map((s) => s.text)).toEqual(["ōu"]);
+  });
+
+  it("stays fast on long input that can't be split", () => {
+    const start = performance.now();
+    expect(syllables("jiu".repeat(20), 60)).toBeUndefined();
+    expect(performance.now() - start).toBeLessThan(200);
+  });
+
   it("returns undefined when the pinyin can't be split into that many syllables", () => {
     expect(syllables("lǎoshī", 3)).toBeUndefined();
     expect(syllables("hello", 1)).toBeUndefined();
