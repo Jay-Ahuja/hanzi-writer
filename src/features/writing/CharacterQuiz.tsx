@@ -1,8 +1,8 @@
-import HanziWriter from "hanzi-writer";
+import type HanziWriter from "hanzi-writer";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CharacterResult } from "../../domain/grade.ts";
-import { loadStrokeData } from "./strokeData.ts";
-import { HINT_COLOR, OUTLINE_COLOR } from "./writerColors.ts";
+import { createWriter } from "./writer.ts";
+import { HINT_COLOR } from "./writerColors.ts";
 
 /** How long a finished character stays on the grid, so its last stroke visibly snaps into place. */
 const FINISHED_PAUSE_MS = 400;
@@ -61,28 +61,19 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
     let active = true;
     let finished: ReturnType<typeof setTimeout> | undefined;
     counts.current = { strokesDone: 0, mistakes: 0, hinted: false, complete: false };
-    const writer = HanziWriter.create(el, char, {
-      width: size,
-      height: size,
+    const handle = createWriter(el, char, {
+      size,
       padding,
       showCharacter: false,
       showOutline: false,
       showHintAfterMisses: HINT_AFTER_MISTAKES,
       highlightColor: HINT_COLOR,
-      outlineColor: OUTLINE_COLOR,
       // Slower than the default flash, so a hint is visible long enough to follow.
       strokeHighlightSpeed: 0.5,
-      // Reveal: quick enough not to stall a session.
-      strokeAnimationSpeed: 1.5,
-      delayBetweenStrokes: 150,
       highlightOnComplete: false,
-      charDataLoader: (c, onLoad, onError) => {
-        loadStrokeData(c).then(onLoad, onError);
-      },
-      onLoadCharDataError: () => {
-        if (active) callbacks.current.onLoadError(char);
-      },
+      onLoadError: () => callbacks.current.onLoadError(char),
     });
+    const { writer } = handle;
     const startQuiz = () =>
       writer
         .quiz({
@@ -116,8 +107,7 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
       active = false;
       live.current = null;
       clearTimeout(finished);
-      writer.cancelQuiz();
-      el.replaceChildren();
+      handle.dispose();
     };
   }, [char, size, padding]);
 

@@ -1,7 +1,6 @@
-import HanziWriter from "hanzi-writer";
+import type HanziWriter from "hanzi-writer";
 import { useEffect, useRef, useState } from "react";
-import { loadStrokeData } from "./strokeData.ts";
-import { OUTLINE_COLOR } from "./writerColors.ts";
+import { createWriter } from "./writer.ts";
 
 const SIZE = 88;
 
@@ -15,28 +14,16 @@ export function StrokeReplay({ char }: { char: string }) {
   useEffect(() => {
     const el = target.current;
     if (!el) return;
-    let active = true;
-    const w = HanziWriter.create(el, char, {
-      width: SIZE,
-      height: SIZE,
+    const handle = createWriter(el, char, {
+      size: SIZE,
       padding: 4,
       showOutline: true,
-      outlineColor: OUTLINE_COLOR,
-      strokeAnimationSpeed: 1.5,
-      delayBetweenStrokes: 150,
-      charDataLoader: (c, onLoad, onError) => {
-        loadStrokeData(c).then(onLoad, onError);
-      },
-      onLoadCharDataError: () => {
-        if (active) setFailed(true);
-      },
+      onLoadError: () => setFailed(true),
     });
-    writer.current = w;
+    writer.current = handle.writer;
     return () => {
-      active = false;
       writer.current = null;
-      void w.pauseAnimation();
-      el.replaceChildren();
+      handle.dispose();
     };
   }, [char]);
 
