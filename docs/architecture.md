@@ -54,6 +54,11 @@ Framework or library behaviour that surprised us. Read before UI or framework wo
 - `main.tsx` installs `window.__e2e` after a dynamic import, which can finish after `page.goto` resolves. The e2e `db` fixture waits for it before every call; any new hook caller must too.
 - `page.clock.install()` works with Hanzi Writer's animations (time keeps flowing); use `clock.setSystemTime` to make a card come due again mid-test.
 - oxlint `react(refs)` rejects writing `ref.current` during render; keep latest callbacks in a ref from `useLayoutEffect`.
+- oxlint here has no `jsx-a11y` plugin (`.oxlintrc.json`: react, typescript, oxc), so `oxlint-disable` comments for jsx-a11y rules do nothing. Accessibility is checked by e2e role queries, not lint.
+- Hanzi Writer's hint (`showHintAfterMisses`, `highlightStroke`) is a highlight that fades in and out, not a lasting outline; the default `strokeHighlightSpeed: 2` lasts ~0.2 s each way, so `CharacterQuiz` uses 0.5. E2E finds it by colour (`HINT_RGB`) with 50 ms polls.
+- Hanzi Writer's `animateCharacter()` cancels a running quiz, and `quiz()` restarts its mistake count. Reveal restarts the quiz afterwards, so `CharacterQuiz` counts mistakes itself.
+- A Hanzi Writer with `showOutline` draws every stroke twice (outline + character). Count the character's strokes as all visible paths minus `OUTLINE_RGB` ones.
+- `/?seed` on the dev server can render home before the seed transaction finishes; reload `/` if home shows no decks.
 
 ## Assumptions
 
@@ -68,7 +73,10 @@ True today, will break later. /handoff raises these when the next step crosses o
 - **Unverified:** Hanzi Writer's touch handling works with finger and Apple Pencil on a real iPad/iPhone (Safari), with no scrolling or zoom over the grid. Only desktop Chromium mouse input has been tested. Breaks at: first real-device session; check before milestone 7.
 - Stroke data exists only for the 10 seed characters (copied from `hanzi-writer-data`, Arphic licence in `public/strokes/ARPHICPL.TXT`). Breaks at: any other word. Milestone 3 replaces it with the data pipeline.
 - "Due" is `fsrs.due <= now`, not the 4 am study day yet. Breaks at: milestone 3 (AC9).
-- ts-fsrs default learning steps bring a new word back within minutes (Again 1 min, Hard 6 min, Good 10 min), so one session can show a word twice. The session recounts its total on every load, and each return gets a new position. Breaks at: AC8 (milestone 2): decide whether returning words count as new positions.
+- A session pulls forward any (re)learning card due within 20 min (`LEARN_AHEAD_MS`, spec decision #45); ts-fsrs's default steps (Again 1 min, Hard 6, Good 10) mean a new word comes up twice in its first session, each time at a new position. Home's due count does not learn ahead. Breaks at: changing ts-fsrs `learning_steps`, or milestone 3's queue builder, which must keep learn-ahead for cards seen in the session.
+- Character breakdown data (meaning, pinyin, radical) exists only for the 10 seed characters (`src/data/characters.ts`); others show "No details for this character yet." Breaks at: milestone 3, which must build it for every character.
+- `syllables()` needs standard pinyin with tone marks and apostrophes before a, o, e syllables inside a word; anything else shows uncoloured. Breaks at: milestone 3 if the HSK list or CC-CEDICT gives numbered or apostrophe-less pinyin (convert at build time).
+- Undo is one level, held in memory: leaving the session or reloading drops it.
 - `nextDueCard`/`countDue` load every due card and query `deckCards` one card at a time. Breaks at: thousands of due cards after a break (spec edge case); fix with the milestone 3 queue builder.
 
 ## Decisions
@@ -79,4 +87,5 @@ One line each: date, decision, why. Only decisions worth remembering.
 - 2026-12-10: Kept the scaffold's oxlint instead of adding ESLint: it's the official create-vite default, fast, and covers React hooks rules.
 - 2026-12-10: Card keeps its FSRS state as one nested `fsrs` object, exactly ts-fsrs's `Card` (indexed as `fsrs.due`), rather than the spec's flattened field list: no mapping code, and ReviewLog.before is the same shape for undo.
 - 2026-12-10: A grade is saved as soon as the last character is written (milestone 1 has no result screen); card update and ReviewLog share one Dexie transaction.
+- 2026-12-11: From milestone 2, nothing is saved until the learner confirms a grade on the result screen. Undo deletes the log and restores `ReviewLog.before` in one transaction, and only the card's latest review can be undone.
 - 2026-12-10: E2E harness translated from the Next.js + SQLite reference: "fresh temp database per run" becomes a fresh IndexedDB per browser context, plus an automatic fixture that resets it through the app's own code (`window.__e2e`, in a separate `dist-e2e` build).

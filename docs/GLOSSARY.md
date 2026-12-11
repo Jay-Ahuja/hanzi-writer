@@ -19,6 +19,8 @@ One meaning per term. Code, UI copy, tests and docs all use these words. The gri
 | Grade          | Again, Hard, Good or Easy, saved for a review                                                           | "score", "rating"                |
 | Proposed grade | The grade the app suggests from mistakes and hints                                                      | —                                |
 | Override       | The learner choosing a grade other than the proposed one                                                | —                                |
+| Result screen  | Shown after the last character of a word: tone colours, replay, breakdown, grade buttons                | "answer screen"                  |
+| Learning step  | A short FSRS interval (minutes) for a new or lapsed card; such cards come back in the same session      | —                                |
 | Review         | One graded attempt at a card, stored as a ReviewLog                                                     | "attempt"                        |
 | New word       | A card never introduced yet                                                                             | —                                |
 | Intro          | Watch → trace → write from memory, for a new word                                                       | "lesson"                         |

@@ -15,17 +15,26 @@ Milestone 1 (2026-12-10), AC1, AC2, AC4, AC6: write and grade one word end to en
 - Seed: 5 HSK 1 words (simplified, english+pinyin), all due now. Stroke data only for those 10 characters (`public/strokes/`).
 - Tests: 20 unit, 11 e2e (including a screenshot spec for phone, iPad and desktop that saves to `test-results/screenshots/`). E2E draws real strokes from stroke medians (`e2e/strokes.ts`), so the spec's main testing risk is retired.
 
+Milestone 2 (2026-12-11), AC3, AC5, AC7, AC8, AC18: hints, reveal, result screen, override, undo.
+
+- Writing: 3 mistakes on one stroke flash that stroke as a hint; **Hint** shows the next stroke; **Reveal** animates the character, then the learner traces it over its outline. Each marks the character hinted (proposed grade Again).
+- Result screen after every word: word and pinyin in tone colours (`src/domain/pinyin.ts` splits pinyin per character), a stroke-order replay and breakdown (meaning, pinyin with tone number, radical) per character, four grade buttons with the proposed one highlighted. A clean word also continues as Good on a tap anywhere. Nothing is saved until a grade is chosen; a choice other than the proposed one is logged as an override.
+- **Undo** on the next word or at session end restores the card's FSRS state, removes the log, and returns to that word's result screen (`undoReview`, one level).
+- Learning cards due within 20 min come back in the same session (`LEARN_AHEAD_MS`); the session ends with "N words reviewed, M graded Again."
+- Character breakdown data is a stand-in for the 10 seed characters (`src/data/characters.ts`).
+- Tests: 37 unit, 22 e2e (runner counts). Try it: `npm run dev`, open `/?seed`, then reload `/` and press Study.
+
 ## In progress
 
 ## Blockers / known bugs
 
 - Grid size is fixed when the session starts (rotating mid-session keeps the old size) and capped at 480 px, leaving space unused on iPad. Resizing remounts the quiz and would lose the current character's mistakes, so it needs care. For `/polish`.
-- No loading spinner in the grid when stroke data takes over 300 ms (spec States section). For milestone 2 or `/polish`.
-- Until milestone 2 there are no hints, so a learner stuck on a stroke can only leave the session.
+- No loading spinner in the grid when stroke data takes over 300 ms (spec States section). For milestone 3 or `/polish`.
+- Editing a card's English and context note from the result screen (spec States) is not built; it belongs with AC25 (milestone 6).
 
 ## Next step
 
-`/build docs/specs/01-handwriting-srs.md milestone 2`: hints, reveal, result screen and override (AC3, AC5, AC7, AC8, AC18). Hints are switched off in `CharacterQuiz` until then (`showHintAfterMisses: false`), because grading must count them. The result screen needs per-character meaning, pinyin and radical. Milestone 3 builds that data, so milestone 2 needs a small stand-in for the seed characters.
+`/build docs/specs/01-handwriting-srs.md milestone 3`: the HSK 3.0 data pipeline and decks, study day, queue builder and prompt modes (AC9, AC10, AC12, AC13, AC21). It replaces the stand-in character data in `src/data/characters.ts` and the seed-only stroke files. Its pinyin must split with `syllables()` (apostrophes before vowel-initial syllables), or tone colours fall back to plain text. Before it, consider `/polish` for the writing and result screens.
 
 ## Maintenance
 
