@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HanziDb, ReviewLog } from "../../db/db.ts";
 import { loadDueQueue } from "../../db/queue.ts";
+import { updateCardText } from "../../db/cards.ts";
 import { saveReview, undoReview } from "../../db/reviews.ts";
+import type { CardText } from "../../domain/card.ts";
 import { LEARN_AHEAD_MS, type DueCard } from "../../domain/queue.ts";
 import { proposeGrade, type CharacterResult, type Grade } from "../../domain/grade.ts";
 import {
@@ -155,6 +157,30 @@ export function useStudySession(db: HanziDb, deckId?: string) {
     setState(result);
   }, [db, lastReview]);
 
+  /**
+   * Save new English and note for the word on the result screen (AC25), and show them there.
+   * Resolves null once saved, or a message for the edit form; nothing changes then.
+   */
+  const editCardText = useCallback(
+    async (result: ResultState, text: CardText): Promise<string | null> => {
+      const { card } = result.current;
+      try {
+        await updateCardText(db, card.id, text);
+      } catch (e) {
+        return `Couldn't save the English and note. Try again. (${message(e)})`;
+      }
+      const edited = { ...card, english: text.english.trim(), contextNote: text.contextNote.trim() };
+      setState((s) =>
+        s.kind === "result" && s.current.card.id === card.id
+          ? { ...s, current: { ...s.current, card: edited } }
+          : s,
+      );
+      setNotice({ kind: "saved", text: `Saved the English and note of ${card.hanzi}` });
+      return null;
+    },
+    [db],
+  );
+
   /** A character's stroke data didn't load: skip the word without grading it. */
   const skipWord = useCallback(
     async (current: DueCard, char: string) => {
@@ -171,5 +197,5 @@ export function useStudySession(db: HanziDb, deckId?: string) {
   // Undo is offered on the next word and at session end, not on a result screen.
   const canUndo = lastReview !== null && (state.kind === "writing" || state.kind === "done");
 
-  return { state, notice, canUndo, finishWord, confirmGrade, undo, skipWord };
+  return { state, notice, canUndo, finishWord, confirmGrade, undo, skipWord, editCardText };
 }

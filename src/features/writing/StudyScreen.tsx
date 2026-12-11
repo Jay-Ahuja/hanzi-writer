@@ -23,7 +23,10 @@ function gridSize(): number {
 }
 
 export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: string; onExit(): void }) {
-  const { state, notice, canUndo, finishWord, confirmGrade, undo, skipWord } = useStudySession(db, deckId);
+  const { state, notice, canUndo, finishWord, confirmGrade, undo, skipWord, editCardText } = useStudySession(
+    db,
+    deckId,
+  );
   const [size] = useState(gridSize);
   const undoButton = canUndo && (
     <button type="button" onClick={() => void undo()}>
@@ -63,6 +66,7 @@ export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: stri
             proposed={state.proposed}
             saving={state.saving}
             onGrade={(grade) => void confirmGrade(state, grade)}
+            onEditText={(text) => editCardText(state, text)}
           />
           <div className="actions">
             <LeaveButton onExit={onExit} />

@@ -32,3 +32,25 @@ export function newCard(fields: CardFields, now: Date, due: Date = now): Card {
     createdAt: now,
   };
 }
+
+/** A card's prompt text, as the learner edits it (AC25). */
+export type CardText = Pick<Card, "english" | "contextNote">;
+
+/** What's wrong with each field of edited prompt text, by field; empty when it can be saved. */
+export type CardTextErrors = Partial<Record<keyof CardText, string>>;
+
+/**
+ * Checks edited English and note: English can't be empty, and neither may contain a character
+ * of the word, or the prompt would show the answer (spec decision #61). Call with trimmed or raw
+ * text; blanks are judged after trimming.
+ */
+export function cardTextErrors(hanzi: string, { english, contextNote }: CardText): CardTextErrors {
+  const chars = [...new Set(charactersOf(hanzi))];
+  const shown = (text: string) => chars.some((c) => text.includes(c));
+  const list = chars.join(" or ");
+  const errors: CardTextErrors = {};
+  if (!english.trim()) errors.english = "English can't be empty";
+  else if (shown(english)) errors.english = `English can't contain ${list}: it would show the answer`;
+  if (shown(contextNote)) errors.contextNote = `The note can't contain ${list}: it would show the answer`;
+  return errors;
+}

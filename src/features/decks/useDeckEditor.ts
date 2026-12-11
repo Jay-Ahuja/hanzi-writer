@@ -10,7 +10,8 @@ import {
   type DeckChange,
   type DeckWord,
 } from "../../db/decks.ts";
-import type { CardFields } from "../../domain/card.ts";
+import { updateCardText } from "../../db/cards.ts";
+import type { CardFields, CardText } from "../../domain/card.ts";
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -103,6 +104,31 @@ export function useDeckEditor(db: HanziDb, deckId: string) {
     [db, deckId, run],
   );
 
+  /**
+   * Save a word's English and note (AC25). Resolves null once saved and re-read, or a message for
+   * the edit form (which shows it in place of the page's error line). One action at a time, as above.
+   */
+  const editText = useCallback(
+    async (cardId: string, text: CardText): Promise<string | null> => {
+      if (running.current) return "Another change is still saving. Try again.";
+      running.current = true;
+      setBusy(true);
+      try {
+        try {
+          await updateCardText(db, cardId, text);
+        } catch (e) {
+          return `Couldn't save the English and note. Try again. (${message(e)})`;
+        }
+        await reload();
+        return null;
+      } finally {
+        running.current = false;
+        if (mounted.current) setBusy(false);
+      }
+    },
+    [db, reload],
+  );
+
   const destroy = useCallback(
     () =>
       run(
@@ -116,5 +142,17 @@ export function useDeckEditor(db: HanziDb, deckId: string) {
     [db, deckId, run],
   );
 
-  return { deck, words, loadError, actionError, busy, retry: reload, saveSettings, add, remove, destroy };
+  return {
+    deck,
+    words,
+    loadError,
+    actionError,
+    busy,
+    retry: reload,
+    saveSettings,
+    add,
+    remove,
+    editText,
+    destroy,
+  };
 }

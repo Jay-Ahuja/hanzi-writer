@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { CardTextForm } from "../../components/CardTextForm.tsx";
 import { characterInfo } from "../../data/characters.ts";
-import { charactersOf } from "../../domain/card.ts";
+import { charactersOf, type CardText } from "../../domain/card.ts";
 import type { CharacterResult, Grade } from "../../domain/grade.ts";
 import { syllables, toneOf } from "../../domain/pinyin.ts";
 import type { Card } from "../../db/db.ts";
@@ -14,6 +15,8 @@ interface Props {
   proposed: Grade;
   saving: boolean;
   onGrade(grade: Grade): void;
+  /** Save edited English and note; resolves null once saved, or why not. */
+  onEditText(text: CardText): Promise<string | null>;
 }
 
 /** What happened to one character, in words: "no mistakes", "2 mistakes", "1 mistake, hint". */
@@ -27,14 +30,17 @@ function describe(result: CharacterResult): string {
 /**
  * After the last character: the word in tone colours, a stroke-order replay and breakdown per
  * character, and the four grades with the proposed one highlighted. A clean word (Good proposed)
- * also continues as Good when tapped anywhere outside a button (spec decision #26, #44).
+ * also continues as Good when tapped anywhere outside a button (spec decision #26, #44), except
+ * while its English and note are being edited (AC25).
  */
-export function ResultScreen({ card, characters, proposed, saving, onGrade }: Props) {
+export function ResultScreen({ card, characters, proposed, saving, onGrade, onEditText }: Props) {
   const chars = charactersOf(card.hanzi);
   const split = syllables(card.pinyin, chars.length);
   const clean = proposed === "good";
   const details = useCharacterTable();
   const proposedButton = useRef<HTMLButtonElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const [editing, setEditing] = useState(false);
 
   const latestOnGrade = useRef(onGrade);
   useLayoutEffect(() => {
@@ -48,14 +54,14 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade }: Pr
   // A clean word continues as Good on a tap anywhere on the page outside a button. A pointer
   // shortcut; keyboard users have the focused Good button.
   useEffect(() => {
-    if (!clean || saving) return;
+    if (!clean || saving || editing) return;
     const tapAnywhere = (e: MouseEvent) => {
       if (e.target instanceof Element && e.target.closest("button")) return;
       latestOnGrade.current("good");
     };
     document.addEventListener("click", tapAnywhere);
     return () => document.removeEventListener("click", tapAnywhere);
-  }, [clean, saving]);
+  }, [clean, saving, editing]);
 
   function grade(g: Grade) {
     if (!saving) onGrade(g);
@@ -79,10 +85,30 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade }: Pr
             ))
           : card.pinyin}
       </p>
-      <p className="result-english">
-        {card.english}
-        {card.contextNote && <span className="prompt-note"> {card.contextNote}</span>}
-      </p>
+      <div className="result-english-row">
+        <p className="result-english">
+          {card.english}
+          {card.contextNote && <span className="prompt-note"> {card.contextNote}</span>}
+        </p>
+        <button
+          type="button"
+          ref={editButton}
+          className="link-button"
+          aria-expanded={editing}
+          onClick={() => setEditing(true)}
+        >
+          Edit English and note
+        </button>
+      </div>
+      {editing && (
+        <CardTextForm
+          hanzi={card.hanzi}
+          initial={card}
+          opener={editButton}
+          onSave={onEditText}
+          onClose={() => setEditing(false)}
+        />
+      )}
 
       <ul className="breakdown" aria-label="Characters">
         {chars.map((c, i) => {

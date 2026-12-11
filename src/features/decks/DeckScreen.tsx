@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { CardTextForm } from "../../components/CardTextForm.tsx";
 import { ConfirmRow } from "../../components/ConfirmRow.tsx";
 import type { Deck, HanziDb, PromptMode } from "../../db/db.ts";
 import type { DeckWord } from "../../db/decks.ts";
-import { cardKey } from "../../domain/card.ts";
+import { cardKey, type CardText } from "../../domain/card.ts";
 import { PROMPT_MODES } from "../../domain/prompt.ts";
 import { addedMessage, newPerDayError } from "./messages.ts";
 import { useDeckEditor } from "./useDeckEditor.ts";
@@ -98,7 +99,7 @@ export function DeckScreen({
       <h2 id={WORDS_HEADING} tabIndex={-1}>
         Words
       </h2>
-      <WordList words={words} busy={editor.busy} onRemove={editor.remove} />
+      <WordList words={words} busy={editor.busy} onRemove={editor.remove} onEditText={editor.editText} />
       <AddWords deck={deck} words={words} busy={editor.busy} add={editor.add} onStatus={setStatus} />
 
       <DeleteDeck
@@ -211,12 +212,15 @@ function WordList({
   words,
   busy,
   onRemove,
+  onEditText,
 }: {
   words: readonly DeckWord[];
   busy: boolean;
   onRemove(cardId: string): Promise<unknown>;
+  onEditText(cardId: string, text: CardText): Promise<string | null>;
 }) {
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   if (!words.length) return <p>No words yet. Add some below.</p>;
   return (
     <ul className="decks word-list" aria-label="Words in this deck">
@@ -227,6 +231,9 @@ function WordList({
           busy={busy}
           confirming={confirming === w.card.id}
           onConfirming={(open) => setConfirming(open ? w.card.id : null)}
+          editing={editing === w.card.id}
+          onEditing={(open) => setEditing(open ? w.card.id : null)}
+          onEditText={(text) => onEditText(w.card.id, text)}
           onRemove={async () => {
             if (await onRemove(w.card.id)) {
               setConfirming(null);
@@ -246,14 +253,21 @@ function WordRow({
   confirming,
   onConfirming,
   onRemove,
+  editing,
+  onEditing,
+  onEditText,
 }: {
   word: DeckWord;
   busy: boolean;
   confirming: boolean;
   onConfirming(open: boolean): void;
   onRemove(): Promise<void>;
+  editing: boolean;
+  onEditing(open: boolean): void;
+  onEditText(text: CardText): Promise<string | null>;
 }) {
   const opener = useRef<HTMLButtonElement>(null);
+  const editOpener = useRef<HTMLButtonElement>(null);
   return (
     <li className="deck">
       <div className="deck-head">
@@ -262,9 +276,19 @@ function WordRow({
         </span>
         <span className="deck-count">
           {card.english}
+          {card.contextNote && ` ${card.contextNote}`}
           {shared && " · also in another deck"}
         </span>
       </div>
+      <button
+        type="button"
+        ref={editOpener}
+        aria-label={`Edit ${card.hanzi}`}
+        aria-expanded={editing}
+        onClick={() => onEditing(true)}
+      >
+        Edit
+      </button>
       <button
         type="button"
         ref={opener}
@@ -285,6 +309,15 @@ function WordRow({
         >
           {shared ? "It stays, with its progress, in its other deck." : "Its progress will be deleted."}
         </ConfirmRow>
+      )}
+      {editing && (
+        <CardTextForm
+          hanzi={card.hanzi}
+          initial={card}
+          opener={editOpener}
+          onSave={onEditText}
+          onClose={() => onEditing(false)}
+        />
       )}
     </li>
   );

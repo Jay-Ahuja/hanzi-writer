@@ -504,3 +504,29 @@ button.danger {
 .delete-deck {
   margin: 2rem 0 1rem;
 }
+
+/* A small text-like button inline with text (e.g. "Edit English and note" on the result screen). */
+.link-button {
+  min-height: 44px;
+  padding: 0 0.5rem;
+  border: none;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  font-size: 0.9rem;
+}
+
+.card-text-form {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.result-english-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 0.25rem;
+}
