@@ -1,5 +1,5 @@
 import { fsrs, Rating, type Grade as FsrsGrade } from "ts-fsrs";
-import { proposeGrade, type CharacterAttempt, type Grade } from "../domain/grade.ts";
+import { proposeGrade, type CharacterResult, type Grade } from "../domain/grade.ts";
 import { newId, type Card, type Deck, type HanziDb, type ReviewLog } from "./db.ts";
 
 const scheduler = fsrs();
@@ -36,12 +36,17 @@ export async function nextDueCard(
   return undefined;
 }
 
-/** How many cards in active decks are due at `now`. */
-export async function countDue(db: HanziDb, now: Date = new Date()): Promise<number> {
+/** How many cards in active decks are due at `now`, leaving out the cards in `skip`. */
+export async function countDue(
+  db: HanziDb,
+  now: Date = new Date(),
+  skip: ReadonlySet<string> = new Set(),
+): Promise<number> {
   const activeDeckIds = new Set((await db.decks.toArray()).filter((d) => d.active).map((d) => d.id));
   const due = await db.cards.where("fsrs.due").belowOrEqual(now).primaryKeys();
   let count = 0;
   for (const cardId of due) {
+    if (skip.has(cardId)) continue;
     const links = await db.deckCards.where("cardId").equals(cardId).toArray();
     if (links.some((l) => activeDeckIds.has(l.deckId))) count++;
   }
@@ -55,7 +60,7 @@ export async function countDue(db: HanziDb, now: Date = new Date()): Promise<num
 export async function saveReview(
   db: HanziDb,
   cardId: string,
-  characters: readonly CharacterAttempt[],
+  characters: readonly CharacterResult[],
   now: Date = new Date(),
 ): Promise<ReviewLog> {
   const grade = proposeGrade(characters);

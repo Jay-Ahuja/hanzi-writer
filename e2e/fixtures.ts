@@ -9,6 +9,8 @@ export interface Db {
   dump(): Promise<E2eDump>;
   /** Delete one card by its word, behind the app's back. */
   deleteCard(hanzi: string): Promise<void>;
+  /** Put back a card removed by deleteCard. */
+  restoreCard(hanzi: string): Promise<void>;
 }
 
 /**
@@ -32,17 +34,29 @@ export const test = base.extend<{ db: Db; consoleErrors: string[] }>({
         return;
       }
       await page.goto("/");
-      const hooks = () =>
-        page.evaluate(() => {
-          if (!window.__e2e) throw new Error("window.__e2e missing: is this an e2e build (VITE_E2E=1)?");
-        });
-      await hooks();
+      // main.tsx installs the hooks after a dynamic import, which can finish after "load":
+      // wait for them before every call (also after a test reloads the page).
+      const ready = async () => {
+        try {
+          await page.waitForFunction(() => window.__e2e !== undefined, null, { timeout: 5_000 });
+        } catch {
+          throw new Error("window.__e2e missing after 5 s: is this an e2e build (VITE_E2E=1)?");
+        }
+      };
+      await ready();
       await page.evaluate(() => window.__e2e!.reset());
       await provide({
-        seed: () => page.evaluate(() => window.__e2e!.seed()),
-        reset: () => page.evaluate(() => window.__e2e!.reset()),
-        dump: () => page.evaluate(() => window.__e2e!.dump()),
-        deleteCard: (hanzi) => page.evaluate((h) => window.__e2e!.deleteCard(h), hanzi),
+        seed: async () => (await ready(), page.evaluate(() => window.__e2e!.seed())),
+        reset: async () => (await ready(), page.evaluate(() => window.__e2e!.reset())),
+        dump: async () => (await ready(), page.evaluate(() => window.__e2e!.dump())),
+        deleteCard: async (hanzi) => (
+          await ready(),
+          page.evaluate((h) => window.__e2e!.deleteCard(h), hanzi)
+        ),
+        restoreCard: async (hanzi) => (
+          await ready(),
+          page.evaluate((h) => window.__e2e!.restoreCard(h), hanzi)
+        ),
       });
     },
     { auto: true },

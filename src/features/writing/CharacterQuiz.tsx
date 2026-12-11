@@ -1,14 +1,17 @@
 import HanziWriter from "hanzi-writer";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { CharacterAttempt } from "../../domain/grade.ts";
+import type { CharacterResult } from "../../domain/grade.ts";
 import { loadStrokeData } from "./strokeData.ts";
+
+/** How long a finished character stays on the grid, so its last stroke visibly snaps into place. */
+const FINISHED_PAUSE_MS = 400;
 
 interface Props {
   char: string;
   /** Grid side in CSS pixels. */
   size: number;
   label: string;
-  onComplete(attempt: CharacterAttempt): void;
+  onComplete(result: CharacterResult): void;
   onLoadError(char: string): void;
 }
 
@@ -33,6 +36,7 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
     const el = target.current;
     if (!el) return;
     let live = true;
+    let finished: ReturnType<typeof setTimeout> | undefined;
     const writer = HanziWriter.create(el, char, {
       width: size,
       height: size,
@@ -58,7 +62,9 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
           if (live) setMistakes(s.totalMistakes);
         },
         onComplete: ({ totalMistakes }) => {
-          if (live) callbacks.current.onComplete({ mistakes: totalMistakes, hinted: false });
+          finished = setTimeout(() => {
+            if (live) callbacks.current.onComplete({ mistakes: totalMistakes, hinted: false });
+          }, FINISHED_PAUSE_MS);
         },
       })
       .then(() => {
@@ -66,6 +72,7 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
       });
     return () => {
       live = false;
+      clearTimeout(finished);
       writer.cancelQuiz();
       el.replaceChildren();
     };
@@ -76,6 +83,7 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
       className="grid"
       style={{ width: size, height: size }}
       data-testid="writing-grid"
+      data-char={char}
       data-size={size}
       data-padding={padding}
       data-ready={ready}

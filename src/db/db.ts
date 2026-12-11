@@ -43,7 +43,7 @@ export interface DeckCard {
   cardId: string;
 }
 
-/** One graded attempt at a card. */
+/** One review: a graded writing of a card. */
 export interface ReviewLog {
   id: string;
   cardId: string;

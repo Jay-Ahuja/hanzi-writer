@@ -2,7 +2,7 @@
 export type Grade = "again" | "hard" | "good" | "easy";
 
 /** What happened while writing one character of a word. */
-export interface CharacterAttempt {
+export interface CharacterResult {
   mistakes: number;
   hinted: boolean;
 }
@@ -11,7 +11,7 @@ export interface CharacterAttempt {
  * The proposed grade for a word: any hint or reveal → Again; mistakes without hints → Hard;
  * otherwise Good. The worst character decides (spec decision #14).
  */
-export function proposeGrade(characters: readonly CharacterAttempt[]): Grade {
+export function proposeGrade(characters: readonly CharacterResult[]): Grade {
   if (characters.length === 0) throw new Error("Cannot grade a word with no characters");
   if (characters.some((c) => c.hinted)) return "again";
   if (characters.some((c) => c.mistakes > 0)) return "hard";

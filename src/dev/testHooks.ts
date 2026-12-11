@@ -23,6 +23,8 @@ export interface E2eHooks {
   dump(): Promise<E2eDump>;
   /** Delete a card (by its word) behind the app's back, to make the next save fail. */
   deleteCard(hanzi: string): Promise<void>;
+  /** Put back a card removed by deleteCard, unchanged. */
+  restoreCard(hanzi: string): Promise<void>;
 }
 
 declare global {
@@ -54,13 +56,22 @@ async function dump(db: HanziDb): Promise<E2eDump> {
 }
 
 export async function installTestHooks(db: HanziDb): Promise<void> {
+  const deleted = new Map<string, Card>();
   window.__e2e = {
     seed: () => seed(db),
     reset: () => reset(db),
     dump: () => dump(db),
     deleteCard: async (hanzi) => {
-      const n = await db.cards.filter((c) => c.hanzi === hanzi).delete();
-      if (n !== 1) throw new Error(`Expected to delete one card for ${hanzi}, deleted ${n}`);
+      const cards = await db.cards.filter((c) => c.hanzi === hanzi).toArray();
+      if (cards.length !== 1) throw new Error(`Expected one card for ${hanzi}, found ${cards.length}`);
+      await db.cards.delete(cards[0].id);
+      deleted.set(hanzi, cards[0]);
+    },
+    restoreCard: async (hanzi) => {
+      const card = deleted.get(hanzi);
+      if (!card) throw new Error(`No deleted card for ${hanzi}`);
+      await db.cards.add(card);
+      deleted.delete(hanzi);
     },
   };
   // Dev convenience: open /?seed to load sample data.

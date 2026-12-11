@@ -1,9 +1,9 @@
 import { useState } from "react";
 import type { HanziDb } from "../../db/db.ts";
 import type { DueCard } from "../../db/reviews.ts";
-import type { CharacterAttempt } from "../../domain/grade.ts";
+import type { CharacterResult } from "../../domain/grade.ts";
 import { CharacterQuiz } from "./CharacterQuiz.tsx";
-import { useStudySession, type Notice } from "./useStudySession.ts";
+import { useStudySession, type Notice, type SaveState } from "./useStudySession.ts";
 
 /** Grid side: as large as the screen allows, leaving room for the prompt and slots. */
 function gridSize(): number {
@@ -30,7 +30,7 @@ export function StudyScreen({ db, onExit }: { db: HanziDb; onExit(): void }) {
         <section className="done">
           <h1>All done for now</h1>
           <p>
-            {state.reviewed} {state.reviewed === 1 ? "word" : "words"} reviewed.
+            {state.reviewed} {state.reviewed === 1 ? "review" : "reviews"} saved.
           </p>
           <button type="button" onClick={onExit}>
             Home
@@ -42,6 +42,7 @@ export function StudyScreen({ db, onExit }: { db: HanziDb; onExit(): void }) {
           current={state.current}
           position={state.position}
           total={state.total}
+          saving={state.saving}
           size={size}
           onFinish={(chars) => void finishWord(state.current, chars)}
           onLoadError={(char) => void skipWord(state.current, char)}
@@ -71,23 +72,24 @@ interface WordProps {
   current: DueCard;
   position: number;
   total: number;
+  saving: SaveState;
   size: number;
-  onFinish(characters: CharacterAttempt[]): void;
+  onFinish(characters: CharacterResult[]): void;
   onLoadError(char: string): void;
   onExit(): void;
 }
 
 /** Prompt card, one slot per character, and the grid for the character being written. */
-function WordWriting({ current, position, total, size, onFinish, onLoadError, onExit }: WordProps) {
+function WordWriting({ current, position, total, saving, size, onFinish, onLoadError, onExit }: WordProps) {
   const { card, deck } = current;
   const chars = Array.from(card.hanzi);
-  const [done, setDone] = useState<CharacterAttempt[]>([]);
+  const [done, setDone] = useState<CharacterResult[]>([]);
   const index = done.length;
   const showEnglish = deck.promptMode !== "pinyin";
   const showPinyin = deck.promptMode !== "english";
 
-  function completeCharacter(attempt: CharacterAttempt) {
-    const next = [...done, attempt];
+  function completeCharacter(result: CharacterResult) {
+    const next = [...done, result];
     setDone(next);
     if (next.length === chars.length) onFinish(next);
   }
@@ -131,7 +133,17 @@ function WordWriting({ current, position, total, size, onFinish, onLoadError, on
           onLoadError={onLoadError}
         />
       ) : (
-        <div className="grid" style={{ width: size, height: size }} aria-busy="true" />
+        <div
+          className="grid grid-finished"
+          style={{ width: size, height: size }}
+          aria-busy={saving !== "failed"}
+        >
+          {saving === "failed" && (
+            <button type="button" className="primary" onClick={() => onFinish(done)}>
+              Try again
+            </button>
+          )}
+        </div>
       )}
       <button type="button" className="leave" onClick={onExit}>
         Leave session

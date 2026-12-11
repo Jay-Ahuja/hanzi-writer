@@ -45,14 +45,41 @@ export async function drawStroke(
   if (release) await page.mouse.up();
 }
 
-/** Write a whole character correctly, stroke by stroke, waiting for each stroke to be accepted. */
-export async function writeCharacter(page: Page, grid: Locator, char: string): Promise<void> {
+/**
+ * Write a character correctly, stroke by stroke from stroke `from` (default 0) to the end,
+ * waiting for each stroke to be accepted.
+ */
+export async function writeCharacter(
+  page: Page,
+  grid: Locator,
+  char: string,
+  { from = 0 } = {},
+): Promise<void> {
+  await expect(grid).toHaveAttribute("data-char", char); // not the previous character's grid
   await expect(grid).toHaveAttribute("data-ready", "true");
   const strokes = medians(char);
   for (const [i, stroke] of strokes.entries()) {
+    if (i < from) continue;
     await drawStroke(page, grid, stroke);
     if (i < strokes.length - 1) await expect(grid).toHaveAttribute("data-strokes-done", String(i + 1));
   }
+}
+
+/**
+ * How many strokes the learner can see on the grid: Hanzi Writer paths (the learner's own ink
+ * and the character's accepted strokes) whose effective opacity, ancestors included, is above 0.
+ */
+export function visibleStrokes(grid: Locator): Promise<number> {
+  return grid.locator(".grid-writer svg").evaluate((svg) => {
+    const shown = (el: Element | null): boolean => {
+      for (; el && el !== svg; el = el.parentElement) {
+        const style = getComputedStyle(el);
+        if (style.display === "none" || Number(style.opacity) === 0) return false;
+      }
+      return true;
+    };
+    return Array.from(svg.querySelectorAll("path")).filter((p) => !p.closest("defs") && shown(p)).length;
+  });
 }
 
 /** A short stroke across the bottom-left corner, where no seed character has a stroke. */

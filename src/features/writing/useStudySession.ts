@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HanziDb } from "../../db/db.ts";
 import { countDue, nextDueCard, saveReview, type DueCard } from "../../db/reviews.ts";
-import type { CharacterAttempt, Grade } from "../../domain/grade.ts";
+import type { CharacterResult, Grade } from "../../domain/grade.ts";
 
 export type SessionState =
   | { kind: "loading" }
-  | { kind: "writing"; current: DueCard; position: number; total: number }
+  | { kind: "writing"; current: DueCard; position: number; total: number; saving: SaveState }
   | { kind: "done"; reviewed: number }
   | { kind: "error"; message: string };
+
+/** Saving the written word: idle while writing, then saving, or failed (learner can try again). */
+export type SaveState = "idle" | "saving" | "failed";
 
 export interface Notice {
   kind: "saved" | "error";
@@ -24,19 +27,29 @@ function message(e: unknown): string {
 export function useStudySession(db: HanziDb) {
   const [state, setState] = useState<SessionState>({ kind: "loading" });
   const [notice, setNotice] = useState<Notice | null>(null);
-  const progress = useRef({ total: 0, reviewed: 0, skip: new Set<string>() });
+  // Reviews saved and words skipped so far. A word that comes due again (FSRS learning step)
+  // gets a new position, so the total is recounted on every load: done so far + still due.
+  const progress = useRef({ reviewed: 0, skip: new Set<string>() });
 
   const loadNext = useCallback(async () => {
     const p = progress.current;
-    const next = await nextDueCard(db, new Date(), p.skip);
-    if (!next) setState({ kind: "done", reviewed: p.reviewed });
-    else setState({ kind: "writing", current: next, position: p.reviewed + p.skip.size + 1, total: p.total });
+    const now = new Date();
+    const next = await nextDueCard(db, now, p.skip);
+    if (!next) {
+      setState({ kind: "done", reviewed: p.reviewed });
+      return;
+    }
+    const seen = p.reviewed + p.skip.size;
+    const remaining = await countDue(db, now, p.skip);
+    setState({ kind: "writing", current: next, position: seen + 1, total: seen + remaining, saving: "idle" });
   }, [db]);
+
+  const setSaving = (saving: SaveState) => setState((s) => (s.kind === "writing" ? { ...s, saving } : s));
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      progress.current = { total: await countDue(db), reviewed: 0, skip: new Set() };
+      progress.current = { reviewed: 0, skip: new Set() };
       if (!cancelled) await loadNext();
     })().catch((e: unknown) => {
       if (!cancelled) setState({ kind: "error", message: message(e) });
@@ -46,9 +59,10 @@ export function useStudySession(db: HanziDb) {
     };
   }, [db, loadNext]);
 
-  /** The learner finished every character of the current word. */
+  /** The learner finished every character of the current word (or retries a failed save). */
   const finishWord = useCallback(
-    async (current: DueCard, characters: CharacterAttempt[]) => {
+    async (current: DueCard, characters: CharacterResult[]) => {
+      setSaving("saving");
       try {
         const log = await saveReview(db, current.card.id, characters);
         progress.current.reviewed++;
@@ -58,6 +72,7 @@ export function useStudySession(db: HanziDb) {
           kind: "error",
           text: `Couldn't save your review of ${current.card.hanzi}. Nothing was graded. (${message(e)})`,
         });
+        setSaving("failed");
         return;
       }
       await loadNext().catch((e: unknown) => setState({ kind: "error", message: message(e) }));

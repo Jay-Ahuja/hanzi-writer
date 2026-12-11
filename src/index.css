@@ -173,3 +173,8 @@ button.primary {
   width: 100%;
   max-width: 480px;
 }
+
+.grid-finished {
+  display: grid;
+  place-items: center;
+}

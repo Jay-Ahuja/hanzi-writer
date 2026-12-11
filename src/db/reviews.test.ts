@@ -36,6 +36,7 @@ describe("nextDueCard", () => {
     await seed(db, T0);
     const laoshi = await cardFor("老师");
     expect((await nextDueCard(db, LATER, new Set([laoshi.id])))?.card.hanzi).toBe(SAMPLE_WORDS[1].hanzi);
+    expect(await countDue(db, LATER, new Set([laoshi.id]))).toBe(SAMPLE_WORDS.length - 1);
   });
 
   it("skips cards whose only deck is inactive", async () => {

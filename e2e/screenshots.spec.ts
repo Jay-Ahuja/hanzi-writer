@@ -1,0 +1,35 @@
+import { test, expect } from "./fixtures.ts";
+import { writeCharacter } from "./strokes.ts";
+
+// The app's real viewports: phone, iPad (portrait) and desktop. Each run saves screenshots of
+// home and the writing screen to test-results/screenshots/ for review, outside Playwright's
+// outputDir (which it empties every run), and checks the grid fits on screen.
+const VIEWPORTS = {
+  phone: { width: 390, height: 844 },
+  ipad: { width: 820, height: 1180 },
+  desktop: { width: 1280, height: 720 },
+};
+
+for (const [name, viewport] of Object.entries(VIEWPORTS)) {
+  test(`home and writing screen fit a ${name} viewport`, async ({ page, db }) => {
+    await page.setViewportSize(viewport);
+    await db.seed();
+    await page.goto("/");
+    await expect(page.getByText("5 due")).toBeVisible();
+    await page.screenshot({ path: `test-results/screenshots/home-${name}.png` });
+
+    await page.getByRole("button", { name: "Study" }).click();
+    const grid = page.getByTestId("writing-grid");
+    await expect(grid).toHaveAttribute("data-ready", "true");
+    const box = (await grid.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+    await expect(page.getByRole("button", { name: "Leave session" })).toBeInViewport();
+    await page.screenshot({ path: `test-results/screenshots/writing-${name}.png` });
+
+    await writeCharacter(page, grid, "老");
+    await expect(page.getByRole("list", { name: "Word" }).getByRole("listitem").first()).toHaveText("老");
+    await page.screenshot({ path: `test-results/screenshots/writing-second-char-${name}.png` });
+  });
+}
