@@ -39,6 +39,13 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     // Partly: on a 720 px desktop the result screen's Leave sits a few pixels low (for /polish).
     await expect(page.getByRole("button", { name: "Leave session" })).toBeInViewport();
     await page.screenshot({ path: `test-results/screenshots/result-${name}.png` });
+
+    // Milestone 6: editing English and note on the result screen; nothing wider than the screen.
+    await page.getByRole("button", { name: "Edit English and note" }).click();
+    await expect(page.getByRole("form", { name: "Edit 老师" })).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/screenshots/result-edit-${name}.png`, fullPage: true });
   });
 }
 
@@ -117,6 +124,8 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await page.getByLabel("Add 行 xíng").check();
     await page.getByRole("button", { name: "Save deck" }).click();
     await page.getByRole("button", { name: "Edit Food and drink" }).click();
+    await page.getByRole("button", { name: "Edit 老师" }).click();
+    await expect(page.getByRole("form", { name: "Edit 老师" })).toBeVisible();
     await page.getByRole("button", { name: "Delete deck" }).click();
     await expect(page.getByRole("group", { name: "Delete Food and drink?" })).toBeVisible();
     await page.screenshot({ path: `test-results/screenshots/edit-deck-${name}.png`, fullPage: true });

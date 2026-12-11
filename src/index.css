@@ -517,6 +517,7 @@ button.danger {
 }
 
 .card-text-form {
+  flex-basis: 100%; /* its own line in a deck's word row, like .confirm-row */
   margin: 0.5rem 0;
   padding: 0.5rem 0.75rem;
   border-radius: 0.5rem;
