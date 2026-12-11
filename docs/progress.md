@@ -31,7 +31,7 @@ Milestone 1 (2026-12-10), AC1, AC2, AC4, AC6: write and grade one word end to en
 
 Written by /retro and /architecture-review when they run. Copied unchanged by /handoff.
 
-- `/retro`: not run yet
+- `/retro`: 2026-12-11 after milestone 1 (78c6dd4)
 - `/architecture-review`: not run yet
 
 ## Last checked

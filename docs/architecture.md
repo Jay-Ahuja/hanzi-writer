@@ -48,6 +48,7 @@ Framework or library behaviour that surprised us. Read before UI or framework wo
 - Hanzi Writer 3.7 listens to **mouse and touch events**, not pointer events, and maps clicks through the SVG's screen CTM. Playwright `page.mouse` strokes along Make Me a Hanzi medians are accepted (`e2e/strokes.ts` mirrors its Positioner: x 0..1024, y −124..900, y up).
 - Hanzi Writer doesn't remove a rejected stroke's `<path>`: it fades it to `opacity="0"` and removes it later. Assert visibility, not element count.
 - Hanzi Writer's `quiz()` promise never settles when stroke data fails to load; use `onLoadCharDataError`.
+- E2E runs a production build, so React StrictMode's double mount never happens there. After changing effect cleanup around an imperative library (Hanzi Writer), check once on `npm run dev` (`/?seed`, write one word) with no console errors.
 - Hanzi Writer adds `mouseup`/`touchend` listeners on `document` per instance and never removes them (no destroy method), so `replaceChildren()` doesn't free a writer. Two per character; fine for a session, revisit if it shows up in memory.
 - Hanzi Writer calls the quiz's `onComplete` synchronously inside the last stroke's handler; unmounting then hides the final stroke's snap. `CharacterQuiz` waits 400 ms first, so e2e helpers wait for the grid's `data-char` before drawing the next character.
 - `main.tsx` installs `window.__e2e` after a dynamic import, which can finish after `page.goto` resolves. The e2e `db` fixture waits for it before every call; any new hook caller must too.
