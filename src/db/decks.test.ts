@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { State } from "ts-fsrs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { CardFields } from "../domain/card.ts";
+import { newCard, type CardFields } from "../domain/card.ts";
 import { DEFAULT_NEW_PER_DAY, newDeck } from "../domain/deck.ts";
 import { createDb, type HanziDb } from "./db.ts";
 import { addWords, createDeck, deleteDeck, removeWords, updateDeck } from "./decks.ts";
@@ -29,6 +29,8 @@ afterEach(async () => {
 });
 
 const custom = (name: string) => newDeck({ name, kind: "custom", script: "simplified" }, NOW);
+const hskDeck = () =>
+  newDeck({ name: "HSK 1 · simplified", kind: "hsk", hskLevel: 1, script: "simplified" }, NOW);
 const cardIdsOf = async (deckId: string) =>
   (await db.deckCards.where("deckId").equals(deckId).toArray()).map((dc) => dc.cardId).sort();
 const cardOf = async (hanzi: string) => (await db.cards.toArray()).find((c) => c.hanzi === hanzi);
@@ -50,10 +52,18 @@ describe("newDeck", () => {
       active: true,
       createdAt: NOW,
     });
-    expect(deck.id).toMatch(/[0-9a-f-]{36}/);
+    expect(deck.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(newDeck({ name: "x", kind: "custom", script: "traditional", newPerDay: 3 }, NOW).newPerDay).toBe(
       3,
     );
+  });
+
+  it("keeps a default when a field is passed as undefined", () => {
+    const deck = newDeck(
+      { name: "x", kind: "custom", script: "simplified", newPerDay: undefined, promptMode: undefined },
+      NOW,
+    );
+    expect([deck.newPerDay, deck.promptMode]).toEqual([DEFAULT_NEW_PER_DAY, "english+pinyin"]);
   });
 });
 
@@ -125,6 +135,13 @@ describe("addWords", () => {
     await expect(addWords(db, "nope", [LAOSHI], NOW)).rejects.toThrow(/nope/);
     expect([await db.cards.count(), await db.deckCards.count()]).toEqual([0, 0]);
   });
+
+  it("refuses an HSK deck, adding nothing", async () => {
+    const hsk = hskDeck();
+    await createDeck(db, hsk, [LAOSHI], NOW);
+    await expect(addWords(db, hsk.id, [XUESHENG], NOW)).rejects.toThrow(/HSK/);
+    expect([await db.cards.count(), await db.deckCards.count()]).toEqual([1, 1]);
+  });
 });
 
 describe("removeWords", () => {
@@ -157,6 +174,24 @@ describe("removeWords", () => {
     expect(await db.cards.get(xuesheng.id)).toBeDefined();
     expect(await cardIdsOf(b.id)).toEqual([xuesheng.id]);
   });
+
+  it("leaves a card alone that is in no deck at all", async () => {
+    const a = custom("A");
+    await createDeck(db, a, [LAOSHI], NOW);
+    const loose = newCard(XUESHENG, NOW);
+    await db.cards.add(loose);
+    await removeWords(db, a.id, [loose.id]);
+    expect(await db.cards.get(loose.id)).toBeDefined();
+    expect(await cardIdsOf(a.id)).toHaveLength(1);
+  });
+
+  it("refuses an HSK deck, removing nothing", async () => {
+    const hsk = hskDeck();
+    await createDeck(db, hsk, [LAOSHI], NOW);
+    const laoshi = (await cardOf("老师"))!;
+    await expect(removeWords(db, hsk.id, [laoshi.id])).rejects.toThrow(/HSK/);
+    expect([await db.cards.count(), await db.deckCards.count()]).toEqual([1, 1]);
+  });
 });
 
 describe("deleteDeck", () => {
@@ -181,7 +216,7 @@ describe("deleteDeck", () => {
   });
 
   it("refuses an HSK deck, deleting nothing (AC16)", async () => {
-    const hsk = newDeck({ name: "HSK 1 · simplified", kind: "hsk", hskLevel: 1, script: "simplified" }, NOW);
+    const hsk = hskDeck();
     await createDeck(db, hsk, [LAOSHI], NOW);
     await expect(deleteDeck(db, hsk.id)).rejects.toThrow(/HSK/);
     expect([await db.decks.count(), await db.cards.count(), await db.deckCards.count()]).toEqual([1, 1, 1]);
@@ -208,5 +243,41 @@ describe("updateDeck", () => {
   it("fails for a deck that doesn't exist", async () => {
     await expect(updateDeck(db, "nope", { name: "B" })).rejects.toThrow(/nope/);
     expect(await db.decks.count()).toBe(0);
+  });
+
+  it.each([NaN, -1, 1.5, Infinity])("refuses new-per-day %s, changing nothing", async (newPerDay) => {
+    const deck = custom("A");
+    await createDeck(db, deck, [], NOW);
+    await expect(updateDeck(db, deck.id, { name: "B", newPerDay })).rejects.toThrow(/new words per day/i);
+    expect(await db.decks.get(deck.id)).toMatchObject({ name: "A", newPerDay: DEFAULT_NEW_PER_DAY });
+  });
+
+  it("allows a new-per-day of 0", async () => {
+    const deck = custom("A");
+    await createDeck(db, deck, [], NOW);
+    await updateDeck(db, deck.id, { newPerDay: 0 });
+    expect((await db.decks.get(deck.id))!.newPerDay).toBe(0);
+  });
+
+  it("refuses a blank name, and trims a name", async () => {
+    const deck = custom("A");
+    await createDeck(db, deck, [], NOW);
+    await expect(updateDeck(db, deck.id, { name: "  " })).rejects.toThrow(/name/);
+    await updateDeck(db, deck.id, { name: "  Food  " });
+    expect((await db.decks.get(deck.id))!.name).toBe("Food");
+  });
+
+  it("lets an HSK deck change only prompt mode and active, not name or new-per-day", async () => {
+    const hsk = hskDeck();
+    await createDeck(db, hsk, [], NOW);
+    await updateDeck(db, hsk.id, { promptMode: "english", active: false });
+    await expect(updateDeck(db, hsk.id, { name: "Mine" })).rejects.toThrow(/HSK/);
+    await expect(updateDeck(db, hsk.id, { newPerDay: 20 })).rejects.toThrow(/HSK/);
+    expect(await db.decks.get(hsk.id)).toMatchObject({
+      name: "HSK 1 · simplified",
+      newPerDay: DEFAULT_NEW_PER_DAY,
+      promptMode: "english",
+      active: false,
+    });
   });
 });

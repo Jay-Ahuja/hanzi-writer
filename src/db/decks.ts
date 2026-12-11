@@ -41,19 +41,24 @@ export async function addWords(
   now: Date = new Date(),
 ): Promise<AddResult> {
   return db.transaction("rw", DECK_TABLES, async () => {
-    await existingDeck(db, deckId);
+    await customDeck(db, deckId, "get words added");
     return putWords(db, deckId, words, now);
   });
 }
 
-/** Take cards out of a deck. A card no other deck has is deleted, with its review logs. */
+/**
+ * Take cards out of a custom deck. A card no other deck has is deleted, with its review logs. An id
+ * that isn't in this deck is ignored.
+ */
 export async function removeWords(db: HanziDb, deckId: string, cardIds: readonly string[]): Promise<void> {
   await db.transaction("rw", ALL_TABLES, async () => {
-    await db.deckCards
-      .where("[deckId+cardId]")
-      .anyOf(cardIds.map((cardId) => [deckId, cardId]))
-      .delete();
-    await deleteOrphans(db, cardIds);
+    await customDeck(db, deckId, "have words removed");
+    // A fresh collection for each query: Dexie's compound anyOf, read once, then deletes only one row.
+    const links = () =>
+      db.deckCards.where("[deckId+cardId]").anyOf(cardIds.map((cardId) => [deckId, cardId]));
+    const removed = (await links().toArray()).map((dc) => dc.cardId);
+    await links().delete();
+    await deleteOrphans(db, removed);
   });
 }
 
@@ -63,8 +68,7 @@ export async function removeWords(db: HanziDb, deckId: string, cardIds: readonly
  */
 export async function deleteDeck(db: HanziDb, deckId: string): Promise<void> {
   await db.transaction("rw", ALL_TABLES, async () => {
-    const deck = await existingDeck(db, deckId);
-    if (deck.kind === "hsk") throw new Error(`HSK deck ${deck.name} can't be deleted`);
+    await customDeck(db, deckId, "be deleted");
     const links = db.deckCards.where("deckId").equals(deckId);
     const cardIds = (await links.toArray()).map((dc) => dc.cardId);
     await links.delete();
@@ -75,11 +79,25 @@ export async function deleteDeck(db: HanziDb, deckId: string): Promise<void> {
 
 export type DeckChange = Partial<Pick<Deck, "name" | "promptMode" | "newPerDay" | "active">>;
 
-/** Change a deck's settings. Its cards and progress stay. */
+/**
+ * Change a deck's settings. Its cards and progress stay. The name is trimmed and can't be blank;
+ * new words per day is a whole number, 0 or more. An HSK deck changes only prompt mode and active.
+ */
 export async function updateDeck(db: HanziDb, deckId: string, change: DeckChange): Promise<void> {
+  const clean = { ...change };
+  if (clean.name !== undefined) {
+    clean.name = clean.name.trim();
+    if (!clean.name) throw new Error("A deck needs a name");
+  }
+  if (clean.newPerDay !== undefined && !(Number.isInteger(clean.newPerDay) && clean.newPerDay >= 0)) {
+    throw new Error(`New words per day must be a whole number, 0 or more (got ${clean.newPerDay})`);
+  }
   await db.transaction("rw", db.decks, async () => {
-    await existingDeck(db, deckId);
-    await db.decks.update(deckId, change);
+    const deck = await existingDeck(db, deckId);
+    if (deck.kind === "hsk" && (clean.name !== undefined || clean.newPerDay !== undefined)) {
+      throw new Error(`HSK deck ${deck.name} can't be renamed or change its new words per day`);
+    }
+    await db.decks.update(deckId, clean);
   });
 }
 
@@ -96,6 +114,13 @@ export async function setPromptMode(db: HanziDb, deckId: string, promptMode: Pro
 async function existingDeck(db: HanziDb, deckId: string): Promise<Deck> {
   const deck = await db.decks.get(deckId);
   if (!deck) throw new Error(`Deck ${deckId} not found`);
+  return deck;
+}
+
+/** The deck, if it exists and is custom: HSK decks' words are fixed and they can't be deleted. */
+async function customDeck(db: HanziDb, deckId: string, action: string): Promise<Deck> {
+  const deck = await existingDeck(db, deckId);
+  if (deck.kind === "hsk") throw new Error(`HSK deck ${deck.name} can't ${action}`);
   return deck;
 }
 

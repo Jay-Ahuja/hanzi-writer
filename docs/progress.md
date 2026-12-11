@@ -41,4 +41,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-11 at `fb8551c`: `npm run check` passed (format, lint with no warnings, typecheck, 187/187 unit tests). `npm run e2e -- --repeat-each=2`: 86/86 passed (43 tests). No other worktrees.
+2026-12-11 after the review fixes for the deck module: `npm run check` passed (format, lint with no warnings, typecheck, 198/198 unit tests). `npm run e2e`: 43/43 passed. No other worktrees.

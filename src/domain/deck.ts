@@ -9,11 +9,11 @@ export const DEFAULT_NEW_PER_DAY = 10;
  */
 export function newDeck(fields: Pick<Deck, "name" | "kind" | "script"> & Partial<Deck>, now: Date): Deck {
   return {
-    id: crypto.randomUUID(),
-    promptMode: "english+pinyin",
-    newPerDay: DEFAULT_NEW_PER_DAY,
-    active: true,
-    createdAt: now,
     ...fields,
+    id: fields.id ?? crypto.randomUUID(),
+    promptMode: fields.promptMode ?? "english+pinyin",
+    newPerDay: fields.newPerDay ?? DEFAULT_NEW_PER_DAY,
+    active: fields.active ?? true,
+    createdAt: fields.createdAt ?? now,
   };
 }

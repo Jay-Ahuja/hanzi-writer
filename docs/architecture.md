@@ -68,6 +68,7 @@ Framework or library behaviour that surprised us. Read before UI or framework wo
 - A `<select>` (or button) that gets `disabled` in the same render as its own change loses focus to `<body>` in Chromium; keyboard users then lose their place. Keep it enabled and guard the handler (home uses `aria-disabled` plus `useHome`'s `running` ref).
 - The HSK source list has wrong readings (便宜 listed as biànyí); CC-CEDICT then supplies the wrong English for it. Spot-check after `data:build` and add fixes to `OVERRIDES`.
 - Hanzi Writer's `pauseAnimation()` (and anything that waits for data) **throws synchronously** once the stroke data has failed to load ("Failed to load character data"). `createWriter`'s `dispose` wraps it.
+- A Dexie collection from a compound-index `anyOf` (`where("[deckId+cardId]").anyOf(pairs)`) can't be reused: after `toArray()`, `delete()` on the same collection removed only one row (seen with fake-indexeddb; not checked in a browser). Build a fresh collection for each query, as `removeWords` does.
 - IndexedDB leaves a record out of an index when the indexed value is null, so `where("introducedAt")` only sees introduced cards. Handy for today's new-word count; don't use it to find new words.
 
 ## Assumptions
@@ -99,6 +100,8 @@ True today, will break later. /handoff raises these when the next step crosses o
 - The new-word intro creates three writers per character (watch, trace, write), each fetching its stroke file; fine with the HTTP cache or the service worker's precache. Breaks at: non-HSK characters offline before first use (AC19), or `loadStrokeData` doing anything costly per call.
 - The intro step line's `aria-live` region mounts with each new word, so screen readers likely announce step changes but not a word's first step (the grid's name carries it). Unverified with a real screen reader.
 - Review-flow e2e tests seed learned words (`db.seed({ reviews: true })`, each with a week-old review) and read this session's logs with `db.sessionLogs()` (last 24 h). Breaks at: a test that runs the clock back more than six days.
+- Every card has at least one DeckCard: `removeWords` and `deleteDeck` delete a card when its last link goes, and nothing else makes cards outside a deck. Breaks at: an import (milestone 7) or a bug that leaves a card with no deck; it would never show up in Study and nothing would clean it up.
+- Adding words reads all of the deck's links and holds one read-write transaction for the whole list. Breaks at: decks of many thousands of words (an import, milestone 7); then add in batches.
 - Session progress (`src/domain/session.ts`: position, summary, Undo's bookkeeping) is in memory only and restarts from zero on remount or reload. Breaks at: the spec's "device sleeps mid-session, resumes from the current word" if iOS evicts the page.
 
 ## Decisions
