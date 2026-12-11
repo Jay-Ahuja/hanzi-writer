@@ -15,6 +15,8 @@ One meaning per term. Code, UI copy, tests and docs all use these words. The gri
 | Prompt mode    | A deck's choice of english+pinyin, english or pinyin                                                                                             | —                                |
 | Context note   | Short English text that tells similar-meaning words apart, e.g. "(learned skill)"                                                                | "hint" (that's a stroke outline) |
 | Deck           | A named collection of cards with a script, prompt mode and new-per-day limit; HSK or custom                                                      | "list", "set"                    |
+| Custom deck    | A deck the learner makes from pasted words; can be edited and deleted (HSK decks only turned off)                                                | "my list", "user deck"           |
+| Reading        | One pronunciation of a word with its English (from CC-CEDICT, or typed); each reading chosen becomes its own card                                | "sense", "definition"            |
 | Active deck    | A deck included in Study and due counts; in UI copy, a deck that is "turned on" (inactive: "turned off")                                         | "enabled", "archived"            |
 | Grade          | Again, Hard, Good or Easy, saved for a review                                                                                                    | "score", "rating"                |
 | Proposed grade | The grade the app suggests from mistakes and hints                                                                                               | —                                |
