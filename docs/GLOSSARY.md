@@ -2,27 +2,27 @@
 
 One meaning per term. Code, UI copy, tests and docs all use these words. The grilling skill (via /interview and /bootstrap-project) adds terms as they settle; /build and the reviewer keep names in line with them.
 
-| Term | Means | Not to be confused with / avoid |
-| ---- | ----- | ------------------------------- |
-| Card | One word in one script with one reading (key: script + hanzi + pinyin); the unit FSRS schedules | "flashcard", "note", "item" |
-| Word | The hanzi of a card, one or more characters | "term", "vocab" |
-| Character | One hanzi within a word, written on its own grid | "glyph", "char" in UI copy |
-| Stroke | One pen-down-to-pen-up line, checked against the target as soon as it ends | — |
-| Mistake | A stroke the app rejected; counted per character | "error", "miss" in UI copy |
-| Hint | The outline of the next stroke, shown on request or after 3 mistakes on one stroke | — |
-| Reveal | Animating the whole current character, then tracing it to continue | "show answer" |
-| Prompt | What the learner sees before writing: English (with context note) and/or pinyin, per deck's prompt mode | "question", "front" |
-| Prompt mode | A deck's choice of english+pinyin, english or pinyin | — |
-| Context note | Short English text that tells similar-meaning words apart, e.g. "(learned skill)" | "hint" (that's a stroke outline) |
-| Deck | A named collection of cards with a script, prompt mode and new-per-day limit; HSK or custom | "list", "set" |
-| Active deck | A deck included in Study and due counts | — |
-| Grade | Again, Hard, Good or Easy, saved for a review | "score", "rating" |
-| Proposed grade | The grade the app suggests from mistakes and hints | — |
-| Override | The learner choosing a grade other than the proposed one | — |
-| Review | One graded attempt at a card, stored as a ReviewLog | "attempt" |
-| New word | A card never introduced yet | — |
-| Intro | Watch → trace → write from memory, for a new word | "lesson" |
-| Session | One run of studying until nothing is due or the learner leaves | — |
-| Study day | 04:00 to 04:00 local time; due counts and new-per-day use it | "day" alone in code |
-| Weak character | A character with mistakes or hints in the last 30 days | — |
-| Script | Simplified or traditional | "variant" |
+| Term           | Means                                                                                                   | Not to be confused with / avoid  |
+| -------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Card           | One word in one script with one reading (key: script + hanzi + pinyin); the unit FSRS schedules         | "flashcard", "note", "item"      |
+| Word           | The hanzi of a card, one or more characters                                                             | "term", "vocab"                  |
+| Character      | One hanzi within a word, written on its own grid                                                        | "glyph", "char" in UI copy       |
+| Stroke         | One pen-down-to-pen-up line, checked against the target as soon as it ends                              | —                                |
+| Mistake        | A stroke the app rejected; counted per character                                                        | "error", "miss" in UI copy       |
+| Hint           | The outline of the next stroke, shown on request or after 3 mistakes on one stroke                      | —                                |
+| Reveal         | Animating the whole current character, then tracing it to continue                                      | "show answer"                    |
+| Prompt         | What the learner sees before writing: English (with context note) and/or pinyin, per deck's prompt mode | "question", "front"              |
+| Prompt mode    | A deck's choice of english+pinyin, english or pinyin                                                    | —                                |
+| Context note   | Short English text that tells similar-meaning words apart, e.g. "(learned skill)"                       | "hint" (that's a stroke outline) |
+| Deck           | A named collection of cards with a script, prompt mode and new-per-day limit; HSK or custom             | "list", "set"                    |
+| Active deck    | A deck included in Study and due counts                                                                 | —                                |
+| Grade          | Again, Hard, Good or Easy, saved for a review                                                           | "score", "rating"                |
+| Proposed grade | The grade the app suggests from mistakes and hints                                                      | —                                |
+| Override       | The learner choosing a grade other than the proposed one                                                | —                                |
+| Review         | One graded attempt at a card, stored as a ReviewLog                                                     | "attempt"                        |
+| New word       | A card never introduced yet                                                                             | —                                |
+| Intro          | Watch → trace → write from memory, for a new word                                                       | "lesson"                         |
+| Session        | One run of studying until nothing is due or the learner leaves                                          | —                                |
+| Study day      | 04:00 to 04:00 local time; due counts and new-per-day use it                                            | "day" alone in code              |
+| Weak character | A character with mistakes or hints in the last 30 days                                                  | —                                |
+| Script         | Simplified or traditional                                                                               | "variant"                        |

@@ -24,3 +24,7 @@ prototypes/
 
 # /template-sync review material (deleted after a sync)
 .template-sync/
+
+# app
+/dist-e2e/
+*.local

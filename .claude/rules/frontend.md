@@ -1,9 +1,9 @@
 ---
 paths:
-  - "frontend/**/*"
+  - "src/**/*.{tsx,css}"
   - "src/components/**/*"
-  - "components/**/*"
-  - "app/**/*.{tsx,jsx,vue,svelte,css}"
+  - "src/features/**/*"
+  - "index.html"
 ---
 
 <!-- /bootstrap-project adjusts these globs to the real layout. -->

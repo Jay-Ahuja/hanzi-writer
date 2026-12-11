@@ -18,6 +18,7 @@ A personal, offline-first web app (PWA) for practising handwritten Chinese with 
 ## Scope
 
 **In this version**
+
 - Stroke-by-stroke writing with live feedback, hints and reveal (Hanzi Writer + Make Me a Hanzi stroke data).
 - Words written character by character; simplified or traditional, chosen per deck.
 - New-word intro: watch, trace, write from memory.
@@ -31,6 +32,7 @@ A personal, offline-first web app (PWA) for practising handwritten Chinese with 
 - Later milestones in this spec: weak-characters practice list, minimal stats.
 
 **Non-goals / later**
+
 - Accounts, cloud sync, merging progress between devices.
 - Audio pronunciation.
 - Whole-character (free-write) recognition, Pleco-style.
@@ -46,6 +48,7 @@ One learner (the owner), no login. All data stays on the device. The hosted site
 ## Core flows
 
 ### Flow 1: Review a due word
+
 1. Home shows active decks with due-review and new counts, plus a **Study** button for all active decks. Tapping a deck studies only that deck.
 2. The writing screen shows the prompt card (deck name, position e.g. 12/40, English with context note and/or pinyin per the deck's prompt mode), one **slot** per character, the 田字格 grid, and **Hint** and **Reveal** buttons.
 3. The learner writes the first character. Each stroke is checked as soon as it ends:
@@ -66,11 +69,13 @@ One learner (the owner), no login. All data stays on the device. The hosted site
 Unhappy paths: the learner leaves mid-word (progress on that word is discarded, nothing graded); a character's stroke data fails to load (card is skipped with a message, not graded); the device sleeps mid-session (session resumes from the current word).
 
 ### Flow 2: Learn a new word
+
 1. After due reviews, up to the deck's remaining new-words-per-day count are introduced.
 2. For each character: the stroke-order animation plays, the learner traces over the outline (ungraded), then writes it from memory on an empty grid.
 3. Only the from-memory step is graded, using the same mapping as Flow 1. The card then enters FSRS.
 
 ### Flow 3: Add a custom deck
+
 1. The learner creates a deck: name, script (simplified/traditional), prompt mode, new-words-per-day.
 2. They paste or type hanzi, one word per line.
 3. Each line is looked up in CC-CEDICT: pinyin and English fill in automatically; if the word has several readings, the learner picks one (or several, making separate cards).
@@ -79,6 +84,7 @@ Unhappy paths: the learner leaves mid-word (progress on that word is discarded, 
 6. Words that already exist as cards (same script + hanzi + pinyin) are linked to the deck, keeping their progress.
 
 ### Flow 4: Manage decks and settings
+
 - Activate/deactivate any deck (inactive decks are excluded from Study and due counts).
 - Edit a custom deck's name, prompt mode and new-per-day limit; add/remove words.
 - Delete a custom deck: a confirm shows how many words will lose their progress; words that are also in another deck keep their card and history. Built-in HSK decks can only be deactivated.
@@ -86,15 +92,18 @@ Unhappy paths: the learner leaves mid-word (progress on that word is discarded, 
 - Settings: stroke strictness (strict/normal/lenient).
 
 ### Flow 5: Export and import
+
 1. **Export** downloads `hanzi-writer-backup-YYYY-MM-DD.json` with all decks, cards, review history, character stats and settings, plus a format version.
 2. **Import** reads a file, validates it (format version, shape), shows a summary (decks, cards, last review date) and, after confirmation, replaces all current data.
 3. Invalid or newer-version files are rejected with a clear message and nothing changes.
 
 ### Flow 6 (later milestone): Weak characters
+
 - A list of characters with mistakes or hints in the last 30 days, ranked by count.
 - Practice drills them one at a time (prompt: the character's own meaning + pinyin). Practice is not graded into FSRS and does not change any schedule.
 
 ### Flow 7 (later milestone): Stats
+
 - Reviews today, current streak (study days with at least one review), words learned per deck (cards past their first review), 7-day due forecast, and override rate.
 
 ## Data
@@ -117,26 +126,26 @@ Deletion: deleting a deck deletes its DeckCards, then any card with no DeckCard 
 
 ## Rules and edge cases
 
-| Situation | Expected behaviour |
-| --------- | ------------------ |
-| Study day | Runs from 04:00 to 04:00 device-local time; cards due before the next 04:00 count as due today; new-per-day counts reset at 04:00 |
-| Device time zone changes | Day boundary follows the device's current zone; nothing is rescheduled |
-| Same word in two decks | One card; reviewing it counts for both decks; due once |
-| Same word in both scripts | Two separate cards |
-| One word, several readings (行 xíng / háng) | Separate cards, each with its own prompt |
-| Valid synonym written (e.g. 能 for 会) | Context notes on the prompt prevent most cases; otherwise Reveal, then override to Good |
-| New-per-day across "Study all" | Each deck's own limit applies; a card new in two decks counts once |
-| Learner overrides grade | finalGrade used for FSRS; overridden=true logged |
-| Undo last grade | Restores the card's FSRS state from the log, deletes the log entry, returns to the result screen; only the most recent grade |
-| Character missing stroke data | Can't be added to a custom deck; HSK words containing one are left out of the built-in deck at build time (count reported by the build script) |
-| Pasted line with spaces, punctuation or Latin text | Trimmed; lines that aren't pure hanzi are rejected with a reason |
-| Very long word (> 8 characters) | Rejected as not a word |
-| Empty paste / all lines rejected | Deck can't be saved; message explains |
-| Nothing due and no new words | Home shows "All done for today" with the next due time |
-| Thousands of due cards after a break | Reviews unlimited; due count shown honestly; session can be left anytime |
-| Import of invalid / newer-version file | Rejected, nothing changes |
-| Storage eviction (Safari, site not installed) | Home shows a reminder to install to home screen, and to export if the last export is older than 7 days |
-| Tablet / landscape | Same single column, centred, grid sized to the shorter screen side (Claude's call) |
+| Situation                                          | Expected behaviour                                                                                                                             |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Study day                                          | Runs from 04:00 to 04:00 device-local time; cards due before the next 04:00 count as due today; new-per-day counts reset at 04:00              |
+| Device time zone changes                           | Day boundary follows the device's current zone; nothing is rescheduled                                                                         |
+| Same word in two decks                             | One card; reviewing it counts for both decks; due once                                                                                         |
+| Same word in both scripts                          | Two separate cards                                                                                                                             |
+| One word, several readings (行 xíng / háng)        | Separate cards, each with its own prompt                                                                                                       |
+| Valid synonym written (e.g. 能 for 会)             | Context notes on the prompt prevent most cases; otherwise Reveal, then override to Good                                                        |
+| New-per-day across "Study all"                     | Each deck's own limit applies; a card new in two decks counts once                                                                             |
+| Learner overrides grade                            | finalGrade used for FSRS; overridden=true logged                                                                                               |
+| Undo last grade                                    | Restores the card's FSRS state from the log, deletes the log entry, returns to the result screen; only the most recent grade                   |
+| Character missing stroke data                      | Can't be added to a custom deck; HSK words containing one are left out of the built-in deck at build time (count reported by the build script) |
+| Pasted line with spaces, punctuation or Latin text | Trimmed; lines that aren't pure hanzi are rejected with a reason                                                                               |
+| Very long word (> 8 characters)                    | Rejected as not a word                                                                                                                         |
+| Empty paste / all lines rejected                   | Deck can't be saved; message explains                                                                                                          |
+| Nothing due and no new words                       | Home shows "All done for today" with the next due time                                                                                         |
+| Thousands of due cards after a break               | Reviews unlimited; due count shown honestly; session can be left anytime                                                                       |
+| Import of invalid / newer-version file             | Rejected, nothing changes                                                                                                                      |
+| Storage eviction (Safari, site not installed)      | Home shows a reminder to install to home screen, and to export if the last export is older than 7 days                                         |
+| Tablet / landscape                                 | Same single column, centred, grid sized to the shorter screen side (Claude's call)                                                             |
 
 ## States and UX
 
@@ -197,16 +206,16 @@ Deletion: deleting a deck deletes its DeckCards, then any card with no DeckCard 
 
 Tracer bullets: **milestone 1 is the thinnest end-to-end path** (UI → logic → data → UI) for the most important happy path. Each later milestone widens it with another flow, edge cases or a state. Every milestone is one `/build`, fully tested, and leaves the app working. A `‖` marks milestones that touch disjoint files and could run in parallel.
 
-| #   | Step | Satisfies | Tests that prove it | Depends on |
-| --- | ---- | --------- | ------------------- | ---------- |
-| 1 | **Write and grade one word, end to end.** Vite + React + TS scaffold; a tiny seed deck (5 HSK 1 words, simplified, english+pinyin) in IndexedDB; writing screen (layout C) with stroke-by-stroke Hanzi Writer quiz across characters; auto-grade saved directly (no override UI yet); ts-fsrs update + ReviewLog; next due card; reload keeps state. E2E draws strokes from stroke-median data. | AC1, AC2, AC4, AC6 | unit: grade mapping, FSRS persistence; e2e: write 老师 cleanly, and with a wrong stroke | — |
-| 2 | **Hints, reveal, result screen and override.** Auto hint after 3 misses, Hint/Reveal buttons, result screen (tone colours, replay, breakdown), grade buttons + override, undo last grade, Again cards return in session, session summary. | AC3, AC5, AC7, AC8, AC18 | unit: undo, learning steps; e2e: hint, override, result screen | 1 |
-| 3 | **Real content: HSK 3.0 data pipeline and decks.** Build script producing HSK word lists, per-script character data and CC-CEDICT JSON; activate/deactivate HSK decks per script; home with due/new counts, Study-all and per-deck study, 4 am study day, new-per-day limits, reviews before new; prompt modes; empty states. | AC9, AC10, AC12, AC13, AC21 | unit: study day, queue builder, limits; e2e: activate HSK 1, prompt modes, traditional strokes | 2 |
-| 4 ‖ | **New-word intro.** Animate → trace → write from memory; only the last step is graded. | AC11 | e2e: intro flow | 3 |
-| 5 ‖ | **Custom decks.** Create/edit/delete decks, paste + CC-CEDICT auto-fill, reading picker, rejections, shared-card linking, orphan deletion, edit English/note. | AC14, AC15, AC16 | unit: linking, deletion; e2e: paste flow | 3 |
-| 6 | **Context notes.** Build-time note generation script (run only with approval and a cost estimate), notes in HSK data, shown in English prompts, editable. | AC25 | unit: loader includes notes, edit persists; e2e: note visible in english mode | 3 |
-| 7 | **Offline PWA, backup, settings, theme.** vite-plugin-pwa precache, install reminder, export/import with validation, strictness setting, dark theme, export reminder. | AC17, AC19, AC20, AC24 | unit: export/import round-trip, strictness mapping; e2e: offline session, invalid import, dark theme | 3 |
-| 8 | **Weak characters and minimal stats.** | AC22, AC23 | unit: ranking, stats maths; e2e: practice doesn't change schedule | 2 |
+| #   | Step                                                                                                                                                                                                                                                                                                                                                                                            | Satisfies                   | Tests that prove it                                                                                  | Depends on |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------- | ---------- |
+| 1   | **Write and grade one word, end to end.** Vite + React + TS scaffold; a tiny seed deck (5 HSK 1 words, simplified, english+pinyin) in IndexedDB; writing screen (layout C) with stroke-by-stroke Hanzi Writer quiz across characters; auto-grade saved directly (no override UI yet); ts-fsrs update + ReviewLog; next due card; reload keeps state. E2E draws strokes from stroke-median data. | AC1, AC2, AC4, AC6          | unit: grade mapping, FSRS persistence; e2e: write 老师 cleanly, and with a wrong stroke              | —          |
+| 2   | **Hints, reveal, result screen and override.** Auto hint after 3 misses, Hint/Reveal buttons, result screen (tone colours, replay, breakdown), grade buttons + override, undo last grade, Again cards return in session, session summary.                                                                                                                                                       | AC3, AC5, AC7, AC8, AC18    | unit: undo, learning steps; e2e: hint, override, result screen                                       | 1          |
+| 3   | **Real content: HSK 3.0 data pipeline and decks.** Build script producing HSK word lists, per-script character data and CC-CEDICT JSON; activate/deactivate HSK decks per script; home with due/new counts, Study-all and per-deck study, 4 am study day, new-per-day limits, reviews before new; prompt modes; empty states.                                                                   | AC9, AC10, AC12, AC13, AC21 | unit: study day, queue builder, limits; e2e: activate HSK 1, prompt modes, traditional strokes       | 2          |
+| 4 ‖ | **New-word intro.** Animate → trace → write from memory; only the last step is graded.                                                                                                                                                                                                                                                                                                          | AC11                        | e2e: intro flow                                                                                      | 3          |
+| 5 ‖ | **Custom decks.** Create/edit/delete decks, paste + CC-CEDICT auto-fill, reading picker, rejections, shared-card linking, orphan deletion, edit English/note.                                                                                                                                                                                                                                   | AC14, AC15, AC16            | unit: linking, deletion; e2e: paste flow                                                             | 3          |
+| 6   | **Context notes.** Build-time note generation script (run only with approval and a cost estimate), notes in HSK data, shown in English prompts, editable.                                                                                                                                                                                                                                       | AC25                        | unit: loader includes notes, edit persists; e2e: note visible in english mode                        | 3          |
+| 7   | **Offline PWA, backup, settings, theme.** vite-plugin-pwa precache, install reminder, export/import with validation, strictness setting, dark theme, export reminder.                                                                                                                                                                                                                           | AC17, AC19, AC20, AC24      | unit: export/import round-trip, strictness mapping; e2e: offline session, invalid import, dark theme | 3          |
+| 8   | **Weak characters and minimal stats.**                                                                                                                                                                                                                                                                                                                                                          | AC22, AC23                  | unit: ranking, stats maths; e2e: practice doesn't change schedule                                    | 2          |
 
 ## Risks and assumptions
 
@@ -220,50 +229,50 @@ Tracer bullets: **milestone 1 is the thinnest end-to-end path** (UI → logic �
 
 ## Decision log
 
-| #   | Question | Decision | Decided by |
-| --- | -------- | -------- | ---------- |
-| 1 | Who is it for in v1? | Just me (single learner, no accounts) | user |
-| 2 | Platform | Installable web app (PWA): iPad + Pencil, phone, desktop; offline | user |
-| 3 | Grading model | Stroke-by-stroke against the known target (Skritter-style), stroke order enforced | user |
-| 4 | Study unit | Words, written character by character; each character also tracked | user |
-| 5 | Script | Simplified and traditional, chosen per deck | user |
-| 6 | Wrong stroke mid-character | Flag red + erase; after 3 misses on the same stroke show it as a hint; learner always finishes the character | user |
-| 7 | Grade for scheduler | Auto-graded from mistakes/hints, learner can override with one tap | user |
-| 8 | SRS algorithm | FSRS (ts-fsrs library) | user |
-| 9 | Content source | Built-in HSK decks + learner's own lists (dictionary auto-fill) | user |
-| 10 | Prompt | Configurable per deck: English + pinyin (default), English only, pinyin only | user |
-| 11 | Storage | On-device (IndexedDB), offline, manual export/import file for backup and moving devices; no server | user |
-| 12 | Scheduling unit | Word card is scheduled; per-character mistake stats feed a weak-characters list | user |
-| 13 | HSK lists | HSK 3.0 (2021, 9 levels) built in | user |
-| 14 | Auto-grade mapping | No wrong strokes = Good; wrong strokes but no hint = Hard; any hint or reveal = Again; Easy only by override; worst character decides | user |
-| 15 | Daily limits | New words/day per deck (default 10, editable); reviews unlimited | user |
-| 16 | Result screen | Tone colours, stroke-order replay, character breakdown (no audio in v1) | user |
-| 17 | Same word in several decks | One shared card per word+script; decks are collections | user |
-| 18 | Starting a session | Home shows due counts; "Study" covers all active decks, or tap one deck; ends when nothing due | user |
-| 19 | Adding own words | Paste/type hanzi one per line, auto-fill pinyin + English from CC-CEDICT, pick reading if several, edit English; reject words with chars lacking stroke data | user |
-| 20 | Stack | Vite + React + TypeScript, Hanzi Writer, ts-fsrs, Dexie (IndexedDB), vite-plugin-pwa, Vitest + Playwright | user |
-| 21 | New word intro | Watch animation, trace over outline, then write from memory; only the last step is graded | user |
-| 22 | Success signal | Daily use for 3 weeks, 50-word session < 10 min, < 1 in 20 words overridden | user |
-| 23 | Weak characters | Practice-only list (mistakes in last 30 days), doesn't affect schedules; later milestone | user |
-| 24 | Hosting | Free static HTTPS host (Cloudflare Pages / GitHub Pages) | user |
-| 25 | Writing screen layout | Mockup C: prompt card on top (deck, progress), row of word slots showing finished characters, 田字格 grid, wide buttons beneath | user (from mockups) |
-| 26 | Grade confirmation | Clean word: brief result, Good preselected, tap to continue. With mistakes: result screen with 4 grade buttons, proposed highlighted. Undo last grade available | user |
-| 27 | Day boundary | 4 am device-local time | user |
-| 28 | Export/import | One dated JSON file with everything; import validates, summarises, then replaces all data after confirm | user |
-| 29 | Theme | Light + dark, follow system | user |
-| 30 | Deleting a deck | Confirm with count; words also in another deck keep progress, others deleted with history. HSK decks deactivate only | user |
-| 31 | Stroke strictness | Hanzi Writer default tolerance + strict/normal/lenient setting | user |
-| 32 | Undo button on writing screen | Dropped; only Hint and Reveal (wrong strokes are never kept) | user (Claude pushback) |
-| 33 | Ambiguous English prompts | Each word gets a short English context note, e.g. 会 "can (learned skill)", 能 "can (physically able)", 可以 "can (permission)" | user |
-| 34 | Context note source | Generated once at build time by a script using Claude, spot-checked, stored as static data; editable in app; custom words get none | user |
-| 35 | When the note shows | Always, as part of the English prompt | user |
-| 36 | Stats | Minimal stats in a later milestone | user |
-| 37 | Card identity | script + hanzi + pinyin | user |
-| 38 | Session order | Due reviews first, then new words; Again cards return in-session | user |
-| 39 | Tablet/landscape layout | Same single column centred, grid sized to shorter side | Claude |
-| 40 | Undo depth | Last grade only | Claude |
-| 41 | Offline data | Precache HSK stroke data; CC-CEDICT and non-HSK stroke data cached on first use | Claude |
-| 42 | E2E handwriting | Tests synthesise pointer strokes from stroke-median data | Claude |
+| #   | Question                      | Decision                                                                                                                                                        | Decided by             |
+| --- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| 1   | Who is it for in v1?          | Just me (single learner, no accounts)                                                                                                                           | user                   |
+| 2   | Platform                      | Installable web app (PWA): iPad + Pencil, phone, desktop; offline                                                                                               | user                   |
+| 3   | Grading model                 | Stroke-by-stroke against the known target (Skritter-style), stroke order enforced                                                                               | user                   |
+| 4   | Study unit                    | Words, written character by character; each character also tracked                                                                                              | user                   |
+| 5   | Script                        | Simplified and traditional, chosen per deck                                                                                                                     | user                   |
+| 6   | Wrong stroke mid-character    | Flag red + erase; after 3 misses on the same stroke show it as a hint; learner always finishes the character                                                    | user                   |
+| 7   | Grade for scheduler           | Auto-graded from mistakes/hints, learner can override with one tap                                                                                              | user                   |
+| 8   | SRS algorithm                 | FSRS (ts-fsrs library)                                                                                                                                          | user                   |
+| 9   | Content source                | Built-in HSK decks + learner's own lists (dictionary auto-fill)                                                                                                 | user                   |
+| 10  | Prompt                        | Configurable per deck: English + pinyin (default), English only, pinyin only                                                                                    | user                   |
+| 11  | Storage                       | On-device (IndexedDB), offline, manual export/import file for backup and moving devices; no server                                                              | user                   |
+| 12  | Scheduling unit               | Word card is scheduled; per-character mistake stats feed a weak-characters list                                                                                 | user                   |
+| 13  | HSK lists                     | HSK 3.0 (2021, 9 levels) built in                                                                                                                               | user                   |
+| 14  | Auto-grade mapping            | No wrong strokes = Good; wrong strokes but no hint = Hard; any hint or reveal = Again; Easy only by override; worst character decides                           | user                   |
+| 15  | Daily limits                  | New words/day per deck (default 10, editable); reviews unlimited                                                                                                | user                   |
+| 16  | Result screen                 | Tone colours, stroke-order replay, character breakdown (no audio in v1)                                                                                         | user                   |
+| 17  | Same word in several decks    | One shared card per word+script; decks are collections                                                                                                          | user                   |
+| 18  | Starting a session            | Home shows due counts; "Study" covers all active decks, or tap one deck; ends when nothing due                                                                  | user                   |
+| 19  | Adding own words              | Paste/type hanzi one per line, auto-fill pinyin + English from CC-CEDICT, pick reading if several, edit English; reject words with chars lacking stroke data    | user                   |
+| 20  | Stack                         | Vite + React + TypeScript, Hanzi Writer, ts-fsrs, Dexie (IndexedDB), vite-plugin-pwa, Vitest + Playwright                                                       | user                   |
+| 21  | New word intro                | Watch animation, trace over outline, then write from memory; only the last step is graded                                                                       | user                   |
+| 22  | Success signal                | Daily use for 3 weeks, 50-word session < 10 min, < 1 in 20 words overridden                                                                                     | user                   |
+| 23  | Weak characters               | Practice-only list (mistakes in last 30 days), doesn't affect schedules; later milestone                                                                        | user                   |
+| 24  | Hosting                       | Free static HTTPS host (Cloudflare Pages / GitHub Pages)                                                                                                        | user                   |
+| 25  | Writing screen layout         | Mockup C: prompt card on top (deck, progress), row of word slots showing finished characters, 田字格 grid, wide buttons beneath                                 | user (from mockups)    |
+| 26  | Grade confirmation            | Clean word: brief result, Good preselected, tap to continue. With mistakes: result screen with 4 grade buttons, proposed highlighted. Undo last grade available | user                   |
+| 27  | Day boundary                  | 4 am device-local time                                                                                                                                          | user                   |
+| 28  | Export/import                 | One dated JSON file with everything; import validates, summarises, then replaces all data after confirm                                                         | user                   |
+| 29  | Theme                         | Light + dark, follow system                                                                                                                                     | user                   |
+| 30  | Deleting a deck               | Confirm with count; words also in another deck keep progress, others deleted with history. HSK decks deactivate only                                            | user                   |
+| 31  | Stroke strictness             | Hanzi Writer default tolerance + strict/normal/lenient setting                                                                                                  | user                   |
+| 32  | Undo button on writing screen | Dropped; only Hint and Reveal (wrong strokes are never kept)                                                                                                    | user (Claude pushback) |
+| 33  | Ambiguous English prompts     | Each word gets a short English context note, e.g. 会 "can (learned skill)", 能 "can (physically able)", 可以 "can (permission)"                                 | user                   |
+| 34  | Context note source           | Generated once at build time by a script using Claude, spot-checked, stored as static data; editable in app; custom words get none                              | user                   |
+| 35  | When the note shows           | Always, as part of the English prompt                                                                                                                           | user                   |
+| 36  | Stats                         | Minimal stats in a later milestone                                                                                                                              | user                   |
+| 37  | Card identity                 | script + hanzi + pinyin                                                                                                                                         | user                   |
+| 38  | Session order                 | Due reviews first, then new words; Again cards return in-session                                                                                                | user                   |
+| 39  | Tablet/landscape layout       | Same single column centred, grid sized to shorter side                                                                                                          | Claude                 |
+| 40  | Undo depth                    | Last grade only                                                                                                                                                 | Claude                 |
+| 41  | Offline data                  | Precache HSK stroke data; CC-CEDICT and non-HSK stroke data cached on first use                                                                                 | Claude                 |
+| 42  | E2E handwriting               | Tests synthesise pointer strokes from stroke-median data                                                                                                        | Claude                 |
 
 ## Open questions
 

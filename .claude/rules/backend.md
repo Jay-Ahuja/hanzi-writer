@@ -1,9 +1,8 @@
 ---
 paths:
-  - "backend/**/*"
-  - "server/**/*"
-  - "api/**/*"
-  - "app/api/**/*"
+  - "src/db/**/*"
+  - "src/domain/**/*"
+  - "scripts/**/*"
 ---
 
 <!-- /bootstrap-project adjusts these globs to the real layout. -->

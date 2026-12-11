@@ -1,20 +1,23 @@
 # Project instructions
 
+Template: https://github.com/Jay-Ahuja/jay-ahuja-framework v3.4.3
+
 <!-- Template: <template repo URL> vX.Y.Z  (written by /bootstrap-project; used by /template-sync) -->
 
 ## Commands
 
 <!-- Filled in by /bootstrap-project. Keep every command exact and runnable from a fresh clone. -->
 
-- Install: `TODO`
-- Dev server: `TODO` (URL: TODO)
-- Test (unit): `TODO`
-- Test (browser/e2e): `TODO` (starts its own server with a fresh test database)
-- Seed sample data: `TODO`
-- Lint: `TODO`
-- Typecheck: `TODO`
-- Build: `TODO`
-- All checks: `TODO`
+- Install: `npm install` (Node 22, see `.nvmrc`; also installs the pre-commit hook). Browsers once: `npx playwright install chromium`
+- Dev server: `npm run dev` (URL: http://localhost:5173; open `/?seed` to load sample data)
+- Test (unit): `npm test`
+- Test (browser/e2e): `npm run e2e` (builds an e2e bundle into `dist-e2e/` and serves it on port 5199; every test gets a fresh, empty IndexedDB)
+- Seed sample data: `npm run db:seed` (runs the app's seed on a brand-new database and prints counts; in the browser use `/?seed`)
+- Format: `npm run format` (check only: `npm run format:check`)
+- Lint: `npm run lint`
+- Typecheck: `npm run typecheck`
+- Build: `npm run build`
+- All checks: `npm run check` (format, lint, typecheck, unit tests)
 
 "Run checks" means lint, typecheck and unit tests with **zero errors and zero warnings**. Run e2e too when UI or routes changed. Fix failures before calling work done.
 
