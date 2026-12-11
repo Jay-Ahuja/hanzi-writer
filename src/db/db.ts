@@ -1,4 +1,8 @@
 import { Dexie, type EntityTable } from "dexie";
+import { createEmptyCard, type Card as FsrsCard } from "ts-fsrs";
+import type { Grade } from "../domain/grade.ts";
+
+export type { FsrsCard };
 
 /** Name of the app's IndexedDB database. */
 export const DB_NAME = "hanzi-writer";
@@ -27,6 +31,9 @@ export interface Card {
   pinyin: string;
   english: string;
   contextNote: string;
+  /** Scheduling state, exactly as ts-fsrs returns it (due, stability, difficulty, reps, lapses, state, last_review, …). */
+  fsrs: FsrsCard;
+  /** Set by the first review; null while the card is a new word. */
   introducedAt: Date | null;
   createdAt: Date;
 }
@@ -36,10 +43,26 @@ export interface DeckCard {
   cardId: string;
 }
 
+/** One graded attempt at a card. */
+export interface ReviewLog {
+  id: string;
+  cardId: string;
+  reviewedAt: Date;
+  proposedGrade: Grade;
+  finalGrade: Grade;
+  overridden: boolean;
+  /** Mistakes per character, in word order. */
+  mistakes: number[];
+  hinted: boolean;
+  /** The card's FSRS state before this review, for undo. */
+  before: FsrsCard;
+}
+
 export type HanziDb = Dexie & {
   decks: EntityTable<Deck, "id">;
   cards: EntityTable<Card, "id">;
   deckCards: EntityTable<DeckCard>;
+  reviewLogs: EntityTable<ReviewLog, "id">;
 };
 
 /** Open (and, on first use, create) the database. Schema changes go in a new `version()`. */
@@ -50,6 +73,20 @@ export function createDb(name: string = DB_NAME): HanziDb {
     cards: "id, &key",
     deckCards: "[deckId+cardId], deckId, cardId",
   });
+  db.version(2)
+    .stores({
+      cards: "id, &key, fsrs.due",
+      reviewLogs: "id, cardId, reviewedAt",
+    })
+    .upgrade((tx) =>
+      // Version 1 cards (dev sample data only) had no schedule: make them new words due now.
+      tx
+        .table("cards")
+        .toCollection()
+        .modify((c: Partial<Card>) => {
+          c.fsrs ??= createEmptyCard(new Date());
+        }),
+    );
   return db;
 }
 

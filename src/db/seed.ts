@@ -1,3 +1,4 @@
+import { createEmptyCard } from "ts-fsrs";
 import { newId, type Card, type Deck, type HanziDb } from "./db.ts";
 
 export const SAMPLE_DECK_NAME = "HSK 1 sample";
@@ -17,7 +18,7 @@ export async function reset(db: HanziDb): Promise<void> {
   });
 }
 
-/** Replace all data with one small simplified deck of HSK 1 words. */
+/** Replace all data with one small simplified deck of HSK 1 words, every one due now. */
 export async function seed(db: HanziDb, now: Date = new Date()): Promise<void> {
   const deck: Deck = {
     id: newId(),
@@ -29,11 +30,13 @@ export async function seed(db: HanziDb, now: Date = new Date()): Promise<void> {
     active: true,
     createdAt: now,
   };
-  const cards: Card[] = SAMPLE_WORDS.map((w) => ({
+  // New words, all due now, staggered by a second so they come up in list order.
+  const cards: Card[] = SAMPLE_WORDS.map((w, i) => ({
     ...w,
     id: newId(),
     key: `${deck.script}|${w.hanzi}|${w.pinyin}`,
     script: deck.script,
+    fsrs: createEmptyCard(new Date(now.getTime() - (SAMPLE_WORDS.length - i) * 1000)),
     introducedAt: null,
     createdAt: now,
   }));

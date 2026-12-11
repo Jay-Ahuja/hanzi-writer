@@ -20,8 +20,10 @@
   },
   "dependencies": {
     "dexie": "^4.4.7",
+    "hanzi-writer": "^3.7.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "ts-fsrs": "^5.4.2"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
@@ -30,6 +32,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "fake-indexeddb": "^6.2.9",
+    "hanzi-writer-data": "^2.0.1",
     "oxlint": "^1.94.0",
     "prettier": "^3.10.2",
     "typescript": "~7.0.2",
