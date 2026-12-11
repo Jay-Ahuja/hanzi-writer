@@ -180,7 +180,11 @@ function WordWriting({
     if (next.length === chars.length) onFinish(next);
   }
 
-  const label = `Writing grid, character ${index + 1} of ${chars.length}`;
+  const charPosition = `character ${index + 1} of ${chars.length}`;
+  // A new word's grid names its step too (watch, trace, from memory).
+  const label = isNew
+    ? `${STEP_TEXT[step](chars[index] ?? "")}: writing grid, ${charPosition}`
+    : `Writing grid, ${charPosition}`;
 
   return (
     <>

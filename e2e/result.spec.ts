@@ -240,6 +240,7 @@ test("Undo on the next card restores the schedule, removes the log and returns t
   await expect(page.getByText("1 / 5")).toBeVisible();
   const undone = await db.dump();
   expect(await db.sessionLogs()).toEqual([]);
+  expect(undone.reviewLogs).toHaveLength(5); // the seed's earlier reviews are untouched
   const card = undone.cards.find((c) => c.hanzi === "老师")!;
   // Back as seeded: still introduced (by its earlier review), due now again.
   expect(card).toMatchObject({ due: before.due, reps: before.reps, introducedAt: before.introducedAt });

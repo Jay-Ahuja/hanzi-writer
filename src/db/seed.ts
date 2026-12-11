@@ -1,5 +1,5 @@
 import { newCard } from "../domain/card.ts";
-import { fsrs, Rating } from "ts-fsrs";
+import { createEmptyCard, fsrs, Rating } from "ts-fsrs";
 import { newId, type Card, type Deck, type HanziDb, type ReviewLog } from "./db.ts";
 
 export const SAMPLE_DECK_NAME = "HSK 1 sample";
@@ -29,10 +29,10 @@ export interface SeedOptions {
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** A review of a new card a week ago that graduated it, then due at `due`. */
+/** The card as if added and learned a week ago (one Easy review), and due again at `due`. */
 function learned(card: Card, now: Date, due: Date): { card: Card; log: ReviewLog } {
   const at = new Date(now.getTime() - WEEK_MS);
-  const before = card.fsrs;
+  const before = createEmptyCard(at);
   const fsrsCard = { ...fsrs().next(before, at, Rating.Easy).card, due };
   const log: ReviewLog = {
     id: newId(),
@@ -45,7 +45,7 @@ function learned(card: Card, now: Date, due: Date): { card: Card; log: ReviewLog
     hinted: false,
     before,
   };
-  return { card: { ...card, fsrs: fsrsCard, introducedAt: at }, log };
+  return { card: { ...card, fsrs: fsrsCard, introducedAt: at, createdAt: at }, log };
 }
 
 /**

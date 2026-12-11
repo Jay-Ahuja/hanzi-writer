@@ -50,10 +50,11 @@ describe("seed", () => {
       expect(c.fsrs.state).toBe(State.Review);
       expect(c.fsrs.due.getTime()).toBeLessThanOrEqual(now.getTime());
       expect(c.introducedAt).toEqual(new Date(now.getTime() - WEEK_MS));
+      expect(c.createdAt).toEqual(c.introducedAt); // never learned before it existed
     }
     const logs = await db.reviewLogs.toArray();
     expect(logs.map((l) => l.cardId).sort()).toEqual(cards.map((c) => c.id).sort());
-    expect(logs.every((l) => l.before.state === State.New)).toBe(true);
+    expect(logs.every((l) => l.before.state === State.New && l.before.due <= l.reviewedAt)).toBe(true);
   });
 
   it("reset empties every table", async () => {

@@ -26,6 +26,9 @@ async function watchAndTrace(page: Page, char: string, { traceMistake = false } 
   // Trace: an outline of every stroke to write over; a wrong stroke there is not counted.
   await expect(g).toHaveAttribute("data-step", "trace");
   await expect(stepText(page)).toHaveText(`Trace ${char} over its outline`);
+  await expect(g).toHaveAccessibleName(
+    `Trace ${char} over its outline: writing grid, character ${char === "老" ? 1 : 2} of 2`,
+  );
   await expect.poll(() => visibleStrokes(g, OUTLINE_RGB)).toBe(medians(char).length);
   if (traceMistake) {
     await expect(g).toHaveAttribute("data-ready", "true");
