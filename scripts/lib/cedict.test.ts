@@ -18,6 +18,7 @@ const LINES = [
   "一點兒 一点儿 [yi1 dian3 r5] /a little/",
   "一點 一点 [yi1 dian3] /a bit; a little bit/one o'clock (abbr. for 一點鍾|一点钟[yi1 dian3 zhong1])/",
   "教師 教师 [jiao4 shi1] /teacher/(cf. 老師|老师[lao3 shi1])/",
+  "教員 教员 [jiao4 yuan2] /teacher/(cf. 老師|老师[lao3 shi1])/",
   "好好兒 好好儿 [hao3 hao1 r5] /erhua variant of 好好[hao3 hao3]/",
   "好好 好好 [hao3 hao3] /well; carefully/",
   "光棍兒 光棍儿 [guang1 gun4 r5] /bachelor; single man (erhua form of 光棍[guang1 gun4])/",
@@ -26,7 +27,7 @@ const LINES = [
   "行 行 [heng2] /used in 道行[dao4 heng2]/",
   "",
 ];
-const strokes = new Set(Array.from("一點点兒好水道教光棍老師师女兒儿北京行王西安一二三四五六七八九"));
+const strokes = new Set(Array.from("員员一點点兒好水道教光棍老師师女兒儿北京行王西安一二三四五六七八九"));
 const all = () => buildDictionary(LINES, (c) => strokes.has(c)).flat();
 
 describe("buildDictionary", () => {
@@ -50,8 +51,12 @@ describe("buildDictionary", () => {
   });
 
   it("writes cross-references as the simplified word, without numbered pinyin", () => {
-    expect(all()).toContainEqual(["教师", "jiào shī", "teacher; (cf. 老师)", "教師"]);
-    // A sense that names the word itself (一点钟 contains 一点) is left out.
+    expect(all()).toContainEqual(["教员", "jiào yuán", "teacher; (cf. 老师)", "教員"]);
+  });
+
+  it("leaves out a sense that shows any of the word's characters (spec decision #61)", () => {
+    // 老师 shares 师 with 教师; 一点钟 contains 一点.
+    expect(all()).toContainEqual(["教师", "jiào shī", "teacher", "教師"]);
     expect(all()).toContainEqual(["一点", "yī diǎn", "a bit; a little bit", "一點"]);
   });
 

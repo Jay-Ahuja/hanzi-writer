@@ -16,6 +16,9 @@ const read = <T>(name: string): T => JSON.parse(readFileSync(join(DATA, name), "
 const levels = HSK_LEVELS.map((n) => ({ n, words: read<HskWord[]>(`hsk-${n}.json`) }));
 const strokeDir = dirname(createRequire(import.meta.url).resolve("hanzi-writer-data/package.json"));
 const hasStrokes = (c: string) => existsSync(join(strokeDir, `${c}.json`));
+// Spec decision #61: a prompt's English never contains a character of the word, in either script.
+const showsAnswer = (english: string, s: string, t: string) =>
+  [...charactersOf(s), ...charactersOf(t)].some((c) => english.includes(c));
 
 describe.each(levels)("hsk-$n.json", ({ words }) => {
   it("has words", () => {
@@ -25,6 +28,10 @@ describe.each(levels)("hsk-$n.json", ({ words }) => {
   it("gives every word simplified hanzi, pinyin and English (no blank prompt)", () => {
     const blank = words.filter((w) => !w.s.trim() || !w.p.trim() || !w.e.trim());
     expect(blank).toEqual([]);
+  });
+
+  it("never shows any of the word's characters in its English (spec decision #61)", () => {
+    expect(words.filter((w) => showsAnswer(w.e, w.s, w.t ?? w.s)).map((w) => `${w.s}: ${w.e}`)).toEqual([]);
   });
 
   it("splits every pinyin into one syllable per character (tone colours)", () => {
@@ -100,8 +107,8 @@ describe("cedict/<n>.json", () => {
     expect(rows.filter(([s, p, e]) => !s || !p.trim() || !e.trim())).toEqual([]);
   });
 
-  it("never shows the word in its own English, nor numbered pinyin from a cross-reference", () => {
-    expect(rows.filter(([s, , e, t = s]) => e.includes(s) || e.includes(t))).toEqual([]);
+  it("never shows a character of the word in its own English, nor numbered pinyin from a cross-reference", () => {
+    expect(rows.filter(([s, , e, t = s]) => showsAnswer(e, s, t))).toEqual([]);
     expect(rows.filter(([, , e]) => /\p{Script=Han}\[|erhua (variant|form) of/u.test(e))).toEqual([]);
   });
 

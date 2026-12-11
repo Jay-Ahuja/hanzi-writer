@@ -35,6 +35,24 @@ describe("englishFrom", () => {
     expect(englishFrom("ài", entry)).toBe("to love; to be fond of; to like");
   });
 
+  it("drops senses that show any of the word's characters or point at its erhua base (decision #61)", () => {
+    const home = dict("家", [
+      ["jiā", ["used in 家伙 and 家俱"]],
+      ["jiā", ["home", "family"]],
+    ]);
+    expect(englishFrom("jiā", home)).toBe("home; family");
+    const fun = dict("好玩儿", [["hǎo wán r", ["erhua variant of 好玩", "amusing", "fun"]]]);
+    expect(englishFrom("hǎowánr", fun)).toBe("amusing; fun");
+    const later = dict(
+      "后天",
+      [["hòu tiān", ["the day after tomorrow", "life after birth (contrasted with 天)"]]],
+      "後天",
+    );
+    expect(englishFrom("hòutiān", later)).toBe("the day after tomorrow");
+    const traditional = dict("个", [["gè", ["see 個", "individual"]]], "個");
+    expect(englishFrom("gè", traditional)).toBe("individual");
+  });
+
   it("is undefined when no reading matches or the entry is missing", () => {
     expect(englishFrom("hēi", dict("白", [["bái", ["white"]]]))).toBeUndefined();
     expect(englishFrom("bái", undefined)).toBeUndefined();

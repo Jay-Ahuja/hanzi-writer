@@ -36,10 +36,20 @@ const HAN = /^\p{Script=Han}+$/u;
 const UNWANTED = /^(CL:|variant of|old variant of|surname |abbr\. for|see |Taiwan pr\.)/i;
 const MAX_MEANINGS = 3;
 
-/** CC-CEDICT senses for one reading as one English line: senses split on ";", classifiers, variants and surnames dropped, at most three. */
-export function joinMeanings(meanings: readonly string[]): string {
+// "single man (erhua form of 光棍)": a sense that names the word an erhua variant comes from.
+const ERHUA_MENTION = /erhua (?:variant|form) of/;
+
+/**
+ * CC-CEDICT senses for one reading as one English line: senses split on ";", classifiers,
+ * variants and surnames dropped, at most three. With the word's forms (simplified, traditional),
+ * a sense that contains any of their characters or names an erhua base is dropped too: a prompt
+ * must not show the answer (spec decision #61).
+ */
+export function joinMeanings(meanings: readonly string[], word: readonly string[] = []): string {
+  const chars = word.flatMap((w) => charactersOf(w));
+  const showsAnswer = (m: string) => ERHUA_MENTION.test(m) || chars.some((c) => m.includes(c));
   const senses = meanings.flatMap((m) => m.split(/;\s*/)).map((m) => m.trim());
-  const kept = [...new Set(senses.filter((m) => m && !UNWANTED.test(m)))];
+  const kept = [...new Set(senses.filter((m) => m && !UNWANTED.test(m) && !showsAnswer(m)))];
   return kept.slice(0, MAX_MEANINGS).join("; ");
 }
 
@@ -51,8 +61,11 @@ export function englishFrom(pinyin: string, entry: DictEntry | undefined): strin
 function englishMatch(pinyin: string, entry: DictEntry | undefined) {
   const forms = entry?.f ?? [];
   for (const key of [pinyinKey, toneless]) {
-    const meanings = forms.filter((f) => key(f.i.y) === key(pinyin)).flatMap((f) => f.m);
-    const english = joinMeanings(meanings);
+    const matching = forms.filter((f) => key(f.i.y) === key(pinyin));
+    const english = joinMeanings(
+      matching.flatMap((f) => f.m),
+      [entry?.s ?? "", ...matching.map((f) => f.t)],
+    );
     if (english) return { english, toneless: key === toneless };
   }
   return undefined;
@@ -115,7 +128,7 @@ export function buildLevel(
     let e = fix.e ?? match?.english;
     if (match?.toneless) report.tonelessMatch.push(key);
     if (!e) {
-      e = joinMeanings(meaning.split(/,\s*/));
+      e = joinMeanings(meaning.split(/,\s*/), [s, t]);
       report.englishFallback.push(s);
     }
     if (!e) {

@@ -11,4 +11,15 @@ export const OVERRIDES: Overrides = {
   "下功夫|xià gōngfu": { e: "to put in time and effort; to work hard at" },
   "效仿|xiàofǎng": { e: "to imitate; to follow the example of" },
   "抑扬顿挫|yìyáng-dùncuò": { e: "rising and falling cadence (of speech or music)" },
+  // Senses that showed the word's own characters are dropped (spec decision #61); these words
+  // lost their main meaning with them, so the English is written by hand.
+  "逊色|xùnsè": { e: "inferior; to compare unfavourably" },
+  "辞典|cídiǎn": { e: "dictionary" },
+  "高考|gāokǎo": { e: "college entrance exam" },
+  "相机|xiàngjī": { e: "camera; at the opportune moment" },
+  "理科|lǐkē": { e: "the sciences (as opposed to the humanities)" },
+  "元宵节|Yuánxiāojié": { e: "Lantern Festival (15th of the first lunar month)" },
+  "美|měi": { e: "beautiful; pretty; USA (short form)" },
+  "茅台|Máotái": { e: "Maotai (liquor); Maotai town in Guizhou" },
+  "字典|zìdiǎn": { e: "character dictionary; dictionary" },
 };

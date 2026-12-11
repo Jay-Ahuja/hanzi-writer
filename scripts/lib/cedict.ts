@@ -14,9 +14,6 @@ const REFERENCE = /(?:[^\s|[\]():,]+\|)?([^\s|[\]():,]*\p{Script=Han}[^\s|[\]():
 // "erhua variant of 一點|一点[yi1 dian3]": the whole sense points at another reading.
 const ERHUA = /^erhua (?:variant|form) of (?:[^\s|[]+\|)?([^\s|[]+)\[([^\]]+)\]$/;
 
-// "single man (erhua form of 光棍)": a sense that names the word the variant comes from.
-const ERHUA_MENTION = /erhua (?:variant|form) of/;
-
 interface Entry {
   t: string;
   s: string;
@@ -28,8 +25,8 @@ const entryKey = (s: string, pinyin: string) => `${s}|${pinyinKey(fromNumbered(p
 
 /**
  * English a prompt can show: cross-references as the simplified word without pinyin, an erhua
- * variant given the English of the word it varies, and no sense that contains the word itself
- * (it would show the answer). Empty when nothing is left.
+ * variant given the English of the word it varies, and no sense that contains any of the word's
+ * characters (it would show the answer, spec decision #61). Empty when nothing is left.
  */
 function englishOf(entry: Entry, byKey: ReadonlyMap<string, Entry>, resolve = true): string {
   const senses = entry.senses.flatMap((sense) => {
@@ -40,10 +37,7 @@ function englishOf(entry: Entry, byKey: ReadonlyMap<string, Entry>, resolve = tr
     }
     return [sense.replace(REFERENCE, "$1")];
   });
-  const kept = senses
-    .flatMap((m) => m.split(/;\s*/))
-    .filter((m) => m && !m.includes(entry.s) && !m.includes(entry.t) && !ERHUA_MENTION.test(m));
-  return joinMeanings(kept);
+  return joinMeanings(senses, [entry.s, entry.t]);
 }
 
 /**
