@@ -22,15 +22,22 @@ export interface Reading {
   english: string;
 }
 
+const isProperNoun = (pinyin: string) => /^\p{Lu}/u.test(pinyin);
+
 /**
- * The readings of `hanzi` in a script, from the rows of its shard, in dictionary order. Rows that
- * are the same card (same `pinyinKey`, e.g. "le" and "Le") are merged: the first pinyin, English
- * joined.
+ * The readings of `hanzi` in a script, from the rows of its shard: common readings first, then
+ * proper nouns (CC-CEDICT capitalises them: "Shuǐ", Shui ethnic group), each in dictionary order.
+ * Rows that are the same card (same `pinyinKey`, e.g. "shuǐ" and "Shuǐ") are merged: the first
+ * pinyin, English joined in that order.
  */
 export function readingsOf(rows: readonly DictionaryRow[], hanzi: string, script: Script): Reading[] {
+  const matching = rows.filter(([s, , , t = s]) => (script === "simplified" ? s : t) === hanzi);
+  const ordered = [
+    ...matching.filter((r) => !isProperNoun(r[1])),
+    ...matching.filter((r) => isProperNoun(r[1])),
+  ];
   const byKey = new Map<string, Reading>();
-  for (const [s, pinyin, english, t = s] of rows) {
-    if ((script === "simplified" ? s : t) !== hanzi) continue;
+  for (const [, pinyin, english] of ordered) {
     const key = pinyinKey(pinyin);
     const seen = byKey.get(key);
     if (seen) seen.english = [...new Set([...seen.english.split("; "), ...english.split("; ")])].join("; ");

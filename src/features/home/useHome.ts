@@ -22,6 +22,8 @@ export function useHome(db: HanziDb) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  /** Set by the first action, so the notice the screen opened with stops showing. */
+  const [acted, setActed] = useState(false);
   const running = useRef(false);
   const mounted = useRef(true);
 
@@ -51,6 +53,7 @@ export function useHome(db: HanziDb) {
     async (label: string, failure: string, action: () => Promise<unknown>): Promise<boolean> => {
       if (running.current) return false;
       running.current = true;
+      setActed(true);
       setBusy(label);
       setActionError(null);
       let ok = true;
@@ -89,5 +92,15 @@ export function useHome(db: HanziDb) {
     [db, run],
   );
 
-  return { summary, loadError, actionError, busy, retry: reload, addHskDeck, setActive, changePromptMode };
+  return {
+    summary,
+    loadError,
+    actionError,
+    busy,
+    acted,
+    retry: reload,
+    addHskDeck,
+    setActive,
+    changePromptMode,
+  };
 }

@@ -375,3 +375,132 @@ select:focus-visible {
 .all-done h2 {
   margin-bottom: 0.25rem;
 }
+
+/* Custom decks: new deck and edit deck screens, paste review, confirm rows. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.5rem 0;
+}
+
+input:not([type="checkbox"]),
+textarea {
+  font: inherit;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.5rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+}
+
+textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+input.per-day {
+  width: 5rem;
+}
+
+input:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #4a7dff;
+  outline-offset: 2px;
+}
+
+input[type="checkbox"] {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+[aria-invalid="true"] {
+  border-color: #c62828;
+  outline-color: #c62828;
+}
+
+.field-error {
+  margin: 0.25rem 0;
+  color: #c62828;
+}
+
+.deck-editor h2 {
+  margin-top: 1.75rem;
+}
+
+.draft {
+  margin: 0.75rem 0;
+  padding: 0.5rem 1rem 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.draft-hanzi {
+  font-size: 1.75rem;
+  padding: 0 0.25rem;
+}
+
+.draft-hint {
+  margin: 0.25rem 0;
+  opacity: 0.75;
+}
+
+.reading + .reading {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.reading-pick {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  font-size: 1.1rem;
+}
+
+.rejected ul {
+  padding-left: 1.25rem;
+}
+
+.word-pinyin {
+  font-weight: normal;
+  opacity: 0.75;
+}
+
+button.danger {
+  border-color: #c62828;
+  color: #c62828;
+}
+
+.confirm-row {
+  flex-basis: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, #c62828 8%, transparent);
+}
+
+.confirm-question {
+  margin: 0 0 0.5rem;
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.delete-deck {
+  margin: 2rem 0 1rem;
+}

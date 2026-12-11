@@ -45,6 +45,16 @@ describe("readingsOf", () => {
     ]);
   });
 
+  it("prefers the common (lowercase) reading's pinyin and English when a proper noun comes first", () => {
+    const rows: DictionaryRow[] = [
+      ["水", "Shuǐ", "Shui ethnic group"],
+      ["水", "shuǐ", "water"],
+    ];
+    expect(readingsOf(rows, "水", "simplified")).toEqual([
+      { pinyin: "shuǐ", english: "water; Shui ethnic group" },
+    ]);
+  });
+
   it("finds nothing for a word that isn't there", () => {
     expect(readingsOf(ROWS, "猫", "simplified")).toEqual([]);
   });

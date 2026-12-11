@@ -18,10 +18,19 @@ function formatNextDue(d: Date): string {
   });
 }
 
-/** Study one deck or all, turn decks on and off, pick each deck's prompt, add HSK decks. */
-export function HomeScreen({ db, onStudy }: { db: HanziDb; onStudy(deckId?: string): void }) {
+interface HomeProps {
+  db: HanziDb;
+  /** A message from the screen before (e.g. "Saved Food: 3 new words."), shown until the next action. */
+  notice?: string;
+  onStudy(deckId?: string): void;
+  onNewDeck(): void;
+  onEditDeck(deckId: string): void;
+}
+
+/** Study one deck or all, turn decks on and off, pick each deck's prompt, add HSK and custom decks. */
+export function HomeScreen({ db, notice, onStudy, onNewDeck, onEditDeck }: HomeProps) {
   const home = useHome(db);
-  const { summary, loadError, actionError, busy } = home;
+  const { summary, loadError, actionError, busy, acted } = home;
   // After an action that unmounts the control that started it (Turn off, Turn on, Start HSK 1),
   // focus moves to the control that replaces it, named by its data-focus key.
   const focusNext = useRef<string | null>(null);
@@ -70,7 +79,7 @@ export function HomeScreen({ db, onStudy }: { db: HanziDb; onStudy(deckId?: stri
     <main className="app home" ref={mainRef}>
       <h1>Hanzi Writer</h1>
       <p role="status" className="notice">
-        {busy ?? ""}
+        {busy ?? (acted ? "" : (notice ?? ""))}
       </p>
       {actionError && (
         <p role="alert" className="notice notice-error">
@@ -89,14 +98,19 @@ export function HomeScreen({ db, onStudy }: { db: HanziDb; onStudy(deckId?: stri
       {summary.decks.length === 0 ? (
         <section className="first-run" aria-label="Get started">
           <p>Start with HSK 1: about 500 everyday words, 10 new ones a day.</p>
-          <button
-            type="button"
-            className="primary"
-            aria-disabled={busy !== null}
-            onClick={() => void act(home.addHskDeck(1, "simplified"), "study")}
-          >
-            Start HSK 1
-          </button>
+          <div className="add-hsk-row">
+            <button
+              type="button"
+              className="primary"
+              aria-disabled={busy !== null}
+              onClick={() => void act(home.addHskDeck(1, "simplified"), "study")}
+            >
+              Start HSK 1
+            </button>
+            <button type="button" onClick={onNewDeck}>
+              New deck
+            </button>
+          </div>
         </section>
       ) : active.length === 0 ? (
         <p>No decks turned on. Turn one on below to study.</p>
@@ -126,6 +140,7 @@ export function HomeScreen({ db, onStudy }: { db: HanziDb; onStudy(deckId?: stri
               onStudy={() => onStudy(d.id)}
               onPromptMode={(mode) => void home.changePromptMode(d.id, mode)}
               onTurnOff={() => void act(home.setActive(d.id, false), `on-${d.id}`)}
+              onEdit={() => onEditDeck(d.id)}
             />
           ))}
         </ul>
@@ -139,6 +154,11 @@ export function HomeScreen({ db, onStudy }: { db: HanziDb; onStudy(deckId?: stri
               <li key={d.id} className="deck">
                 <span className="deck-name">{d.name}</span>
                 <span className="deck-count">{words(d.wordCount)}</span>
+                {d.kind === "custom" && (
+                  <button type="button" aria-label={`Edit ${d.name}`} onClick={() => onEditDeck(d.id)}>
+                    Edit
+                  </button>
+                )}
                 <button
                   type="button"
                   aria-label={`Turn on ${d.name}`}
@@ -162,6 +182,15 @@ export function HomeScreen({ db, onStudy }: { db: HanziDb; onStudy(deckId?: stri
           onTurnOn={(deckId) => void act(home.setActive(deckId, true), `off-${deckId}`)}
         />
       )}
+      {summary.decks.length > 0 && (
+        <section className="add-hsk" aria-label="Your own decks">
+          <h2>Your own decks</h2>
+          <p>Paste Chinese words, one per line; pinyin and English fill in from the dictionary.</p>
+          <button type="button" onClick={onNewDeck}>
+            New deck
+          </button>
+        </section>
+      )}
     </main>
   );
 }
@@ -172,9 +201,10 @@ interface ActiveDeckProps {
   onStudy(): void;
   onPromptMode(mode: PromptMode): void;
   onTurnOff(): void;
+  onEdit(): void;
 }
 
-function ActiveDeck({ deck, busy, onStudy, onPromptMode, onTurnOff }: ActiveDeckProps) {
+function ActiveDeck({ deck, busy, onStudy, onPromptMode, onTurnOff, onEdit }: ActiveDeckProps) {
   const toDo = deck.due + deck.new;
   return (
     <li className="deck">
@@ -216,6 +246,11 @@ function ActiveDeck({ deck, busy, onStudy, onPromptMode, onTurnOff }: ActiveDeck
         >
           Turn off
         </button>
+        {deck.kind === "custom" && (
+          <button type="button" aria-label={`Edit ${deck.name}`} onClick={onEdit}>
+            Edit
+          </button>
+        )}
       </div>
     </li>
   );

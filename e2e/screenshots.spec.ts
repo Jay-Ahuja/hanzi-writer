@@ -96,3 +96,29 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await page.screenshot({ path: `test-results/screenshots/intro-write-${name}.png` });
   });
 }
+
+for (const [name, viewport] of Object.entries(VIEWPORTS)) {
+  test(`new deck and edit deck screens fit a ${name} viewport`, async ({ page, db }) => {
+    await page.setViewportSize(viewport);
+    await db.seed({ reviews: true });
+    await page.goto("/");
+    await page.getByRole("button", { name: "New deck" }).click();
+    await page.getByLabel("Name").fill("Food and drink");
+    await page.getByLabel("Words, one per line").fill("老师\n行\n猫老师\nhello\n好𠀾");
+    await page.getByRole("button", { name: "Look up" }).click();
+    await expect(page.getByRole("region", { name: "Can't add" })).toBeVisible();
+    await page.getByRole("button", { name: "Save deck" }).click();
+    await expect(page.getByText("Pick a reading for 行, or more than one")).toBeVisible();
+    // Nothing runs off the side at phone width.
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width).toBeLessThanOrEqual(viewport.width);
+    await page.screenshot({ path: `test-results/screenshots/new-deck-${name}.png`, fullPage: true });
+
+    await page.getByLabel("Add 行 xíng").check();
+    await page.getByRole("button", { name: "Save deck" }).click();
+    await page.getByRole("button", { name: "Edit Food and drink" }).click();
+    await page.getByRole("button", { name: "Delete deck" }).click();
+    await expect(page.getByRole("group", { name: "Delete Food and drink?" })).toBeVisible();
+    await page.screenshot({ path: `test-results/screenshots/edit-deck-${name}.png`, fullPage: true });
+  });
+}
