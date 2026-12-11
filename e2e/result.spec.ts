@@ -16,7 +16,7 @@ import type { Page } from "@playwright/test";
 
 async function startStudy(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Study" }).click();
+  await page.getByRole("button", { name: "Study", exact: true }).click();
   await expect(page.getByRole("heading", { name: "teacher" })).toBeVisible();
 }
 

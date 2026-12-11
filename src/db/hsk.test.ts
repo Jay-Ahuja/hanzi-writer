@@ -101,12 +101,21 @@ describe("activateHskDeck", () => {
     expect([await db.decks.count(), await db.cards.count(), await db.deckCards.count()]).toEqual([1, 3, 3]);
   });
 
-  it("makes one deck when activated twice at once (a double tap)", async () => {
-    await Promise.allSettled([
+  it("makes one deck when activated twice at once (a double tap): both calls succeed with it", async () => {
+    const [a, b] = await Promise.all([
       activateHskDeck(db, 1, "simplified", LEVEL_1, NOW),
       activateHskDeck(db, 1, "simplified", LEVEL_1, NOW),
     ]);
+    expect(b.id).toBe(a.id);
     expect([await db.decks.count(), await db.cards.count(), await db.deckCards.count()]).toEqual([1, 3, 3]);
+  });
+
+  it("makes one card for a word listed twice in a level (same key), keeping the first", async () => {
+    const twice = [...LEVEL_1, { ...LEVEL_1[0], e: "teacher (again)" }];
+    await activateHskDeck(db, 1, "simplified", twice, NOW);
+    const laoshi = await db.cards.where("key").equals("simplified|老师|lǎoshī").toArray();
+    expect(laoshi.map((c) => c.english)).toEqual(["teacher"]);
+    expect(await db.deckCards.count()).toBe(3);
   });
 });
 

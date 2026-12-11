@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 
 async function startStudy(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Study" }).click();
+  await page.getByRole("button", { name: "Study", exact: true }).click();
   await expect(page.getByRole("heading", { name: "teacher" })).toBeVisible();
 }
 
@@ -64,7 +64,7 @@ test("writing 老师 cleanly fills each slot, saves Good, and reload keeps the n
   await expect(page.getByText("0 due · 4 new", { exact: true })).toBeVisible();
   const reloaded = (await db.dump()).cards.find((c) => c.hanzi === "老师")!;
   expect(reloaded.due).toBe(laoshi.due);
-  await page.getByRole("button", { name: "Study" }).click();
+  await page.getByRole("button", { name: "Study", exact: true }).click();
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
 });
 

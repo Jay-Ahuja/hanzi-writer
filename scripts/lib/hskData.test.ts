@@ -128,6 +128,43 @@ describe("buildLevel", () => {
     expect(words[0].p).toBe("hǎor");
   });
 
+  it("drops a word with no English from either source, and reports it", () => {
+    const { words, report } = buildLevel([["好", "好", "hǎo", ""]], new Map(), hasStrokes);
+    expect(words).toEqual([]);
+    expect(report.noEnglish).toEqual(["好 hǎo"]);
+  });
+
+  it("applies overrides for words the sources get wrong, keyed by the list's simplified|pinyin", () => {
+    const rows = [["好", "好", "hào", "to like"]];
+    const overrides = { "好|hào": { p: "hǎo", e: "good" } };
+    const { words, report } = buildLevel(rows, new Map(), hasStrokes, overrides);
+    expect(words).toEqual([{ s: "好", t: "好", p: "hǎo", e: "good" }]);
+    expect(report.overridden).toEqual(["好|hào"]);
+  });
+
+  it("drops a second word with the same traditional form and pinyin (one card key per script)", () => {
+    const { words, report } = buildLevel(
+      [
+        ["師", "师", "shī", "teacher"],
+        ["師", "爸", "shī", "teacher again"],
+      ],
+      new Map(),
+      hasStrokes,
+    );
+    expect(words.map((w) => w.s)).toEqual(["师"]);
+    expect(report.duplicate).toEqual(["師 shī (traditional)"]);
+  });
+
+  it("reports English found only by matching without tones, for checking", () => {
+    const entry = dict("白天", [["bái tiān", ["daytime"]]]);
+    const { report } = buildLevel(
+      [["白天", "白天", "báitian", "day"]],
+      new Map([["白天", entry]]),
+      () => true,
+    );
+    expect(report.tonelessMatch).toEqual(["白天 báitian"]);
+  });
+
   it("reports pinyin that doesn't split into one syllable per character (no tone colours)", () => {
     const { report } = buildLevel([["嗎", "吗", "maxyz", "question particle"]], new Map(), hasStrokes);
     expect(report.unsplitPinyin).toEqual(["吗 maxyz"]);

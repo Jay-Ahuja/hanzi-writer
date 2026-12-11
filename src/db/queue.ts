@@ -106,7 +106,7 @@ export async function homeSummary(db: HanziDb, now: Date): Promise<HomeSummary> 
   });
 }
 
-/** The earliest due time after today of a learned card in an active deck. */
+/** The earliest due time after `now` of a learned card in an active deck. */
 async function nextDue(
   db: HanziDb,
   now: Date,

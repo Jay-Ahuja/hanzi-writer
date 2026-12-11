@@ -11,9 +11,11 @@ function message(e: unknown): string {
 }
 
 /**
- * Home's data: the summary, re-read after every change, and the deck actions. One action at a
- * time: `busy` is set when an action starts and cleared when it ends, success or failure; an
- * action asked for meanwhile (a double tap) does nothing.
+ * Home's data: the summary, re-read after every change, and the deck actions.
+ *
+ * One action at a time: `running` is set when an action starts and cleared when it ends, success
+ * or failure; an action asked for meanwhile (a double tap) does nothing. A failed re-read keeps
+ * the summary already on screen and sets `loadError`; `retry` reads again.
  */
 export function useHome(db: HanziDb) {
   const [summary, setSummary] = useState<HomeSummary | null>(null);
@@ -26,7 +28,11 @@ export function useHome(db: HanziDb) {
   const reload = useCallback(
     () =>
       homeSummary(db, new Date()).then(
-        (s) => mounted.current && setSummary(s),
+        (s) => {
+          if (!mounted.current) return;
+          setSummary(s);
+          setLoadError(null);
+        },
         (e: unknown) => mounted.current && setLoadError(message(e)),
       ),
     [db],
@@ -34,30 +40,31 @@ export function useHome(db: HanziDb) {
 
   useEffect(() => {
     mounted.current = true;
-    homeSummary(db, new Date()).then(
-      (s) => mounted.current && setSummary(s),
-      (e: unknown) => mounted.current && setLoadError(message(e)),
-    );
+    void reload();
     return () => {
       mounted.current = false;
     };
-  }, [db]);
+  }, [reload]);
 
+  /** Run one deck action; resolves true when it succeeded. */
   const run = useCallback(
-    async (label: string, failure: string, action: () => Promise<unknown>) => {
-      if (running.current) return;
+    async (label: string, failure: string, action: () => Promise<unknown>): Promise<boolean> => {
+      if (running.current) return false;
       running.current = true;
       setBusy(label);
       setActionError(null);
+      let ok = true;
       try {
         await action();
       } catch (e) {
+        ok = false;
         if (mounted.current) setActionError(`${failure} (${message(e)})`);
       } finally {
         running.current = false;
         if (mounted.current) setBusy(null);
       }
       await reload();
+      return ok;
     },
     [reload],
   );
@@ -82,5 +89,5 @@ export function useHome(db: HanziDb) {
     [db, run],
   );
 
-  return { summary, loadError, actionError, busy, addHskDeck, setActive, changePromptMode };
+  return { summary, loadError, actionError, busy, retry: reload, addHskDeck, setActive, changePromptMode };
 }

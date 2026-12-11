@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { HanziDb, PromptMode, Script } from "../../db/db.ts";
 import type { DeckRow } from "../../db/queue.ts";
 import { HSK_LEVELS, hskDeckId, hskLevelName } from "../../domain/hsk.ts";
@@ -22,12 +22,34 @@ function formatNextDue(d: Date): string {
 export function HomeScreen({ db, onStudy }: { db: HanziDb; onStudy(deckId?: string): void }) {
   const home = useHome(db);
   const { summary, loadError, actionError, busy } = home;
+  // After an action that unmounts the control that started it (Turn off, Turn on, Start HSK 1),
+  // focus moves to the control that replaces it, named by its data-focus key.
+  const focusNext = useRef<string | null>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const key = focusNext.current;
+    if (!key || !summary) return;
+    focusNext.current = null;
+    mainRef.current?.querySelector<HTMLElement>(`[data-focus="${key}"]`)?.focus();
+  }, [summary]);
 
-  if (loadError) {
+  async function act(action: Promise<boolean>, focusKey: string) {
+    focusNext.current = focusKey;
+    if (!(await action)) focusNext.current = null;
+  }
+
+  const retry = (
+    <button type="button" onClick={() => void home.retry()}>
+      Try again
+    </button>
+  );
+
+  if (loadError && !summary) {
     return (
       <main className="app">
         <h1>Hanzi Writer</h1>
         <p role="alert">Couldn't read your decks: {loadError}</p>
+        {retry}
       </main>
     );
   }
@@ -45,7 +67,7 @@ export function HomeScreen({ db, onStudy }: { db: HanziDb; onStudy(deckId?: stri
   const toDo = summary.due + summary.new;
 
   return (
-    <main className="app home">
+    <main className="app home" ref={mainRef}>
       <h1>Hanzi Writer</h1>
       <p role="status" className="notice">
         {busy ?? ""}
@@ -55,6 +77,14 @@ export function HomeScreen({ db, onStudy }: { db: HanziDb; onStudy(deckId?: stri
           {actionError}
         </p>
       )}
+      {loadError && (
+        <div className="study-row">
+          <p role="alert" className="notice notice-error">
+            Couldn't refresh your decks: {loadError}
+          </p>
+          {retry}
+        </div>
+      )}
 
       {summary.decks.length === 0 ? (
         <section className="first-run" aria-label="Get started">
@@ -63,7 +93,7 @@ export function HomeScreen({ db, onStudy }: { db: HanziDb; onStudy(deckId?: stri
             type="button"
             className="primary"
             aria-disabled={busy !== null}
-            onClick={() => void home.addHskDeck(1, "simplified")}
+            onClick={() => void act(home.addHskDeck(1, "simplified"), "study")}
           >
             Start HSK 1
           </button>
@@ -73,7 +103,7 @@ export function HomeScreen({ db, onStudy }: { db: HanziDb; onStudy(deckId?: stri
       ) : toDo > 0 ? (
         <div className="study-row">
           <span className="due-count">{counts(summary.due, summary.new)}</span>
-          <button type="button" className="primary" onClick={() => onStudy()}>
+          <button type="button" className="primary" data-focus="study" onClick={() => onStudy()}>
             Study
           </button>
         </div>
@@ -81,9 +111,7 @@ export function HomeScreen({ db, onStudy }: { db: HanziDb; onStudy(deckId?: stri
         <section className="all-done" aria-label="Today">
           <h2>All done for today</h2>
           <p>
-            {summary.nextDue
-              ? `Next review: ${formatNextDue(summary.nextDue)}.`
-              : "No reviews scheduled yet. New words come tomorrow."}
+            {summary.nextDue ? `Next review: ${formatNextDue(summary.nextDue)}.` : "No reviews scheduled."}
           </p>
         </section>
       )}
@@ -97,7 +125,7 @@ export function HomeScreen({ db, onStudy }: { db: HanziDb; onStudy(deckId?: stri
               busy={busy !== null}
               onStudy={() => onStudy(d.id)}
               onPromptMode={(mode) => void home.changePromptMode(d.id, mode)}
-              onTurnOff={() => void home.setActive(d.id, false)}
+              onTurnOff={() => void act(home.setActive(d.id, false), `on-${d.id}`)}
             />
           ))}
         </ul>
@@ -115,7 +143,8 @@ export function HomeScreen({ db, onStudy }: { db: HanziDb; onStudy(deckId?: stri
                   type="button"
                   aria-label={`Turn on ${d.name}`}
                   aria-disabled={busy !== null}
-                  onClick={() => void home.setActive(d.id, true)}
+                  data-focus={`on-${d.id}`}
+                  onClick={() => void act(home.setActive(d.id, true), `off-${d.id}`)}
                 >
                   Turn on
                 </button>
@@ -130,6 +159,7 @@ export function HomeScreen({ db, onStudy }: { db: HanziDb; onStudy(deckId?: stri
           decks={summary.decks}
           busy={busy !== null}
           onAdd={(level, script) => void home.addHskDeck(level, script)}
+          onTurnOn={(deckId) => void act(home.setActive(deckId, true), `off-${deckId}`)}
         />
       )}
     </main>
@@ -152,6 +182,7 @@ function ActiveDeck({ deck, busy, onStudy, onPromptMode, onTurnOff }: ActiveDeck
         <button
           type="button"
           className="deck-study"
+          aria-label={`Study ${deck.name}`}
           aria-disabled={toDo === 0}
           onClick={() => toDo > 0 && onStudy()}
         >
@@ -167,7 +198,6 @@ function ActiveDeck({ deck, busy, onStudy, onPromptMode, onTurnOff }: ActiveDeck
           <select
             aria-label={`Prompt for ${deck.name}`}
             value={deck.promptMode}
-            disabled={busy}
             onChange={(e) => onPromptMode(e.target.value as PromptMode)}
           >
             {PROMPT_MODES.map((m) => (
@@ -177,7 +207,13 @@ function ActiveDeck({ deck, busy, onStudy, onPromptMode, onTurnOff }: ActiveDeck
             ))}
           </select>
         </label>
-        <button type="button" aria-label={`Turn off ${deck.name}`} aria-disabled={busy} onClick={onTurnOff}>
+        <button
+          type="button"
+          aria-label={`Turn off ${deck.name}`}
+          aria-disabled={busy}
+          data-focus={`off-${deck.id}`}
+          onClick={onTurnOff}
+        >
           Turn off
         </button>
       </div>
@@ -189,10 +225,13 @@ function AddHskDeck({
   decks,
   busy,
   onAdd,
+  onTurnOn,
 }: {
   decks: readonly DeckRow[];
   busy: boolean;
   onAdd(level: number, script: Script): void;
+  /** A deck that already exists is only turned on: no need to fetch its word list again. */
+  onTurnOn(deckId: string): void;
 }) {
   const [level, setLevel] = useState(1);
   const [script, setScript] = useState<Script>("simplified");
@@ -221,7 +260,11 @@ function AddHskDeck({
         <button
           type="button"
           aria-disabled={busy || existing?.active === true}
-          onClick={() => !busy && !existing?.active && onAdd(level, script)}
+          onClick={() => {
+            if (busy || existing?.active) return;
+            if (existing) onTurnOn(existing.id);
+            else onAdd(level, script);
+          }}
         >
           {existing ? (existing.active ? "Added" : "Turn on") : "Add"}
         </button>

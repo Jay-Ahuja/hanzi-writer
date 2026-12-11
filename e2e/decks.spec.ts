@@ -24,6 +24,8 @@ test("activating HSK 1 (simplified) creates the deck with its words, and home sh
   await page.getByRole("button", { name: "Start HSK 1" }).click();
   const deck = decks(page).getByRole("listitem");
   await expect(deck).toHaveCount(1);
+  // The first-run button is gone; focus moves to Study.
+  await expect(page.getByRole("button", { name: "Study", exact: true })).toBeFocused();
   await expect(deck).toContainText("HSK 1 · simplified");
   await expect(deck).toContainText(`0 due · 10 new · ${HSK1_WORDS} words`);
   await expect(page.getByText("0 due · 10 new", { exact: true })).toBeVisible();
@@ -33,7 +35,7 @@ test("activating HSK 1 (simplified) creates the deck with its words, and home sh
   expect(dump.cards.every((c) => c.script === "simplified" && c.introducedAt === null)).toBe(true);
 
   // Studying starts with the list's first word, prompted in English and pinyin.
-  await page.getByRole("button", { name: "Study" }).click();
+  await page.getByRole("button", { name: "Study", exact: true }).click();
   await expect(prompt(page).getByRole("heading", { name: FIRST_ENGLISH })).toBeVisible();
   await expect(prompt(page).getByText("ài", { exact: true })).toBeVisible();
   await expect(prompt(page)).toContainText(`1 / 10`);
@@ -55,7 +57,7 @@ test("a traditional HSK deck makes separate cards and expects traditional stroke
   expect(cards.filter((c) => c.key === "traditional|愛|ài")).toHaveLength(1);
 
   // Study only the traditional deck: the grid wants 愛, and its strokes complete the word.
-  await decks(page).getByRole("button", { name: "HSK 1 · traditional", exact: true }).click();
+  await decks(page).getByRole("button", { name: "Study HSK 1 · traditional" }).click();
   await expect(prompt(page)).toContainText("HSK 1 · traditional");
   const grid = page.getByTestId("writing-grid");
   await expect(grid).toHaveAttribute("data-char", "愛");
@@ -69,7 +71,7 @@ test("studying one deck shows only its words, from that deck", async ({ page, db
   await page.goto("/");
   await addHskDeck(page, "HSK 1", "Simplified");
   await expect(decks(page).getByRole("listitem")).toHaveCount(2);
-  await decks(page).getByRole("button", { name: "HSK 1 sample", exact: true }).click();
+  await decks(page).getByRole("button", { name: "Study HSK 1 sample" }).click();
   await expect(prompt(page)).toContainText("HSK 1 sample");
   await expect(prompt(page).getByRole("heading", { name: "teacher" })).toBeVisible();
   await expect(prompt(page)).toContainText("1 / 5");
@@ -86,7 +88,7 @@ test("prompt mode per deck: both, English with its context note only, pinyin onl
   await expect(mode).toHaveValue("english+pinyin");
 
   async function studyFirstWord() {
-    await page.getByRole("button", { name: "Study" }).click();
+    await page.getByRole("button", { name: "Study", exact: true }).click();
     await expect(page.getByTestId("writing-grid")).toHaveAttribute("data-char", "老");
   }
   async function leave() {
@@ -108,6 +110,13 @@ test("prompt mode per deck: both, English with its context note only, pinyin onl
 
   await mode.selectOption({ label: "Pinyin only" });
   await expect(mode).toHaveValue("pinyin");
+  // Saving doesn't take the select away from a keyboard user.
+  await mode.focus();
+  await mode.selectOption({ label: "English and pinyin" });
+  await expect(page.getByRole("status")).toHaveText("");
+  await expect(mode).toBeFocused();
+  await mode.selectOption({ label: "Pinyin only" });
+  await expect(page.getByRole("status")).toHaveText("");
   await studyFirstWord();
   await expect(prompt(page).getByRole("heading", { level: 1 })).toHaveText("lǎoshī");
   await expect(prompt(page).getByText("teacher")).toHaveCount(0);
@@ -119,7 +128,9 @@ test("turning a deck off leaves it out of Study, and turning it on brings it bac
   await page.goto("/");
   await page.getByRole("button", { name: "Turn off HSK 1 sample" }).click();
   await expect(page.getByText("No decks turned on.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Study" })).toHaveCount(0);
+  // The deck moved lists; focus follows it to its Turn on button.
+  await expect(page.getByRole("button", { name: "Turn on HSK 1 sample" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Study", exact: true })).toHaveCount(0);
   const off = page.getByRole("list", { name: "Turned-off decks" });
   await expect(off).toContainText("HSK 1 sample");
   await expect(off).toContainText("5 words");
@@ -127,6 +138,7 @@ test("turning a deck off leaves it out of Study, and turning it on brings it bac
   await page.getByRole("button", { name: "Turn on HSK 1 sample" }).click();
   await expect(page.getByText("0 due · 5 new", { exact: true })).toBeVisible();
   await expect(off).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Turn off HSK 1 sample" })).toBeFocused();
 });
 
 test("a word list that fails to load shows an error, adds nothing, and a second try works", async ({
@@ -149,4 +161,51 @@ test("a word list that fails to load shows an error, adds nothing, and a second 
   await expect(decks(page)).toContainText("HSK 2 · simplified");
   await expect(page.getByRole("alert")).toHaveCount(0);
   consoleErrors.length = 0; // the browser logs the deliberate 500
+});
+
+test("a double tap on Start HSK 1 loads the word list once and makes one deck", async ({ page }) => {
+  const fetched: string[] = [];
+  page.on("request", (r) => r.url().endsWith("/data/hsk-1.json") && fetched.push(r.url()));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start HSK 1" }).dblclick();
+  await expect(decks(page).getByRole("listitem")).toHaveCount(1);
+  expect(fetched).toHaveLength(1);
+});
+
+test("turning on an existing HSK deck from the picker doesn't download its word list again", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start HSK 1" }).click();
+  await page.getByRole("button", { name: "Turn off HSK 1 · simplified" }).click();
+  await expect(page.getByRole("list", { name: "Turned-off decks" })).toContainText("HSK 1 · simplified");
+
+  const fetched: string[] = [];
+  page.on("request", (r) => r.url().includes("/data/hsk-") && fetched.push(r.url()));
+  const add = page.getByRole("region", { name: "Add an HSK deck" });
+  await add.getByRole("button", { name: "Turn on" }).click();
+  await expect(decks(page)).toContainText("HSK 1 · simplified");
+  await expect(add.getByRole("button")).toHaveText("Added");
+  expect(fetched).toEqual([]);
+});
+
+test("when home can't re-read the decks it keeps them on screen, and Try again reads them", async ({
+  page,
+  db,
+  consoleErrors,
+}) => {
+  await db.seed();
+  await page.goto("/");
+  await expect(decks(page)).toContainText("HSK 1 sample");
+  await db.closeDb();
+  await page.getByRole("button", { name: "Turn off HSK 1 sample" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't change the deck." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't refresh your decks" })).toBeVisible();
+  await expect(decks(page)).toContainText("HSK 1 sample"); // still on screen
+
+  await db.openDb();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't refresh" })).toHaveCount(0);
+  await expect(decks(page)).toContainText("0 due · 5 new · 5 words");
+  consoleErrors.length = 0; // Dexie may log the closed database
 });

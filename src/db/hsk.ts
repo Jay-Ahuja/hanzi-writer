@@ -41,7 +41,13 @@ export async function activateHskDeck(
       const hanzi = script === "simplified" ? w.s : w.t;
       return hanzi ? [{ fields: { script, hanzi, pinyin: w.p, english: w.e, contextNote: "" }, i }] : [];
     });
-    const fresh = wanted.map(({ fields, i }) => newCard(fields, now, hskNewWordDue(level, i)));
+    // One card per key: a word listed twice in a level keeps its first entry.
+    const byKeyFresh = new Map<string, Card>();
+    for (const { fields, i } of wanted) {
+      const card = newCard(fields, now, hskNewWordDue(level, i));
+      if (!byKeyFresh.has(card.key)) byKeyFresh.set(card.key, card);
+    }
+    const fresh = [...byKeyFresh.values()];
     const found = await db.cards
       .where("key")
       .anyOf(fresh.map((c) => c.key))

@@ -21,8 +21,16 @@ export interface LevelReport {
   noTraditionalStrokes: string[];
   duplicate: string[];
   englishFallback: string[];
+  /** English found only by matching the reading without tones: worth a look. */
+  tonelessMatch: string[];
+  noEnglish: string[];
   unsplitPinyin: string[];
+  /** Override keys that were applied. */
+  overridden: string[];
 }
+
+/** Corrections for words the sources get wrong, keyed by the list's `simplified|pinyin` (tone digits dropped). */
+export type Overrides = Readonly<Record<string, Partial<Pick<HskWord, "p" | "e">>>>;
 
 export function normalizePinyin(p: string): string {
   return p.normalize("NFC").trim().replace(/\s+/g, " ");
@@ -81,11 +89,15 @@ function joinMeanings(meanings: readonly string[]): string {
 
 /** English from the CC-CEDICT readings whose pinyin matches (spaces and case ignored), else matching without tones. */
 export function englishFrom(pinyin: string, entry: DictEntry | undefined): string | undefined {
+  return englishMatch(pinyin, entry)?.english;
+}
+
+function englishMatch(pinyin: string, entry: DictEntry | undefined) {
   const forms = entry?.f ?? [];
   for (const key of [matchKey, tonelessKey]) {
     const meanings = forms.filter((f) => key(f.i.y) === key(pinyin)).flatMap((f) => f.m);
     const english = joinMeanings(meanings);
-    if (english) return english;
+    if (english) return { english, toneless: key === tonelessKey };
   }
   return undefined;
 }
@@ -99,6 +111,7 @@ export function buildLevel(
   rows: readonly ListRow[],
   dictionary: ReadonlyMap<string, DictEntry>,
   hasStrokes: (char: string) => boolean,
+  overrides: Overrides = {},
 ): { words: HskWord[]; report: LevelReport } {
   const report: LevelReport = {
     notAWord: [],
@@ -106,15 +119,22 @@ export function buildLevel(
     noTraditionalStrokes: [],
     duplicate: [],
     englishFallback: [],
+    tonelessMatch: [],
+    noEnglish: [],
     unsplitPinyin: [],
+    overridden: [],
   };
   const words: HskWord[] = [];
   const seen = new Set<string>();
+  const seenTraditional = new Set<string>();
   const allStrokes = (w: string) => charactersOf(w).every(hasStrokes);
   for (const [trad, simp, rawPinyin, meaning = ""] of rows) {
     const s = simp.trim();
     const t = trad.trim();
-    const p = repairPinyin(rawPinyin, charactersOf(s).length);
+    const overrideKey = `${s}|${normalizePinyin(rawPinyin.replace(/\d/g, ""))}`;
+    const fix = overrides[overrideKey] ?? {};
+    if (overrides[overrideKey]) report.overridden.push(overrideKey);
+    const p = repairPinyin(fix.p ?? rawPinyin, charactersOf(s).length);
     if (!HAN.test(s) || !HAN.test(t)) {
       report.notAWord.push(s);
       continue;
@@ -128,11 +148,23 @@ export function buildLevel(
       report.duplicate.push(key);
       continue;
     }
+    const traditionalKey = `${t} ${p}`;
+    if (seenTraditional.has(traditionalKey)) {
+      report.duplicate.push(`${traditionalKey} (traditional)`);
+      continue;
+    }
     seen.add(key);
-    let e = englishFrom(p, dictionary.get(s));
+    seenTraditional.add(traditionalKey);
+    const match = fix.e ? undefined : englishMatch(p, dictionary.get(s));
+    let e = fix.e ?? match?.english;
+    if (match?.toneless) report.tonelessMatch.push(key);
     if (!e) {
       e = joinMeanings(meaning.split(/,\s*/));
       report.englishFallback.push(s);
+    }
+    if (!e) {
+      report.noEnglish.push(key);
+      continue;
     }
     if (!syllables(p, charactersOf(s).length)) report.unsplitPinyin.push(key);
     const traditionalOk = allStrokes(t);

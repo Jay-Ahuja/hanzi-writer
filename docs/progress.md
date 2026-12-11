@@ -40,7 +40,7 @@ Milestone 3 (2026-12-11), AC9, AC10, AC12, AC13, AC21: real HSK 3.0 content, dec
   - "All done for today" shows the next review time
 - Queue (`src/domain/queue.ts`): due reviews (by the 04:00 study day), then new words within every active deck's new-per-day limit (counted from `introducedAt`), then learn-ahead cards. Schema v3 indexes `[fsrs.state+fsrs.due]` and `introducedAt`, so new cards are read as keys only.
 - The result screen's breakdown uses the real character table, showing the reading that matches the word.
-- Tests: 126 unit, 33 e2e (runner counts). Try it: `npm run dev`, open `/` in a fresh profile (or after clearing site data), press **Start HSK 1**, then **Study**.
+- Tests: 131 unit, 36 e2e (runner counts). Try it: `npm run dev`, open `/` in a fresh profile (or after clearing site data), press **Start HSK 1**, then **Study**.
 
 ## In progress
 
@@ -49,7 +49,7 @@ Milestone 3 (2026-12-11), AC9, AC10, AC12, AC13, AC21: real HSK 3.0 content, dec
 - Undo stays visible while the next word loads after a skipped word (stroke data failed); pressing it then shows the undone result screen, which the in-flight load overwrites with the next word (position off by one). Pre-existing; for `/debug` (hide Undo during a load, or drop a stale load's result).
 - Grid size is fixed when the session starts (rotating mid-session keeps the old size) and capped at 480 px, leaving space unused on iPad. Resizing remounts the quiz and would lose the current character's mistakes, so it needs care. For `/polish`.
 - No loading spinner in the grid when stroke data takes over 300 ms (spec States section). For `/polish` (or milestone 4 with the Hanzi Writer seam, architecture review #3).
-- About 380 HSK English glosses are long (over 80 characters, straight from CC-CEDICT), and 36 fall back to the list's noisier meanings. For milestone 6 (context notes, editable English).
+- About 380 HSK English glosses are long (over 80 characters, straight from CC-CEDICT), 29 fall back to the list's noisier meanings, and 222 come from a reading matched without tones (most are only neutral-tone differences, but a wrong reading like 便宜 biànyí can hide there). For milestone 6 (context notes, editable English); fixes go in `OVERRIDES` in `scripts/build-data.mts`.
 - Character breakdown: when the character table fails to load, the result screen says so but offers no retry (grading still works).
 - Editing a card's English and context note from the result screen (spec States) is not built; it belongs with AC25 (milestone 6).
 

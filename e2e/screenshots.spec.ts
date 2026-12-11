@@ -18,7 +18,7 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await expect(page.getByText("0 due · 5 new", { exact: true })).toBeVisible();
     await page.screenshot({ path: `test-results/screenshots/home-${name}.png` });
 
-    await page.getByRole("button", { name: "Study" }).click();
+    await page.getByRole("button", { name: "Study", exact: true }).click();
     const grid = page.getByTestId("writing-grid");
     await expect(grid).toHaveAttribute("data-ready", "true");
     const box = (await grid.boundingBox())!;
@@ -57,7 +57,7 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await add.getByRole("button", { name: "Add" }).click();
     await page.getByRole("button", { name: "Turn off HSK 1 · traditional" }).click();
     await expect(page.getByRole("list", { name: "Turned-off decks" })).toContainText("HSK 1 · traditional");
-    await expect(page.getByRole("button", { name: "Study" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Study", exact: true })).toBeInViewport();
     // Nothing wider than the screen.
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);

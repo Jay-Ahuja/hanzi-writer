@@ -27,6 +27,9 @@ export interface E2eHooks {
   restoreCard(hanzi: string): Promise<void>;
   /** Give a card (by its word) a context note; built-in notes arrive in milestone 6. */
   setContextNote(hanzi: string, note: string): Promise<void>;
+  /** Close the database so every read and write fails, until openDb. */
+  closeDb(): Promise<void>;
+  openDb(): Promise<void>;
 }
 
 declare global {
@@ -74,6 +77,10 @@ export async function installTestHooks(db: HanziDb): Promise<void> {
       if (!card) throw new Error(`No deleted card for ${hanzi}`);
       await db.cards.add(card);
       deleted.delete(hanzi);
+    },
+    closeDb: async () => db.close({ disableAutoOpen: true }),
+    openDb: async () => {
+      await db.open();
     },
     setContextNote: async (hanzi, note) => {
       const n = await db.cards.filter((c) => c.hanzi === hanzi).modify({ contextNote: note });

@@ -13,6 +13,9 @@ export interface Db {
   restoreCard(hanzi: string): Promise<void>;
   /** Give a card (by its word) a context note. */
   setContextNote(hanzi: string, note: string): Promise<void>;
+  /** Close the app's database so its reads and writes fail, until openDb. */
+  closeDb(): Promise<void>;
+  openDb(): Promise<void>;
 }
 
 /**
@@ -59,6 +62,8 @@ export const test = base.extend<{ db: Db; consoleErrors: string[] }>({
           await ready(),
           page.evaluate((h) => window.__e2e!.restoreCard(h), hanzi)
         ),
+        closeDb: async () => (await ready(), page.evaluate(() => window.__e2e!.closeDb())),
+        openDb: async () => (await ready(), page.evaluate(() => window.__e2e!.openDb())),
         setContextNote: async (hanzi, note) => (
           await ready(),
           page.evaluate(([h, n]) => window.__e2e!.setContextNote(h, n), [hanzi, note] as const)

@@ -8,7 +8,13 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { buildCharacters, buildLevel, type DictEntry, type LevelReport } from "./lib/hskData.ts";
+import {
+  buildCharacters,
+  buildLevel,
+  type DictEntry,
+  type LevelReport,
+  type Overrides,
+} from "./lib/hskData.ts";
 
 const CACHE = ".data-cache";
 const OUT = "public/data";
@@ -17,6 +23,19 @@ const HSK_LIST =
 const CEDICT_HSK =
   "https://raw.githubusercontent.com/drkameleon/complete-hsk-vocabulary/main/wordlists/exclusive/new";
 const MMAH = "https://raw.githubusercontent.com/skishore/makemeahanzi/master/dictionary.txt";
+// Words the sources get wrong (wrong reading in the list, or no English anywhere). Keyed by the
+// list's simplified|pinyin; checked by hand. Add to it when a build report or a learner finds one.
+const OVERRIDES: Overrides = {
+  "便宜|biànyí": { p: "piányi", e: "cheap; inexpensive" },
+  "干吗|gànmá": { e: "why?; what for?; what are you doing?" },
+  "老头儿|lǎotóur": { e: "old man; father; husband (informal)" },
+  "体检|tǐjiǎn": { e: "physical examination; health check-up" },
+  "无可厚非|wúkě-hòufēi": { e: "not deserving criticism; understandable" },
+  "下功夫|xià gōngfu": { e: "to put in time and effort; to work hard at" },
+  "效仿|xiàofǎng": { e: "to imitate; to follow the example of" },
+  "抑扬顿挫|yìyáng-dùncuò": { e: "rising and falling cadence (of speech or music)" },
+};
+
 const LEVELS = [
   { n: 1, list: "HSK%201.tsv" },
   { n: 2, list: "HSK%202.tsv" },
@@ -45,6 +64,7 @@ const hasStrokes = (c: string) => existsSync(join(strokeDir, `${c}.json`));
 mkdirSync(CACHE, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
+const applied = new Set<string>();
 const dictionary = new Map<string, DictEntry>();
 for (const { n } of LEVELS) {
   const entries = JSON.parse(
@@ -59,6 +79,9 @@ const totals: Record<keyof LevelReport, number> = {
   noTraditionalStrokes: 0,
   duplicate: 0,
   englishFallback: 0,
+  tonelessMatch: 0,
+  noEnglish: 0,
+  overridden: 0,
   unsplitPinyin: 0,
 };
 for (const { n, list } of LEVELS) {
@@ -67,7 +90,8 @@ for (const { n, list } of LEVELS) {
     .split("\n")
     .filter((l) => l.trim())
     .map((l) => l.split("\t"));
-  const { words, report } = buildLevel(rows, dictionary, hasStrokes);
+  const { words, report } = buildLevel(rows, dictionary, hasStrokes, OVERRIDES);
+  for (const k of report.overridden) applied.add(k);
   writeFileSync(join(OUT, `hsk-${n}.json`), JSON.stringify(words));
   const left = Object.entries(report)
     .filter(([, v]) => v.length)
@@ -78,6 +102,8 @@ for (const { n, list } of LEVELS) {
   for (const k of Object.keys(totals) as (keyof LevelReport)[]) totals[k] += report[k].length;
 }
 console.log("Totals:", totals);
+const unused = Object.keys(OVERRIDES).filter((k) => !applied.has(k));
+if (unused.length) console.warn(`Overrides that matched no word (check the key): ${unused.join(", ")}`);
 
 const characters = buildCharacters((await cached(MMAH, "mmah-dictionary.txt")).split("\n"), hasStrokes);
 writeFileSync(join(OUT, "characters.json"), JSON.stringify(characters));

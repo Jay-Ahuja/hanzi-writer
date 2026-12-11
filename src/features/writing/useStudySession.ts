@@ -53,8 +53,9 @@ function message(e: unknown): string {
 }
 
 /**
- * One study session, of every active deck or only `deckId`: due cards one at a time (learning cards due soon come back in it). Each
- * written word goes to its result screen and is saved with the grade the learner confirms.
+ * One study session, of every active deck or only `deckId`: due cards one at a time (learning
+ * cards due soon come back in it). Each written word goes to its result screen and is saved with
+ * the grade the learner confirms.
  */
 export function useStudySession(db: HanziDb, deckId?: string) {
   const [state, setState] = useState<SessionState>({ kind: "loading" });
