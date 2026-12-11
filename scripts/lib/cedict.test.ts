@@ -16,9 +16,17 @@ const LINES = [
   "一二三四五六七八九 一二三四五六七八九 [yi1 er4 san1 si4 wu3 liu4 qi1 ba1 jiu3] /nine/",
   "西安 西安 [Xi1 an1] /Xi'an/",
   "一點兒 一点儿 [yi1 dian3 r5] /a little/",
+  "一點 一点 [yi1 dian3] /a bit; a little bit/one o'clock (abbr. for 一點鍾|一点钟[yi1 dian3 zhong1])/",
+  "教師 教师 [jiao4 shi1] /teacher/(cf. 老師|老师[lao3 shi1])/",
+  "好好兒 好好儿 [hao3 hao1 r5] /erhua variant of 好好[hao3 hao3]/",
+  "好好 好好 [hao3 hao3] /well; carefully/",
+  "光棍兒 光棍儿 [guang1 gun4 r5] /bachelor; single man (erhua form of 光棍[guang1 gun4])/",
+  "點兒 点儿 [dian3 r5] /erhua variant of 點|点[dian3]/",
+  "水 水 [shui3] /water/to swim (used mostly in 會水|会水[hui4 shui3] and 水性[shui3 xing4])/",
+  "行 行 [heng2] /used in 道行[dao4 heng2]/",
   "",
 ];
-const strokes = new Set(Array.from("一點点兒老師师女兒儿北京行王西安一二三四五六七八九"));
+const strokes = new Set(Array.from("一點点兒好水道教光棍老師师女兒儿北京行王西安一二三四五六七八九"));
 const all = () => buildDictionary(LINES, (c) => strokes.has(c)).flat();
 
 describe("buildDictionary", () => {
@@ -39,6 +47,28 @@ describe("buildDictionary", () => {
 
   it("writes erhua's r on the syllable before it, as the HSK lists do, so the word splits", () => {
     expect(all()).toContainEqual(["一点儿", "yī diǎnr", "a little", "一點兒"]);
+  });
+
+  it("writes cross-references as the simplified word, without numbered pinyin", () => {
+    expect(all()).toContainEqual(["教师", "jiào shī", "teacher; (cf. 老师)", "教師"]);
+    // A sense that names the word itself (一点钟 contains 一点) is left out.
+    expect(all()).toContainEqual(["一点", "yī diǎn", "a bit; a little bit", "一點"]);
+  });
+
+  it("gives an erhua variant the English of the word it varies, or leaves it out when that is unknown", () => {
+    expect(all()).toContainEqual(["好好儿", "hǎo hāor", "well; carefully", "好好兒"]);
+    expect(all().map((r) => r[0])).not.toContain("点儿"); // 点 dian3 isn't in these lines
+    // A sense that only mentions the variant ("single man (erhua form of 光棍)") is left out.
+    expect(all()).toContainEqual(["光棍儿", "guāng gùnr", "bachelor", "光棍兒"]);
+  });
+
+  it("never gives English that shows the word itself; a reading left with none is left out", () => {
+    expect(all()).toContainEqual(["水", "shuǐ", "water"]);
+    expect(
+      all()
+        .filter((r) => r[0] === "行")
+        .map((r) => r[1]),
+    ).not.toContain("héng");
   });
 
   it("leaves out comments, non-hanzi words, words over 8 characters and readings with no English left", () => {

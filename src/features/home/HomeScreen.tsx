@@ -22,25 +22,40 @@ interface HomeProps {
   db: HanziDb;
   /** A message from the screen before (e.g. "Saved Food: 3 new words."), shown until the next action. */
   notice?: string;
+  /** The data-focus key of the control to focus once decks load (coming back from another screen). */
+  focus?: string;
   onStudy(deckId?: string): void;
   onNewDeck(): void;
   onEditDeck(deckId: string): void;
 }
 
 /** Study one deck or all, turn decks on and off, pick each deck's prompt, add HSK and custom decks. */
-export function HomeScreen({ db, notice, onStudy, onNewDeck, onEditDeck }: HomeProps) {
+export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck }: HomeProps) {
   const home = useHome(db);
   const { summary, loadError, actionError, busy, acted } = home;
   // After an action that unmounts the control that started it (Turn off, Turn on, Start HSK 1),
-  // focus moves to the control that replaces it, named by its data-focus key.
-  const focusNext = useRef<string | null>(null);
+  // or on coming back from another screen (`focus`), focus moves to the control named by its
+  // data-focus key.
+  const focusNext = useRef<string | null>(focus ?? null);
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const key = focusNext.current;
     if (!key || !summary) return;
     focusNext.current = null;
-    mainRef.current?.querySelector<HTMLElement>(`[data-focus="${key}"]`)?.focus();
+    // A key with no control ("heading", after a save or delete) focuses the heading.
+    const root = mainRef.current;
+    (
+      root?.querySelector<HTMLElement>(`[data-focus="${key}"]`) ?? root?.querySelector<HTMLElement>("h1")
+    )?.focus();
   }, [summary]);
+
+  // Every view keeps the status line second in <main>, so it is one live region from the first
+  // render: the notice arrives as a change once decks load and is announced.
+  const status = (
+    <p role="status" className="notice">
+      {busy ?? (acted || !summary ? "" : (notice ?? ""))}
+    </p>
+  );
 
   async function act(action: Promise<boolean>, focusKey: string) {
     focusNext.current = focusKey;
@@ -55,8 +70,9 @@ export function HomeScreen({ db, notice, onStudy, onNewDeck, onEditDeck }: HomeP
 
   if (loadError && !summary) {
     return (
-      <main className="app">
-        <h1>Hanzi Writer</h1>
+      <main className="app" ref={mainRef}>
+        <h1 tabIndex={-1}>Hanzi Writer</h1>
+        {status}
         <p role="alert">Couldn't read your decks: {loadError}</p>
         {retry}
       </main>
@@ -64,8 +80,9 @@ export function HomeScreen({ db, notice, onStudy, onNewDeck, onEditDeck }: HomeP
   }
   if (!summary) {
     return (
-      <main className="app">
-        <h1>Hanzi Writer</h1>
+      <main className="app" ref={mainRef}>
+        <h1 tabIndex={-1}>Hanzi Writer</h1>
+        {status}
         <p aria-busy="true">Loading…</p>
       </main>
     );
@@ -77,10 +94,8 @@ export function HomeScreen({ db, notice, onStudy, onNewDeck, onEditDeck }: HomeP
 
   return (
     <main className="app home" ref={mainRef}>
-      <h1>Hanzi Writer</h1>
-      <p role="status" className="notice">
-        {busy ?? (acted ? "" : (notice ?? ""))}
-      </p>
+      <h1 tabIndex={-1}>Hanzi Writer</h1>
+      {status}
       {actionError && (
         <p role="alert" className="notice notice-error">
           {actionError}
@@ -107,7 +122,7 @@ export function HomeScreen({ db, notice, onStudy, onNewDeck, onEditDeck }: HomeP
             >
               Start HSK 1
             </button>
-            <button type="button" onClick={onNewDeck}>
+            <button type="button" data-focus="new-deck" onClick={onNewDeck}>
               New deck
             </button>
           </div>
@@ -155,7 +170,12 @@ export function HomeScreen({ db, notice, onStudy, onNewDeck, onEditDeck }: HomeP
                 <span className="deck-name">{d.name}</span>
                 <span className="deck-count">{words(d.wordCount)}</span>
                 {d.kind === "custom" && (
-                  <button type="button" aria-label={`Edit ${d.name}`} onClick={() => onEditDeck(d.id)}>
+                  <button
+                    type="button"
+                    aria-label={`Edit ${d.name}`}
+                    data-focus={`edit-${d.id}`}
+                    onClick={() => onEditDeck(d.id)}
+                  >
                     Edit
                   </button>
                 )}
@@ -186,7 +206,7 @@ export function HomeScreen({ db, notice, onStudy, onNewDeck, onEditDeck }: HomeP
         <section className="add-hsk" aria-label="Your own decks">
           <h2>Your own decks</h2>
           <p>Paste Chinese words, one per line; pinyin and English fill in from the dictionary.</p>
-          <button type="button" onClick={onNewDeck}>
+          <button type="button" data-focus="new-deck" onClick={onNewDeck}>
             New deck
           </button>
         </section>
@@ -247,7 +267,12 @@ function ActiveDeck({ deck, busy, onStudy, onPromptMode, onTurnOff, onEdit }: Ac
           Turn off
         </button>
         {deck.kind === "custom" && (
-          <button type="button" aria-label={`Edit ${deck.name}`} onClick={onEdit}>
+          <button
+            type="button"
+            aria-label={`Edit ${deck.name}`}
+            data-focus={`edit-${deck.id}`}
+            onClick={onEdit}
+          >
             Edit
           </button>
         )}

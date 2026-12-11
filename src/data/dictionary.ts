@@ -34,9 +34,13 @@ export async function lookUpWords(
   const needed = [...new Set(words.map(dictionaryShard))];
   const [table, ...loaded] = await Promise.all([loadCharacterTable(), ...needed.map(loadShard)]);
   const rowsOf = new Map(needed.map((n, i) => [n, loaded[i]]));
+  const rows = (hanzi: string) => rowsOf.get(dictionaryShard(hanzi)) ?? [];
+  const other: Script = script === "simplified" ? "traditional" : "simplified";
   return draftWords(
     words,
-    (hanzi) => readingsOf(rowsOf.get(dictionaryShard(hanzi)) ?? [], hanzi, script),
+    (hanzi) => readingsOf(rows(hanzi), hanzi, script),
     (char) => char in table,
+    (hanzi) => readingsOf(rows(hanzi), hanzi, other).length > 0,
+    script,
   );
 }

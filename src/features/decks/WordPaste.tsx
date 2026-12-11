@@ -115,7 +115,7 @@ function Draft({
                   onChange={(e) => edit({ pinyin: e.target.value })}
                   aria-invalid={pinyinError ? true : undefined}
                   aria-describedby={pinyinError ? `${rid}-pinyin` : undefined}
-                  placeholder="lao3 shi1"
+                  placeholder="Tone marks or numbers (ma1)"
                 />
               </label>
             ) : (

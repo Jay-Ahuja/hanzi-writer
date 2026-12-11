@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures.ts";
 
 // Words as public/data/cedict/ has them (CC-CEDICT, built by `npm run data:build`).
-// 老师 lǎo shī "teacher"; 行 has three readings (háng, héng, xíng); 猫老师 isn't in it; 𠀾 has no stroke data.
+// 老师 lǎo shī "teacher"; 行 has two readings (háng, xíng); 猫老师 isn't in it; 𠀾 has no stroke data.
 
 const decks = (page: Page) => page.getByRole("list", { name: "Decks" });
 const words = (page: Page) => page.getByRole("region", { name: "Words to add" });
@@ -11,7 +11,7 @@ const word = (page: Page, hanzi: string) => words(page).getByRole("group", { nam
 /** Open New deck, name it, paste and look up; unless `lookupFails`, wait for the result. */
 async function startDeck(page: Page, name: string, pasted: string, lookupFails = false) {
   await page.getByRole("button", { name: "New deck" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "New deck" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "New deck" })).toBeFocused();
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Words, one per line").fill(pasted);
   await page.getByRole("button", { name: "Look up" }).click();
@@ -51,7 +51,7 @@ test("pasting words fills pinyin and English, asks for a reading, rejects with r
   // Saving before picking a reading for 行 is refused, and points at 行.
   const xing = word(page, "行");
   await expect(xing).toContainText("Pick one or more readings");
-  await expect(xing.getByRole("checkbox")).toHaveCount(3);
+  await expect(xing.getByRole("checkbox")).toHaveCount(2); // háng, xíng (héng's only sense names 行 itself)
   for (const box of await xing.getByRole("checkbox").all()) await expect(box).not.toBeChecked();
   // 猫老师 isn't in the dictionary: pinyin and English by hand, tone numbers allowed.
   const mao = word(page, "猫老师");
@@ -72,7 +72,7 @@ test("pasting words fills pinyin and English, asks for a reading, rejects with r
   await laoshi.getByLabel("Note for 老师 lǎo shī").fill("at school");
   await page.getByRole("button", { name: "Save deck" }).click();
 
-  await expect(page.getByRole("heading", { level: 1, name: "Hanzi Writer" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Hanzi Writer" })).toBeFocused();
   await expect(page.getByRole("status")).toHaveText("Saved Food: 3 new words.");
   await expect(deckRow(page, "Food")).toContainText("0 due · 3 new · 3 words");
   const cards = (await db.dump()).cards.map((c) => [c.key, c.english, c.contextNote]);
@@ -119,9 +119,10 @@ test("a deck can't be saved without a name or without words", async ({ page, db 
   await expect(name).not.toHaveAttribute("aria-invalid", "true");
   expect((await db.dump()).cards).toEqual([]);
 
-  // Cancel goes home, saving nothing.
+  // Cancel goes home, saving nothing, with focus back on New deck.
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("button", { name: "Start HSK 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "New deck" })).toBeFocused();
 });
 
 test("a failed dictionary lookup keeps the pasted words and works on retry", async ({
@@ -171,6 +172,38 @@ test("changing the script drops looked-up words, even a lookup still on its way"
   await expect(word(page, "老師").getByLabel("English for 老師 lǎo shī")).toHaveValue("teacher");
 });
 
+test("words changed after Look up must be looked up again before saving", async ({ page, db }) => {
+  await page.goto("/");
+  await startDeck(page, "Food", "老师\n喝茶");
+  const box = page.getByLabel("Words, one per line");
+  await box.fill("老师");
+  await page.getByRole("button", { name: "Save deck" }).click();
+  await expect(box).toBeFocused();
+  await expect(box).toHaveAttribute("aria-invalid", "true");
+  await expect(box).toHaveAccessibleDescription("Press Look up to check these words before saving");
+  expect((await db.dump()).cards).toEqual([]);
+
+  await page.getByRole("button", { name: "Look up" }).click();
+  await expect(word(page, "喝茶")).toHaveCount(0);
+  await page.getByRole("button", { name: "Save deck" }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved Food: 1 new word.");
+  expect((await db.dump()).cards.map((c) => c.hanzi)).toEqual(["老师"]);
+});
+
+test("a word written in the other script is rejected, not added by hand", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New deck" }).click();
+  await page.getByLabel("Script").selectOption({ label: "Traditional" });
+  await page.getByLabel("Name").fill("Trad");
+  await page.getByLabel("Words, one per line").fill("學習\n学习");
+  await page.getByRole("button", { name: "Look up" }).click();
+  await expect(word(page, "學習")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Can't add" }).getByRole("listitem")).toHaveText([
+    "学习: Simplified characters: this deck is traditional",
+  ]);
+  await expect(word(page, "学习")).toHaveCount(0);
+});
+
 test("looking up again keeps the edits made to words still in the list", async ({ page }) => {
   await page.goto("/");
   await startDeck(page, "Food", "老师");
@@ -206,7 +239,7 @@ test("a custom deck's settings and words can be edited (Flow 4)", async ({ page,
   await startDeck(page, "Food", "老师\n喝茶");
   await page.getByRole("button", { name: "Save deck" }).click();
   await deckRow(page, "Food").getByRole("button", { name: "Edit Food" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Food" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Food" })).toBeFocused();
 
   // Settings.
   await page.getByLabel("Name").fill("Drinks");
@@ -254,6 +287,7 @@ test("a custom deck's settings and words can be edited (Flow 4)", async ({ page,
 
   await page.getByRole("button", { name: "Back" }).click();
   await expect(deckRow(page, "Drinks")).toContainText("0 due · 3 new · 3 words");
+  await expect(page.getByRole("button", { name: "Edit Drinks" })).toBeFocused();
 });
 
 test("deleting a custom deck says how many words lose their progress; shared words stay (AC16)", async ({
@@ -282,6 +316,7 @@ test("deleting a custom deck says how many words lose their progress; shared wor
     .getByRole("button", { name: "Delete deck" })
     .click();
   await expect(page.getByRole("status")).toHaveText("Deleted Mixed.");
+  await expect(page.getByRole("heading", { level: 1, name: "Hanzi Writer" })).toBeFocused();
   await expect(deckRow(page, "Mixed")).toHaveCount(0);
   const hanzi = (await db.dump()).cards.map((c) => c.hanzi);
   expect(hanzi).toContain("老师");

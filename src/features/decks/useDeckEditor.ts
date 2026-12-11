@@ -66,11 +66,14 @@ export function useDeckEditor(db: HanziDb, deckId: string) {
         result = await action();
       } catch (e) {
         if (mounted.current) setActionError(`${failure} (${message(e)})`);
+      }
+      try {
+        if (then) await reload(); // reload never rejects: it sets loadError
       } finally {
+        // Released only after the re-read, so the next tap sees this action's result on screen.
         running.current = false;
         if (mounted.current) setBusy(false);
       }
-      if (then) await reload();
       return result;
     },
     [reload],

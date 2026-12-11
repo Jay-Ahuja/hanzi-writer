@@ -100,6 +100,11 @@ describe("cedict/<n>.json", () => {
     expect(rows.filter(([s, p, e]) => !s || !p.trim() || !e.trim())).toEqual([]);
   });
 
+  it("never shows the word in its own English, nor numbered pinyin from a cross-reference", () => {
+    expect(rows.filter(([s, , e, t = s]) => e.includes(s) || e.includes(t))).toEqual([]);
+    expect(rows.filter(([, , e]) => /\p{Script=Han}\[|erhua (variant|form) of/u.test(e))).toEqual([]);
+  });
+
   it("splits pinyin into one syllable per character, except vowelless readings (呒 ḿ, 哼 hng) and 儿 r", () => {
     const unsplit = new Set(
       rows.filter(([s, p]) => !syllables(p, charactersOf(s).length)).map(([s, p]) => `${s} ${p}`),

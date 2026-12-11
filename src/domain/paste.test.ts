@@ -40,7 +40,7 @@ describe("parsePaste", () => {
 
 describe("draftWords", () => {
   it("fills a found word's reading, chosen; a multi-reading word's readings, none chosen", () => {
-    const { drafts } = draftWords(["老师", "行"], lookup, hasStrokes);
+    const { drafts } = draftWords(["老师", "行"], lookup, hasStrokes, () => false, "simplified");
     expect(drafts).toEqual([
       {
         hanzi: "老师",
@@ -59,16 +59,30 @@ describe("draftWords", () => {
   });
 
   it("leaves a word the dictionary lacks for the learner to fill in by hand", () => {
-    const { drafts } = draftWords(["猫猫"], lookup, hasStrokes);
+    const { drafts } = draftWords(["猫猫"], lookup, hasStrokes, () => false, "simplified");
     expect(drafts).toEqual([
       { hanzi: "猫猫", manual: true, readings: [{ pinyin: "", english: "", contextNote: "", chosen: true }] },
     ]);
   });
 
   it("rejects a word with a character that has no stroke data, naming it, before looking it up", () => {
-    const { drafts, rejected } = draftWords(["好𠀾", "好"], lookup, hasStrokes);
+    const { drafts, rejected } = draftWords(["好𠀾", "好"], lookup, hasStrokes, () => false, "simplified");
     expect(drafts.map((d) => d.hanzi)).toEqual(["好"]);
     expect(rejected).toEqual([{ line: "好𠀾", reason: "no-strokes", chars: ["𠀾"] }]);
+  });
+});
+
+describe("draftWords in the other script", () => {
+  it("rejects a word the dictionary has only in the other script, instead of drafting it by hand", () => {
+    const other = (h: string) => h === "学习";
+    const { drafts, rejected } = draftWords(["学习", "猫猫"], lookup, hasStrokes, other, "traditional");
+    expect(drafts.map((d) => [d.hanzi, d.manual])).toEqual([["猫猫", true]]);
+    expect(rejected).toEqual([{ line: "学习", reason: "other-script", deckScript: "traditional" }]);
+  });
+
+  it("uses the deck's own script first when a word is written the same in both", () => {
+    const { drafts } = draftWords(["老师"], lookup, hasStrokes, () => true, "simplified");
+    expect(drafts.map((d) => d.manual)).toEqual([false]);
   });
 });
 
@@ -79,6 +93,12 @@ describe("rejectionMessage", () => {
     expect(rejectionMessage({ line: "x", reason: "duplicate" })).toBe("Already in this list");
     expect(rejectionMessage({ line: "x", reason: "no-strokes", chars: ["𠀾", "𠀿"] })).toBe(
       "No stroke data for 𠀾, 𠀿, so it can't be written",
+    );
+    expect(rejectionMessage({ line: "学习", reason: "other-script", deckScript: "traditional" })).toBe(
+      "Simplified characters: this deck is traditional",
+    );
+    expect(rejectionMessage({ line: "學習", reason: "other-script", deckScript: "simplified" })).toBe(
+      "Traditional characters: this deck is simplified",
     );
   });
 });
@@ -184,6 +204,14 @@ describe("toWords", () => {
       { word: 2, reading: 0, field: "english", message: "English for 好 can't be blank" },
     ]);
     expect(result.words).toEqual([]);
+  });
+
+  it("saves dictionary pinyin as shipped, even a reading that can't be split (呒 ḿ shows uncoloured)", () => {
+    const result = toWords([draft("呒", [{ pinyin: "ḿ", english: "not to have" }])], "simplified");
+    expect(result).toEqual({
+      words: [{ script: "simplified", hanzi: "呒", pinyin: "ḿ", english: "not to have", contextNote: "" }],
+      errors: [],
+    });
   });
 
   it("says a deck needs at least one word when nothing is chosen", () => {

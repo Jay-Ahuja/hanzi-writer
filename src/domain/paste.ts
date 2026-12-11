@@ -11,7 +11,9 @@ const HAN = /^\p{Script=Han}+$/u;
 /** Why a pasted line can't become a word. */
 export type Rejection =
   | { line: string; reason: "not-chinese" | "too-long" | "duplicate" }
-  | { line: string; reason: "no-strokes"; chars: string[] };
+  | { line: string; reason: "no-strokes"; chars: string[] }
+  /** The dictionary has the word only in the other script (学习 pasted into a traditional deck). */
+  | { line: string; reason: "other-script"; deckScript: Script };
 
 /** One dictionary reading (or a typed one) of a pasted word, as the learner edits it before saving. */
 export interface ReadingDraft extends Reading {
@@ -46,14 +48,17 @@ export function parsePaste(text: string): { words: string[]; rejected: Rejection
 }
 
 /**
- * Drafts for pasted words: a word with a character lacking stroke data is rejected; otherwise its
- * dictionary readings (one is chosen; of several, none until the learner picks), or a blank
- * reading to fill in by hand when the dictionary lacks it.
+ * Drafts for pasted words in a `deckScript` deck: a word with a character lacking stroke data is
+ * rejected; otherwise its dictionary readings (one is chosen; of several, none until the learner
+ * picks). A word the dictionary has only in the other script is rejected; one it lacks in both
+ * gets a blank reading to fill in by hand.
  */
 export function draftWords(
   words: readonly string[],
   readingsFor: (hanzi: string) => readonly Reading[],
   hasStrokes: (char: string) => boolean,
+  inOtherScript: (hanzi: string) => boolean,
+  deckScript: Script,
 ): { drafts: WordDraft[]; rejected: Rejection[] } {
   const drafts: WordDraft[] = [];
   const rejected: Rejection[] = [];
@@ -64,6 +69,10 @@ export function draftWords(
       continue;
     }
     const found = readingsFor(hanzi);
+    if (!found.length && inOtherScript(hanzi)) {
+      rejected.push({ line: hanzi, reason: "other-script", deckScript });
+      continue;
+    }
     drafts.push(
       found.length
         ? {
@@ -87,6 +96,10 @@ export function rejectionMessage(r: Rejection): string {
       return "Already in this list";
     case "no-strokes":
       return `No stroke data for ${r.chars.join(", ")}, so it can't be written`;
+    case "other-script":
+      return r.deckScript === "simplified"
+        ? "Traditional characters: this deck is simplified"
+        : "Simplified characters: this deck is traditional";
   }
 }
 
@@ -98,7 +111,8 @@ export type DraftError =
 
 /**
  * The words to save from the drafts: one per chosen reading. Typed pinyin may use tone numbers
- * ("mao1mao1") and must split into one syllable per character; a typed word with blank pinyin is
+ * ("mao1mao1") and must split into one syllable per character (dictionary pinyin is kept as
+ * shipped, even the few readings that don't split); a typed word with blank pinyin is
  * left out. Errors when a multi-reading word has no reading chosen, English is blank, or no word
  * is left.
  */
@@ -118,7 +132,7 @@ export function toWords(
       const pinyin = d.manual ? repairPinyin(fromNumbered(r.pinyin.trim()), count) : r.pinyin;
       const english = r.english.trim();
       let ok = true;
-      if (!syllables(pinyin, count)) {
+      if (d.manual && !syllables(pinyin, count)) {
         ok = false;
         errors.push({
           word,

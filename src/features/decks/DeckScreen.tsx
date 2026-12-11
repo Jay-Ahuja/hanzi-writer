@@ -25,6 +25,12 @@ export function DeckScreen({
   const editor = useDeckEditor(db, deckId);
   const { deck, words, loadError, actionError } = editor;
   const [status, setStatus] = useState("");
+  // Focus the deck's heading once it has loaded (the screen opened from home's Edit).
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const loaded = deck !== null;
+  useEffect(() => {
+    if (loaded) headingRef.current?.focus();
+  }, [loaded]);
 
   const back = (
     <button type="button" onClick={() => onDone()}>
@@ -55,7 +61,9 @@ export function DeckScreen({
   return (
     <main className="app deck-editor">
       <div className="study-row">
-        <h1>{deck.name}</h1>
+        <h1 ref={headingRef} tabIndex={-1}>
+          {deck.name}
+        </h1>
         {back}
       </div>
       <p role="status" className="notice">
@@ -249,8 +257,8 @@ function WordRow({
   return (
     <li className="deck">
       <div className="deck-head">
-        <span className="deck-name" lang="zh">
-          {card.hanzi} <span className="word-pinyin">{card.pinyin}</span>
+        <span className="deck-name">
+          <span lang="zh">{card.hanzi}</span> <span className="word-pinyin">{card.pinyin}</span>
         </span>
         <span className="deck-count">
           {card.english}

@@ -46,6 +46,13 @@ describe("lookUpWords", () => {
     expect(rejected).toEqual([{ line: "龘", reason: "no-strokes", chars: ["龘"] }]);
   });
 
+  it("rejects a word written in the other script", async () => {
+    serve();
+    const { drafts, rejected } = await lookUpWords(["老师"], "traditional");
+    expect(drafts).toEqual([]);
+    expect(rejected).toEqual([{ line: "老师", reason: "other-script", deckScript: "traditional" }]);
+  });
+
   it("fetches each shard a lookup needs once per page", async () => {
     const fetchMock = serve();
     await lookUpWords(["猫"], "simplified");

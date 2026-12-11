@@ -23,6 +23,8 @@ export function NewDeckScreen({ db, onDone }: { db: HanziDb; onDone(notice?: str
   const [attempt, setAttempt] = useState(0);
   const paste = usePasteDrafts(script);
   const formRef = useRef<HTMLFormElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => headingRef.current?.focus(), []);
 
   // After a refused save, focus the first field marked wrong.
   useEffect(() => {
@@ -57,7 +59,9 @@ export function NewDeckScreen({ db, onDone }: { db: HanziDb; onDone(notice?: str
 
   return (
     <main className="app deck-editor">
-      <h1>New deck</h1>
+      <h1 ref={headingRef} tabIndex={-1}>
+        New deck
+      </h1>
       <form
         ref={formRef}
         noValidate
