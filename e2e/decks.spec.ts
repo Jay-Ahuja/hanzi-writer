@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures.ts";
-import { writeCharacter } from "./strokes.ts";
+import { passIntro, writeCharacter } from "./strokes.ts";
 
 // HSK 1 as built by `npm run data:build` (public/data/hsk-1.json): 497 words, first 爱 ài.
 const HSK1_WORDS = 497;
@@ -61,6 +61,7 @@ test("a traditional HSK deck makes separate cards and expects traditional stroke
   await expect(prompt(page)).toContainText("HSK 1 · traditional");
   const grid = page.getByTestId("writing-grid");
   await expect(grid).toHaveAttribute("data-char", "愛");
+  await passIntro(page, grid, "愛"); // a new word: watched and traced first
   await writeCharacter(page, grid, "愛");
   const result = page.getByRole("region", { name: "Result" });
   await expect(result.getByRole("heading", { level: 1 })).toHaveText("愛");

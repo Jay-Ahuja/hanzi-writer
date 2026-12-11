@@ -4,14 +4,22 @@ import type { DueCard } from "../../domain/queue.ts";
 import type { CharacterResult } from "../../domain/grade.ts";
 import { charactersOf } from "../../domain/card.ts";
 import { promptParts } from "../../domain/prompt.ts";
+import { firstStep, nextStep, type IntroStep } from "../../domain/intro.ts";
 import { CharacterQuiz } from "./CharacterQuiz.tsx";
+import { StrokeAnimation } from "./StrokeAnimation.tsx";
 import { ResultScreen } from "./ResultScreen.tsx";
 import type { Summary } from "../../domain/session.ts";
 import { useStudySession, type Notice } from "./useStudySession.ts";
 
+/**
+ * Room the writing screen needs outside the grid: prompt card (with a new word's intro line),
+ * slots, Hint/Reveal and Undo/Leave. Measured at 1280×720; checked by e2e/screenshots.spec.ts.
+ */
+const CHROME_HEIGHT = 380;
+
 /** Grid side: as large as the screen allows, leaving room for the prompt and slots. */
 function gridSize(): number {
-  return Math.round(Math.max(200, Math.min(480, window.innerWidth - 32, window.innerHeight - 320)));
+  return Math.round(Math.max(200, Math.min(480, window.innerWidth - 32, window.innerHeight - CHROME_HEIGHT)));
 }
 
 export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: string; onExit(): void }) {
@@ -128,7 +136,17 @@ interface WordProps {
   onExit(): void;
 }
 
-/** Prompt card, one slot per character, and the grid for the character being written. */
+const STEP_TEXT: Record<IntroStep, (char: string) => string> = {
+  watch: (c) => `Watch the stroke order of ${c}`,
+  trace: (c) => `Trace ${c} over its outline`,
+  write: (c) => `Write ${c} from memory`,
+};
+
+/**
+ * Prompt card, one slot per character, and the grid for the character being written. A new
+ * word's characters each go through the intro (watch, trace, then from memory); only the
+ * from-memory results are kept for the grade.
+ */
 function WordWriting({
   current,
   position,
@@ -141,20 +159,41 @@ function WordWriting({
 }: WordProps) {
   const { card, deck } = current;
   const chars = charactersOf(card.hanzi);
+  const { isNew } = current;
   const [done, setDone] = useState<CharacterResult[]>([]);
+  const [step, setStep] = useState<IntroStep>(firstStep(isNew));
   const index = done.length;
-  const { english: showEnglish, pinyin: showPinyin } = promptParts(deck.promptMode);
+  // A new word is being learned: show its meaning and pinyin whatever the deck's prompt mode.
+  const { english: showEnglish, pinyin: showPinyin } = isNew
+    ? { english: true, pinyin: true }
+    : promptParts(deck.promptMode);
+
+  /** Watch or trace finished: go on to the next step. Tracing results are not graded. */
+  function advance() {
+    setStep((s) => nextStep(s) ?? s);
+  }
 
   function completeCharacter(result: CharacterResult) {
     const next = [...done, result];
     setDone(next);
+    setStep(firstStep(isNew));
     if (next.length === chars.length) onFinish(next);
   }
+
+  const label = `Writing grid, character ${index + 1} of ${chars.length}`;
 
   return (
     <>
       <section className="prompt" aria-label="Prompt">
         <PromptMeta deckName={deck.name} position={position} total={total} />
+        {isNew && index < chars.length && (
+          <p className="intro-step">
+            <span className="prompt-new">New word</span>{" "}
+            <span data-testid="intro-step" aria-live="polite">
+              {STEP_TEXT[step](chars[index])}
+            </span>
+          </p>
+        )}
         {showEnglish && (
           <h1 className="prompt-english">
             {card.english}
@@ -175,16 +214,27 @@ function WordWriting({
           </li>
         ))}
       </ol>
-      {index < chars.length && (
-        <CharacterQuiz
-          key={index}
-          char={chars[index]}
-          size={size}
-          label={`Writing grid, character ${index + 1} of ${chars.length}`}
-          onComplete={completeCharacter}
-          onLoadError={onLoadError}
-        />
-      )}
+      {index < chars.length &&
+        (step === "watch" ? (
+          <StrokeAnimation
+            key={`${index}-watch`}
+            char={chars[index]}
+            size={size}
+            label={label}
+            onDone={advance}
+            onLoadError={onLoadError}
+          />
+        ) : (
+          <CharacterQuiz
+            key={`${index}-${step}`}
+            char={chars[index]}
+            size={size}
+            label={label}
+            step={step}
+            onComplete={step === "trace" ? advance : completeCharacter}
+            onLoadError={onLoadError}
+          />
+        ))}
       <div className="actions">
         {undoButton}
         <LeaveButton onExit={onExit} />

@@ -124,6 +124,20 @@ button.primary {
   font-size: 1.2rem;
 }
 
+/* New-word intro: a small tag on the prompt, and one line naming the current step. */
+.prompt-new {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.intro-step {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+}
+
 .slots {
   display: flex;
   gap: 0.5rem;

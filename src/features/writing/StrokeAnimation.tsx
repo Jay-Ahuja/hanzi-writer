@@ -1,0 +1,80 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { GridLines } from "./GridLines.tsx";
+import { createWriter } from "./writer.ts";
+
+/** How long the finished character stays on the grid before the trace step. */
+const FINISHED_PAUSE_MS = 600;
+
+interface Props {
+  char: string;
+  /** Grid side in CSS pixels. */
+  size: number;
+  label: string;
+  /** The animation has played through once. */
+  onDone(): void;
+  onLoadError(char: string): void;
+}
+
+/**
+ * The watch step of the new-word intro: a 田字格 grid that plays the character's stroke order
+ * over its outline, once, then hands over to tracing. Remount (via `key`) for another character.
+ */
+export function StrokeAnimation({ char, size, label, onDone, onLoadError }: Props) {
+  const target = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  const callbacks = useRef({ onDone, onLoadError });
+  useLayoutEffect(() => {
+    callbacks.current = { onDone, onLoadError };
+  });
+  const padding = Math.round(size * 0.05);
+
+  useEffect(() => {
+    const el = target.current;
+    if (!el) return;
+    let active = true;
+    let finished: ReturnType<typeof setTimeout> | undefined;
+    const handle = createWriter(el, char, {
+      size,
+      padding,
+      showCharacter: false,
+      showOutline: true,
+      onLoadError: () => callbacks.current.onLoadError(char),
+    });
+    void (async () => {
+      if (!(await handle.loaded) || !active) return;
+      setReady(true);
+      await handle.writer.animateCharacter();
+      if (!active) return;
+      finished = setTimeout(() => {
+        if (active) callbacks.current.onDone();
+      }, FINISHED_PAUSE_MS);
+    })();
+    return () => {
+      active = false;
+      clearTimeout(finished);
+      handle.dispose();
+    };
+  }, [char, size, padding]);
+
+  return (
+    <>
+      <div
+        className="grid"
+        style={{ width: size, height: size }}
+        data-testid="writing-grid"
+        data-step="watch"
+        data-char={char}
+        data-size={size}
+        data-padding={padding}
+        data-ready={ready}
+        role="img"
+        aria-label={label}
+      >
+        <GridLines />
+        <div ref={target} className="grid-writer" />
+      </div>
+      {/* Keeps the grid where the quiz's Hint/Reveal row will put it, so nothing jumps. */}
+      <div className="quiz-actions" style={{ width: size }} aria-hidden="true" />
+    </>
+  );
+}

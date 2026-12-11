@@ -1,6 +1,7 @@
 import type HanziWriter from "hanzi-writer";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CharacterResult } from "../../domain/grade.ts";
+import { GridLines } from "./GridLines.tsx";
 import { createWriter } from "./writer.ts";
 import { HINT_COLOR } from "./writerColors.ts";
 
@@ -14,6 +15,11 @@ interface Props {
   /** Grid side in CSS pixels. */
   size: number;
   label: string;
+  /**
+   * "write" (default): from memory, on an empty grid, with Hint and Reveal. "trace": over the
+   * character's outline, as the new-word intro's second step; no Hint or Reveal.
+   */
+  step?: "trace" | "write";
   onComplete(result: CharacterResult): void;
   onLoadError(char: string): void;
 }
@@ -30,7 +36,7 @@ interface Live {
  * a mistake. After 3 mistakes on a stroke, Hint, or Reveal, the character counts as hinted.
  * Remount (via `key`) for the next character.
  */
-export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Props) {
+export function CharacterQuiz({ char, size, label, step = "write", onComplete, onLoadError }: Props) {
   const target = useRef<HTMLDivElement>(null);
   const live = useRef<Live | null>(null);
   const [ready, setReady] = useState(false);
@@ -49,6 +55,7 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
     callbacks.current = { onComplete, onLoadError };
   });
   const padding = Math.round(size * 0.05);
+  const trace = step === "trace";
 
   const markHinted = () => {
     counts.current.hinted = true;
@@ -65,7 +72,7 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
       size,
       padding,
       showCharacter: false,
-      showOutline: false,
+      showOutline: trace,
       showHintAfterMisses: HINT_AFTER_MISTAKES,
       highlightColor: HINT_COLOR,
       // Slower than the default flash, so a hint is visible long enough to follow.
@@ -109,7 +116,7 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
       clearTimeout(finished);
       handle.dispose();
     };
-  }, [char, size, padding]);
+  }, [char, size, padding, trace]);
 
   // Off while loading, revealing, or pausing after the last stroke (there is no next stroke, and
   // a hint then would not count). aria-disabled, not disabled, so a focused button keeps focus.
@@ -143,6 +150,7 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
         className="grid"
         style={{ width: size, height: size }}
         data-testid="writing-grid"
+        data-step={step}
         data-char={char}
         data-size={size}
         data-padding={padding}
@@ -154,23 +162,21 @@ export function CharacterQuiz({ char, size, label, onComplete, onLoadError }: Pr
         role="img"
         aria-label={label}
       >
-        <svg className="grid-lines" viewBox="0 0 100 100" aria-hidden="true" preserveAspectRatio="none">
-          <rect x="0.5" y="0.5" width="99" height="99" />
-          <line x1="50" y1="0" x2="50" y2="100" />
-          <line x1="0" y1="50" x2="100" y2="50" />
-          <line x1="0" y1="0" x2="100" y2="100" />
-          <line x1="100" y1="0" x2="0" y2="100" />
-        </svg>
+        <GridLines />
         <div ref={target} className="grid-writer" />
       </div>
-      <div className="quiz-actions" style={{ width: size }}>
-        <button type="button" onClick={hint} aria-disabled={off}>
-          Hint
-        </button>
-        <button type="button" onClick={() => void reveal()} aria-disabled={off}>
-          Reveal
-        </button>
-      </div>
+      {trace ? (
+        <div className="quiz-actions" style={{ width: size }} aria-hidden="true" />
+      ) : (
+        <div className="quiz-actions" style={{ width: size }}>
+          <button type="button" onClick={hint} aria-disabled={off}>
+            Hint
+          </button>
+          <button type="button" onClick={() => void reveal()} aria-disabled={off}>
+            Reveal
+          </button>
+        </div>
+      )}
     </>
   );
 }

@@ -65,6 +65,17 @@ export async function writeCharacter(
   }
 }
 
+/**
+ * Go through a new word's intro for one character without checking it (e2e/intro.spec.ts does):
+ * wait out the animation, trace the character, and stop on its from-memory step.
+ */
+export async function passIntro(page: Page, grid: Locator, char: string): Promise<void> {
+  await expect(grid).toHaveAttribute("data-char", char);
+  await expect(grid).toHaveAttribute("data-step", "trace", { timeout: 15_000 });
+  await writeCharacter(page, grid, char);
+  await expect(grid).toHaveAttribute("data-step", "write");
+}
+
 /** Colours the app gives Hanzi Writer (src/features/writing/writerColors.ts), as computed RGB. */
 export const HINT_RGB = "224, 138, 0"; // a hint: the next stroke, highlighted
 export const OUTLINE_RGB = "221, 221, 221"; // the whole character's outline, after Reveal

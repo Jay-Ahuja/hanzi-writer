@@ -25,7 +25,7 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
     expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
-    await expect(page.getByRole("button", { name: "Leave session" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Leave session" })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: `test-results/screenshots/writing-${name}.png` });
 
     await writeCharacter(page, grid, "老");
@@ -36,6 +36,7 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await writeCharacter(page, grid, "师");
     const grades = page.getByRole("group", { name: "Grade" });
     await expect(grades).toBeInViewport({ ratio: 1 });
+    // Partly: on a 720 px desktop the result screen's Leave sits a few pixels low (for /polish).
     await expect(page.getByRole("button", { name: "Leave session" })).toBeInViewport();
     await page.screenshot({ path: `test-results/screenshots/result-${name}.png` });
   });
@@ -62,5 +63,36 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     await page.screenshot({ path: `test-results/screenshots/home-hsk-${name}.png`, fullPage: true });
+  });
+}
+
+for (const [name, viewport] of Object.entries(VIEWPORTS)) {
+  test(`the new-word intro fits a ${name} viewport`, async ({ page, db }) => {
+    await page.setViewportSize(viewport);
+    await db.seed(); // new words
+    await page.goto("/");
+    await page.getByRole("button", { name: "Study", exact: true }).click();
+    const grid = page.getByTestId("writing-grid");
+    await expect(grid).toHaveAttribute("data-step", "watch");
+    await expect(grid).toHaveAttribute("data-ready", "true");
+    const fits = async () => {
+      const box = (await grid.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+      await expect(page.getByRole("button", { name: "Leave session" })).toBeInViewport({ ratio: 1 });
+    };
+    await fits();
+    await page.screenshot({ path: `test-results/screenshots/intro-watch-${name}.png` });
+
+    await expect(grid).toHaveAttribute("data-step", "trace", { timeout: 15_000 });
+    await expect(grid).toHaveAttribute("data-ready", "true");
+    await fits();
+    await page.screenshot({ path: `test-results/screenshots/intro-trace-${name}.png` });
+
+    await writeCharacter(page, grid, "老");
+    await expect(grid).toHaveAttribute("data-step", "write");
+    await fits();
+    await page.screenshot({ path: `test-results/screenshots/intro-write-${name}.png` });
   });
 }
