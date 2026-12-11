@@ -2,12 +2,15 @@
 // character dictionary, and write the app's static data to public/data/ (committed):
 //   public/data/hsk-<n>.json   words of HSK level n (n = 7 holds levels 7–9, one list in the standard)
 //   public/data/characters.json  pinyin, meaning and radical per character
+//   public/data/cedict/<n>.json  CC-CEDICT readings for the add-words screen, sharded by first character
 // Downloads are cached in .data-cache/ (gitignored); delete it to fetch again. Stroke data comes
 // from the hanzi-writer-data package (scripts/copy-strokes.mts).
 // Sources and licences: public/data/SOURCES.md.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { gunzipSync } from "node:zlib";
+import { buildDictionary } from "./lib/cedict.ts";
 import { buildCharacters, buildLevel, type DictEntry, type LevelReport } from "./lib/hskData.ts";
 import { OVERRIDES } from "./lib/hskOverrides.ts";
 
@@ -17,6 +20,7 @@ const HSK_LIST =
   "https://raw.githubusercontent.com/krmanik/HSK-3.0/main/New%20HSK%20(2021)/HSK%20List%20(Meaning)";
 const CEDICT_HSK =
   "https://raw.githubusercontent.com/drkameleon/complete-hsk-vocabulary/main/wordlists/exclusive/new";
+const CEDICT = "https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz";
 const MMAH = "https://raw.githubusercontent.com/skishore/makemeahanzi/master/dictionary.txt";
 const LEVELS = [
   { n: 1, list: "HSK%201.tsv" },
@@ -90,3 +94,22 @@ if (unused.length) console.warn(`Overrides that matched no word (check the key):
 const characters = buildCharacters((await cached(MMAH, "mmah-dictionary.txt")).split("\n"), hasStrokes);
 writeFileSync(join(OUT, "characters.json"), JSON.stringify(characters));
 console.log(`characters.json: ${Object.keys(characters).length} characters`);
+
+// The full CC-CEDICT changes daily; the cached copy pins it until .data-cache/cedict.txt is deleted.
+const cedictPath = join(CACHE, "cedict.txt");
+if (!existsSync(cedictPath)) {
+  console.log(`Downloading ${CEDICT}`);
+  const res = await fetch(CEDICT);
+  if (!res.ok) throw new Error(`${CEDICT}: HTTP ${res.status}`);
+  writeFileSync(cedictPath, gunzipSync(Buffer.from(await res.arrayBuffer())));
+}
+const cedictLines = readFileSync(cedictPath, "utf8").split("\n");
+const shards = buildDictionary(cedictLines, hasStrokes);
+const cedictOut = join(OUT, "cedict");
+rmSync(cedictOut, { recursive: true, force: true });
+mkdirSync(cedictOut);
+shards.forEach((rows, n) => writeFileSync(join(cedictOut, `${n}.json`), JSON.stringify(rows)));
+const version = cedictLines.find((l) => l.startsWith("#! date="))?.slice(8) ?? "unknown";
+console.log(
+  `cedict/: ${shards.reduce((n, s) => n + s.length, 0)} rows in ${shards.length} shards (CC-CEDICT ${version})`,
+);

@@ -36,7 +36,8 @@ const HAN = /^\p{Script=Han}+$/u;
 const UNWANTED = /^(CL:|variant of|old variant of|surname |abbr\. for|see |Taiwan pr\.)/i;
 const MAX_MEANINGS = 3;
 
-function joinMeanings(meanings: readonly string[]): string {
+/** CC-CEDICT senses for one reading as one English line: senses split on ";", classifiers, variants and surnames dropped, at most three. */
+export function joinMeanings(meanings: readonly string[]): string {
   const senses = meanings.flatMap((m) => m.split(/;\s*/)).map((m) => m.trim());
   const kept = [...new Set(senses.filter((m) => m && !UNWANTED.test(m)))];
   return kept.slice(0, MAX_MEANINGS).join("; ");

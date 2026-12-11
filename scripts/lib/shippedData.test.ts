@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { cardKey, charactersOf } from "../../src/domain/card.ts";
+import { DICTIONARY_SHARDS, dictionaryShard, type DictionaryRow } from "../../src/domain/dictionary.ts";
 import { HSK_LEVELS, type HskWord } from "../../src/domain/hsk.ts";
 import { syllables } from "../../src/domain/pinyin.ts";
 import type { CharacterTable } from "./hskData.ts";
@@ -71,5 +72,60 @@ describe("OVERRIDES", () => {
       return !all.some((w) => w.s === s && (!fix.p || w.p === fix.p) && (!fix.e || w.e === fix.e));
     });
     expect(missing.map(([k]) => k)).toEqual([]);
+  });
+});
+
+describe("cedict/<n>.json", () => {
+  const shards = Array.from({ length: DICTIONARY_SHARDS }, (_, n) =>
+    read<DictionaryRow[]>(`cedict/${n}.json`),
+  );
+  const rows = shards.flat();
+
+  it("has the whole dictionary, every shard filled", () => {
+    expect(rows.length).toBeGreaterThan(100_000);
+    expect(shards.filter((s) => s.length === 0)).toEqual([]);
+  });
+
+  it("files each row where a lookup by either script looks for it", () => {
+    const misfiled = shards.flatMap((rows, n) =>
+      rows.filter(([s, , , t = s]) => dictionaryShard(s) !== n && dictionaryShard(t) !== n).map((r) => r[0]),
+    );
+    expect(misfiled).toEqual([]);
+    for (const [s, , , t = s] of shards[dictionaryShard("老师")].filter((r) => r[0] === "老师")) {
+      expect(shards[dictionaryShard(t)].some((r) => r[0] === s && (r[3] ?? r[0]) === t)).toBe(true);
+    }
+  });
+
+  it("gives every reading pinyin and English", () => {
+    expect(rows.filter(([s, p, e]) => !s || !p.trim() || !e.trim())).toEqual([]);
+  });
+
+  it("splits pinyin into one syllable per character, except vowelless readings (呒 ḿ, 哼 hng) and 儿 r", () => {
+    const unsplit = new Set(
+      rows.filter(([s, p]) => !syllables(p, charactersOf(s).length)).map(([s, p]) => `${s} ${p}`),
+    );
+    expect(unsplit.size).toBeLessThan(20);
+    // Each has a syllable with no vowel once tone marks are gone (ḿ, hng, r).
+    const vowelless = (r: string) =>
+      r
+        .normalize("NFD")
+        .replace(/\p{M}/gu, "")
+        .split(" ")
+        .slice(1)
+        .some((syllable) => !/[aeiouü]/i.test(syllable));
+    expect([...unsplit].filter((r) => !vowelless(r))).toEqual([]);
+  });
+
+  it("has stroke data for every character of a word in at least one script", () => {
+    const missing = rows.filter(
+      ([s, , , t = s]) => !charactersOf(s).every(hasStrokes) && !charactersOf(t).every(hasStrokes),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it("knows the words the add-words flow is tested with", () => {
+    const of = (h: string) => shards[dictionaryShard(h)].filter((r) => r[0] === h).map((r) => r[1]);
+    expect(of("老师")).toEqual(["lǎo shī"]);
+    expect(of("行")).toEqual(expect.arrayContaining(["xíng", "háng"]));
   });
 });
