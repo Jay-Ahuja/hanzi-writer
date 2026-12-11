@@ -18,7 +18,6 @@ Nothing is in progress; `main` is clean.
 
 ## Blockers / known bugs
 
-- **Decision waiting on you:** architecture review #2 ([report](reviews/architecture-2026-12-11-m4.md)) proposes a card key that ignores pinyin spacing, case and apostrophes. Is "lǎoshī" the same card as "lǎo shī"? The shipped HSK data has 0 collisions under that rule. The decision is needed before custom cards exist.
 - **Undo race (for `/debug`):** after a skipped word, Undo stays visible while the next word loads. Pressing it then lets the load overwrite the undone result screen. Review #5 has the fix shape.
 - **For `/polish`:**
   - the grid size is fixed per session and capped at 480 px
@@ -29,7 +28,7 @@ Nothing is in progress; `main` is clean.
 
 ## Next step
 
-Answer the key question above, then `/build refactor: architecture review 2026-12-11-m4 #1, one module for decks and their words (createDeck, addWords, deleteDeck)`. #2 (canonical pinyin key, schema v4) follows. After both, `/build docs/specs/01-handwriting-srs.md milestone 5`.
+`/build refactor: architecture review 2026-12-11-m4 #1, one module for decks and their words (createDeck, addWords, deleteDeck)`. #2 (canonical pinyin key, schema v4; rule decided in spec decision #56) follows. After both, `/build docs/specs/01-handwriting-srs.md milestone 5`.
 
 Milestone 5 breaks the Assumption "Card identity includes the pinyin exactly as written" (CC-CEDICT pinyin is numbered and spaced), and the one that says `syllables()` needs converted CC-CEDICT pinyin. Review #2 retires both.
 
