@@ -5,6 +5,6 @@ export default defineConfig({
     // Run tests in a non-UTC zone so UTC-vs-local date bugs fail here and in CI (which runs in UTC).
     env: { TZ: "America/New_York" },
     environment: "node",
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
   },
 });

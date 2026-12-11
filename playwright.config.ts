@@ -34,7 +34,7 @@ export default defineConfig({
   webServer: LIVE_URL
     ? undefined
     : {
-        command: `vite build --outDir ${OUT_DIR} && vite preview --outDir ${OUT_DIR} --port ${PORT} --strictPort`,
+        command: `node scripts/copy-strokes.mts && vite build --outDir ${OUT_DIR} && vite preview --outDir ${OUT_DIR} --port ${PORT} --strictPort`,
         url: `http://localhost:${PORT}`,
         reuseExistingServer: false, // never test against a stale server
         timeout: 180_000,

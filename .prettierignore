@@ -7,3 +7,5 @@ playwright-report
 package-lock.json
 docs/reference
 public/strokes
+public/data/*.json
+.data-cache

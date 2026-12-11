@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/copy-strokes.mts",
     "dev": "vite",
+    "prebuild": "node scripts/copy-strokes.mts",
     "build": "tsc -p tsconfig.app.json && vite build",
     "preview": "vite preview",
     "lint": "oxlint --deny-warnings",
@@ -13,6 +15,8 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "db:seed": "node scripts/seed.mts",
+    "data:build": "node scripts/build-data.mts",
+    "data:strokes": "node scripts/copy-strokes.mts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test",

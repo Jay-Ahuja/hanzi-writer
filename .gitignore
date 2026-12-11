@@ -28,3 +28,8 @@ prototypes/
 # app
 /dist-e2e/
 *.local
+
+# downloaded sources for npm run data:build
+/.data-cache/
+# stroke files, copied from hanzi-writer-data by scripts/copy-strokes.mts
+/public/strokes/

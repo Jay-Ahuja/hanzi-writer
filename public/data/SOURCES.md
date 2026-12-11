@@ -1,0 +1,12 @@
+# Data sources and licences
+
+Built by `npm run data:build` (scripts/build-data.mts). Stroke files in `/strokes/` are copied from the `hanzi-writer-data` package by `npm run data:strokes`.
+
+| Data                                                  | Source                                                                                                     | Licence                                         |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| HSK 3.0 word lists (GF0025-2021), pinyin, traditional | [krmanik/HSK-3.0](https://github.com/krmanik/HSK-3.0), "New HSK (2021)/HSK List (Meaning)"                 | CC BY-SA 4.0                                    |
+| English glosses                                       | CC-CEDICT, via [drkameleon/complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary) | CC-CEDICT: CC BY-SA 4.0; repository: MIT        |
+| Character pinyin, meaning and radical                 | [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) `dictionary.txt`                               | LGPL                                            |
+| Stroke data                                           | Make Me a Hanzi, via [hanzi-writer-data](https://github.com/chanind/hanzi-writer-data)                     | Arphic Public License (`/strokes/ARPHICPL.TXT`) |
+
+`hsk-7.json` holds levels 7–9, which the standard lists together. Words containing a character without stroke data are left out (traditional form only: `t` is null); patterns such as "…极了" are left out. The build prints the counts.
