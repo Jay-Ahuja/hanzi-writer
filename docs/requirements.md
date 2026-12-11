@@ -1,9 +1,40 @@
 # Requirements
 
-Status: not initialized.
+Status: from docs/specs/01-handwriting-srs.md (approved 2026-12-10). The spec holds the detail.
 
 ## Goals
 
+- Daily handwriting practice for one learner: write words stroke by stroke from an English/pinyin prompt, graded automatically, scheduled with FSRS.
+- Success: used most days for 3 weeks; a 50-word session under 10 minutes; under 1 in 20 grades overridden.
+
 ## Non-goals
 
+- Accounts, cloud sync, audio, free-write recognition, non-writing card types, HSK 2.0, rich stats, native apps, multiple users.
+
 ## Acceptance criteria
+
+- [ ] AC1: Given a due card for 老师, drawing the correct strokes of 老 then 师 completes the word, with each completed character shown in its slot. [e2e]
+- [ ] AC2: A wrong stroke is rejected, not kept on the grid, and counted as a mistake for that character. [e2e]
+- [ ] AC3: After 3 mistakes on the same stroke, that stroke's outline is shown as a hint. [e2e]
+- [ ] AC4: Proposed grade: no mistakes and no hints → Good; mistakes, no hints → Hard; any hint or reveal → Again; the worst character decides. [unit]
+- [ ] AC5: A clean word shows a brief result with Good and continues on tap; a word with mistakes shows four grade buttons with the proposed one highlighted, and tapping another saves that grade with overridden=true. [e2e]
+- [ ] AC6: Grading a card updates its FSRS state via ts-fsrs and writes a ReviewLog; reloading the page keeps the new due date. [unit + e2e]
+- [ ] AC7: Undo restores the previous FSRS state and removes the log entry. [unit]
+- [ ] AC8: Cards graded Again reappear later in the same session. [unit]
+- [ ] AC9: Study day: at 23:00 a card due at 03:00 the next morning counts as due today; at 02:00 the new-per-day count still belongs to the previous day; at 04:00 it resets. [unit]
+- [ ] AC10: Study shows due reviews before new words; new words per deck never exceed that deck's newPerDay for the study day, counting shared cards once. [unit]
+- [ ] AC11: A new word plays the animation, then a trace step, then a from-memory step; only the from-memory step produces a grade. [e2e]
+- [ ] AC12: Prompt mode per deck: english+pinyin shows both, english shows English with its context note only, pinyin shows pinyin only. [e2e]
+- [ ] AC13: Activating HSK 1 (simplified) creates the deck with its words; home shows its new count. [e2e]
+- [ ] AC14: Pasting words into a new custom deck auto-fills pinyin and English from CC-CEDICT; a multi-reading word asks for a reading; a word with a character lacking stroke data and a Latin line are rejected with reasons. [e2e]
+- [ ] AC15: A word already in another deck is linked, not duplicated, and keeps its progress. [unit]
+- [ ] AC16: Deleting a custom deck removes only cards not in any other deck, with their logs; HSK decks cannot be deleted. [unit]
+- [ ] AC17: Export then import on an empty database restores identical decks, cards, logs and settings; an invalid file is rejected with nothing changed. [unit + e2e]
+- [ ] AC18: The result screen shows tone-coloured pinyin, a replay control per character, and each character's meaning, pinyin and radical. [e2e]
+- [ ] AC19: The app works offline after first load: with the network off, a review session on an HSK deck completes. [e2e]
+- [ ] AC20: The strictness setting changes the stroke-matching tolerance passed to Hanzi Writer. [unit]
+- [ ] AC21: Simplified and traditional decks of the same HSK level create separate cards and expect the matching script's strokes. [e2e]
+- [ ] AC22: The weak-characters list ranks characters by mistakes + hints in the last 30 days; practising them doesn't change any card's FSRS state. [unit + e2e]
+- [ ] AC23: Stats show reviews today, streak, words learned per deck, 7-day forecast and override rate, computed from ReviewLogs. [unit]
+- [ ] AC24: Light and dark themes follow the system setting. [e2e]
+- [ ] AC25: HSK words have context notes, and editing a card's English or note persists and appears in its next prompt. [unit + e2e]

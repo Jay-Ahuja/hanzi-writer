@@ -10,7 +10,7 @@ Rewritten by /handoff and updated by /build. Keep it short.
 
 ## Next step
 
-Run `/bootstrap-project <your app idea>`.
+Spec approved: docs/specs/01-handwriting-srs.md. Run `/bootstrap-project` (it picks up the spec), then milestone 1: write and grade one word end to end.
 
 ## Maintenance
 
