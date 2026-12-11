@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HanziDb, ReviewLog } from "../../db/db.ts";
-import {
-  countDue,
-  LEARN_AHEAD_MS,
-  nextDueCard,
-  saveReview,
-  undoReview,
-  type DueCard,
-} from "../../db/reviews.ts";
+import { loadDueQueue } from "../../db/queue.ts";
+import { saveReview, undoReview } from "../../db/reviews.ts";
+import { LEARN_AHEAD_MS, type DueCard } from "../../domain/queue.ts";
 import { proposeGrade, type CharacterResult, type Grade } from "../../domain/grade.ts";
 import { GRADE_LABEL } from "./grades.ts";
 
@@ -74,8 +69,8 @@ export function useStudySession(db: HanziDb) {
 
   const loadNext = useCallback(async () => {
     const p = progress.current;
-    const now = new Date();
-    const next = await nextDueCard(db, now, p.skip, LEARN_AHEAD_MS);
+    const queue = await loadDueQueue(db, new Date(), { skip: p.skip, learnAheadMs: LEARN_AHEAD_MS });
+    const next = queue.at(0);
     if (!next) {
       const words = new Set(p.saved.map((s) => s.cardId)).size;
       const again = p.saved.filter((s) => s.grade === "again").length;
@@ -83,8 +78,7 @@ export function useStudySession(db: HanziDb) {
       return;
     }
     const seen = p.saved.length + p.skip.size;
-    const remaining = await countDue(db, now, p.skip, LEARN_AHEAD_MS);
-    setState({ kind: "writing", current: next, position: seen + 1, total: seen + remaining });
+    setState({ kind: "writing", current: next, position: seen + 1, total: seen + queue.length });
   }, [db]);
 
   const loadNextOrFail = useCallback(

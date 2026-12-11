@@ -1,6 +1,6 @@
-import { fsrs, Rating, State, type Grade as FsrsGrade } from "ts-fsrs";
+import { fsrs, Rating, type Grade as FsrsGrade } from "ts-fsrs";
 import { proposeGrade, type CharacterResult, type Grade } from "../domain/grade.ts";
-import { newId, type Card, type Deck, type HanziDb, type ReviewLog } from "./db.ts";
+import { newId, type HanziDb, type ReviewLog } from "./db.ts";
 
 const scheduler = fsrs();
 
@@ -10,69 +10,6 @@ const RATING: Record<Grade, FsrsGrade> = {
   good: Rating.Good,
   easy: Rating.Easy,
 };
-
-/**
- * How far ahead a session pulls a card that is still in a learning step (Again 1 min, Hard 6,
- * Good 10 for a new word), so it comes back before the session ends (spec AC8, Anki-style).
- */
-export const LEARN_AHEAD_MS = 20 * 60_000;
-
-/** Due at `now`, or a (re)learning card due within `learnAheadMs` of it. */
-function isDue(card: Card, now: Date, learnAheadMs: number): boolean {
-  if (card.fsrs.due <= now) return true;
-  const learning = card.fsrs.state === State.Learning || card.fsrs.state === State.Relearning;
-  return learning && card.fsrs.due.getTime() <= now.getTime() + learnAheadMs;
-}
-
-/** Cards that may be due, earliest first: everything due by the end of the learn-ahead window. */
-function candidates(db: HanziDb, now: Date, learnAheadMs: number) {
-  return db.cards.where("fsrs.due").belowOrEqual(new Date(now.getTime() + learnAheadMs));
-}
-
-export interface DueCard {
-  card: Card;
-  deck: Deck;
-}
-
-/**
- * The earliest-due card in an active deck that is due at `now`, with the deck it is studied
- * from. Cards in `skip` (e.g. ones whose stroke data failed to load this session) are left out.
- * A session passes `learnAheadMs` so learning cards due soon come back in it.
- */
-export async function nextDueCard(
-  db: HanziDb,
-  now: Date = new Date(),
-  skip: ReadonlySet<string> = new Set(),
-  learnAheadMs = 0,
-): Promise<DueCard | undefined> {
-  const due = await candidates(db, now, learnAheadMs).sortBy("fsrs.due");
-  for (const card of due) {
-    if (skip.has(card.id) || !isDue(card, now, learnAheadMs)) continue;
-    const links = await db.deckCards.where("cardId").equals(card.id).toArray();
-    const decks = await db.decks.bulkGet(links.map((l) => l.deckId));
-    const deck = decks.find((d) => d?.active);
-    if (deck) return { card, deck };
-  }
-  return undefined;
-}
-
-/** How many cards in active decks are due at `now` (see nextDueCard), leaving out `skip`. */
-export async function countDue(
-  db: HanziDb,
-  now: Date = new Date(),
-  skip: ReadonlySet<string> = new Set(),
-  learnAheadMs = 0,
-): Promise<number> {
-  const activeDeckIds = new Set((await db.decks.toArray()).filter((d) => d.active).map((d) => d.id));
-  const due = await candidates(db, now, learnAheadMs).toArray();
-  let count = 0;
-  for (const card of due) {
-    if (skip.has(card.id) || !isDue(card, now, learnAheadMs)) continue;
-    const links = await db.deckCards.where("cardId").equals(card.id).toArray();
-    if (links.some((l) => activeDeckIds.has(l.deckId))) count++;
-  }
-  return count;
-}
 
 /**
  * Grade a written word, move its schedule forward with FSRS and log the review. `grade` is the

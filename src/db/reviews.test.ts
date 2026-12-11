@@ -2,7 +2,8 @@ import "fake-indexeddb/auto";
 import { createEmptyCard, fsrs, Rating } from "ts-fsrs";
 import { afterEach, describe, expect, it } from "vitest";
 import { createDb, type HanziDb } from "./db.ts";
-import { countDue, LEARN_AHEAD_MS, nextDueCard, saveReview, undoReview } from "./reviews.ts";
+import { loadDueQueue } from "./queue.ts";
+import { saveReview, undoReview } from "./reviews.ts";
 import { seed, SAMPLE_WORDS } from "./seed.ts";
 
 const T0 = new Date("2026-12-10T10:00:00Z");
@@ -21,55 +22,6 @@ async function cardFor(hanzi: string) {
   if (!card) throw new Error(`no card ${hanzi}`);
   return card;
 }
-
-describe("nextDueCard", () => {
-  it("returns the earliest due card, starting with 老师 in the seed deck", async () => {
-    db = createDb(name());
-    await seed(db, T0);
-    const next = await nextDueCard(db, LATER);
-    expect(next?.card.hanzi).toBe(SAMPLE_WORDS[0].hanzi);
-    expect(next?.deck.name).toBe("HSK 1 sample");
-  });
-
-  it("leaves out the cards the session asked to skip", async () => {
-    db = createDb(name());
-    await seed(db, T0);
-    const laoshi = await cardFor("老师");
-    expect((await nextDueCard(db, LATER, new Set([laoshi.id])))?.card.hanzi).toBe(SAMPLE_WORDS[1].hanzi);
-    expect(await countDue(db, LATER, new Set([laoshi.id]))).toBe(SAMPLE_WORDS.length - 1);
-  });
-
-  it("skips cards whose only deck is inactive", async () => {
-    db = createDb(name());
-    await seed(db, T0);
-    await db.decks.toCollection().modify({ active: false });
-    expect(await nextDueCard(db, LATER)).toBeUndefined();
-    expect(await countDue(db, LATER)).toBe(0);
-  });
-
-  it("counts due cards in active decks, dropping one once it is graded", async () => {
-    db = createDb(name());
-    await seed(db, T0);
-    expect(await countDue(db, LATER)).toBe(SAMPLE_WORDS.length);
-    const card = await cardFor("老师");
-    await saveReview(
-      db,
-      card.id,
-      [
-        { mistakes: 0, hinted: false },
-        { mistakes: 0, hinted: false },
-      ],
-      LATER,
-    );
-    expect(await countDue(db, LATER)).toBe(SAMPLE_WORDS.length - 1);
-  });
-
-  it("returns undefined when nothing is due", async () => {
-    db = createDb(name());
-    await seed(db, T0);
-    expect(await nextDueCard(db, new Date(T0.getTime() - 60_000))).toBeUndefined();
-  });
-});
 
 describe("saveReview", () => {
   it("updates the card's FSRS state with ts-fsrs and writes a ReviewLog", async () => {
@@ -128,7 +80,7 @@ describe("saveReview", () => {
     const reopened = await cardFor("老师");
     expect(reopened.fsrs.due).toEqual(savedDue);
     expect(reopened.fsrs.due.getTime()).toBeGreaterThan(LATER.getTime());
-    expect((await nextDueCard(db, LATER))?.card.hanzi).toBe(SAMPLE_WORDS[1].hanzi);
+    expect((await loadDueQueue(db, LATER))[0]?.card.hanzi).toBe(SAMPLE_WORDS[1].hanzi);
   });
 
   it("keeps introducedAt from the first review", async () => {
@@ -213,7 +165,7 @@ describe("undoReview", () => {
     expect(after.fsrs).toEqual(before.fsrs);
     expect(after.introducedAt).toBeNull();
     expect(await db.reviewLogs.count()).toBe(0);
-    expect((await nextDueCard(db, LATER))?.card.hanzi).toBe("老师");
+    expect((await loadDueQueue(db, LATER))[0]?.card.hanzi).toBe("老师");
   });
 
   it("keeps introducedAt when an earlier review of the card remains", async () => {
@@ -264,52 +216,6 @@ describe("undoReview", () => {
     expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
     expect((await cardFor("老师")).fsrs).toEqual(before.fsrs);
     expect(await db.reviewLogs.count()).toBe(0);
-  });
-});
-
-describe("learning steps in a session (learn-ahead)", () => {
-  async function onlyLaoshi() {
-    db = createDb(name());
-    await seed(db, T0);
-    for (const w of SAMPLE_WORDS.slice(1)) await db.cards.delete((await cardFor(w.hanzi)).id);
-    return cardFor("老师");
-  }
-
-  it("brings a card graded Again back in the same session, though it is due a minute later", async () => {
-    const card = await onlyLaoshi();
-    await saveReview(db, card.id, HINTED, LATER);
-    expect((await cardFor("老师")).fsrs.due.getTime()).toBeGreaterThan(LATER.getTime());
-
-    expect(await nextDueCard(db, LATER)).toBeUndefined(); // not due yet
-    expect((await nextDueCard(db, LATER, new Set(), LEARN_AHEAD_MS))?.card.hanzi).toBe("老师");
-    expect(await countDue(db, LATER, new Set(), LEARN_AHEAD_MS)).toBe(1);
-  });
-
-  it("shows cards that are really due before a learning card pulled forward", async () => {
-    db = createDb(name());
-    await seed(db, T0);
-    const laoshi = await cardFor("老师");
-    await saveReview(db, laoshi.id, HINTED, LATER);
-    const next = await nextDueCard(db, LATER, new Set(), LEARN_AHEAD_MS);
-    expect(next?.card.hanzi).toBe(SAMPLE_WORDS[1].hanzi);
-  });
-
-  it("doesn't pull forward a learning card due after the learn-ahead window", async () => {
-    const card = await onlyLaoshi();
-    await saveReview(db, card.id, HINTED, LATER);
-    const due = (await cardFor("老师")).fsrs.due.getTime();
-    const early = new Date(due - LEARN_AHEAD_MS - 1000);
-    expect(await nextDueCard(db, early, new Set(), LEARN_AHEAD_MS)).toBeUndefined();
-    expect(await countDue(db, early, new Set(), LEARN_AHEAD_MS)).toBe(0);
-  });
-
-  it("doesn't pull forward a graduated review card", async () => {
-    const card = await onlyLaoshi();
-    await saveReview(db, card.id, CLEAN, LATER, "easy"); // Easy graduates a new card to Review
-    const graduated = await cardFor("老师");
-    const almost = new Date(graduated.fsrs.due.getTime() - 60_000);
-    expect(await nextDueCard(db, almost, new Set(), LEARN_AHEAD_MS)).toBeUndefined();
-    expect(await countDue(db, almost, new Set(), LEARN_AHEAD_MS)).toBe(0);
   });
 });
 

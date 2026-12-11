@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { HanziDb } from "../../db/db.ts";
-import type { DueCard } from "../../db/reviews.ts";
+import type { DueCard } from "../../domain/queue.ts";
 import type { CharacterResult } from "../../domain/grade.ts";
 import { CharacterQuiz } from "./CharacterQuiz.tsx";
 import { ResultScreen } from "./ResultScreen.tsx";
