@@ -1,6 +1,7 @@
 import { newCard } from "../domain/card.ts";
+import { newDeck } from "../domain/deck.ts";
 import { createEmptyCard, fsrs, Rating } from "ts-fsrs";
-import { newId, type Card, type Deck, type HanziDb, type ReviewLog } from "./db.ts";
+import { newId, type Card, type HanziDb, type ReviewLog } from "./db.ts";
 
 export const SAMPLE_DECK_NAME = "HSK 1 sample";
 
@@ -53,16 +54,7 @@ function learned(card: Card, now: Date, due: Date): { card: Card; log: ReviewLog
  * or learned reviews with `{ reviews: true }`.
  */
 export async function seed(db: HanziDb, now: Date = new Date(), options: SeedOptions = {}): Promise<void> {
-  const deck: Deck = {
-    id: newId(),
-    name: SAMPLE_DECK_NAME,
-    kind: "custom",
-    script: "simplified",
-    promptMode: "english+pinyin",
-    newPerDay: 10,
-    active: true,
-    createdAt: now,
-  };
+  const deck = newDeck({ name: SAMPLE_DECK_NAME, kind: "custom", script: "simplified" }, now);
   // New words, all due now, staggered by a second so they come up in list order.
   const due = (i: number) => new Date(now.getTime() - (SAMPLE_WORDS.length - i) * 1000);
   let cards: Card[] = SAMPLE_WORDS.map((w, i) => newCard({ ...w, script: deck.script }, now, due(i)));

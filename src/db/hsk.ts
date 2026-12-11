@@ -1,8 +1,7 @@
-import { newCard } from "../domain/card.ts";
+import { newDeck } from "../domain/deck.ts";
 import { hskDeckId, hskDeckName, hskNewWordDue, type HskWord } from "../domain/hsk.ts";
-import type { Card, Deck, HanziDb, Script } from "./db.ts";
-
-const DEFAULT_NEW_PER_DAY = 10;
+import type { Deck, HanziDb, Script } from "./db.ts";
+import { createDeck } from "./decks.ts";
 
 /**
  * Turn on the built-in deck for an HSK level in one script. The first time, this creates the
@@ -26,39 +25,13 @@ export async function activateHskDeck(
       await db.decks.update(id, { active: true });
       return { ...existing, active: true };
     }
-    const deck: Deck = {
-      id,
-      name: hskDeckName(level, script),
-      kind: "hsk",
-      hskLevel: level,
-      script,
-      promptMode: "english+pinyin",
-      newPerDay: DEFAULT_NEW_PER_DAY,
-      active: true,
-      createdAt: now,
-    };
-    const wanted = words.flatMap((w, i) => {
+    const deck = newDeck({ id, name: hskDeckName(level, script), kind: "hsk", hskLevel: level, script }, now);
+    const toAdd = words.flatMap((w, i) => {
       const hanzi = script === "simplified" ? w.s : w.t;
-      return hanzi ? [{ fields: { script, hanzi, pinyin: w.p, english: w.e, contextNote: "" }, i }] : [];
+      const due = hskNewWordDue(level, i);
+      return hanzi ? [{ script, hanzi, pinyin: w.p, english: w.e, contextNote: "", due }] : [];
     });
-    // One card per key: a word listed twice in a level keeps its first entry.
-    const byKeyFresh = new Map<string, Card>();
-    for (const { fields, i } of wanted) {
-      const card = newCard(fields, now, hskNewWordDue(level, i));
-      if (!byKeyFresh.has(card.key)) byKeyFresh.set(card.key, card);
-    }
-    const fresh = [...byKeyFresh.values()];
-    const found = await db.cards
-      .where("key")
-      .anyOf(fresh.map((c) => c.key))
-      .toArray();
-    const byKey = new Map<string, Card>(found.map((c) => [c.key, c]));
-    const toAdd = fresh.filter((c) => !byKey.has(c.key));
-    for (const c of toAdd) byKey.set(c.key, c);
-    await db.decks.add(deck);
-    await db.cards.bulkAdd(toAdd);
-    const cardIds = [...new Set(fresh.map((c) => byKey.get(c.key)!.id))];
-    await db.deckCards.bulkPut(cardIds.map((cardId) => ({ deckId: id, cardId })));
+    await createDeck(db, deck, toAdd, now);
     return deck;
   });
 }

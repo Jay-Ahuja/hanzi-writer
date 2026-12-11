@@ -1,4 +1,87 @@
-import type { HanziDb, PromptMode } from "./db.ts";
+import { newCard, type CardFields } from "../domain/card.ts";
+import type { Card, Deck, HanziDb, PromptMode } from "./db.ts";
+
+/** A word to put in a deck; a new card is due at `due` (default: now). */
+export type WordToAdd = CardFields & { due?: Date };
+
+/**
+ * `added`: new cards made. `linked`: existing cards (from other decks) now also in this deck,
+ * with their progress. A word already in this deck counts as neither.
+ */
+export interface AddResult {
+  added: number;
+  linked: number;
+}
+
+const DECK_TABLES = ["decks", "cards", "deckCards"] as const;
+const ALL_TABLES = ["decks", "cards", "deckCards", "reviewLogs"] as const;
+
+/** Save a new deck with its words, in one transaction. Fails, saving nothing, if the id is taken. */
+export async function createDeck(
+  db: HanziDb,
+  deck: Deck,
+  words: readonly WordToAdd[],
+  now: Date = new Date(),
+): Promise<AddResult> {
+  return db.transaction("rw", DECK_TABLES, async () => {
+    await db.decks.add(deck);
+    return putWords(db, deck.id, words, now);
+  });
+}
+
+/**
+ * Put words in an existing deck, in one transaction. Each word becomes a new card, or is linked to
+ * the card that already has its key, which keeps its progress, English and note. A key repeated
+ * in `words` keeps its first entry.
+ */
+export async function addWords(
+  db: HanziDb,
+  deckId: string,
+  words: readonly WordToAdd[],
+  now: Date = new Date(),
+): Promise<AddResult> {
+  return db.transaction("rw", DECK_TABLES, async () => {
+    await existingDeck(db, deckId);
+    return putWords(db, deckId, words, now);
+  });
+}
+
+/** Take cards out of a deck. A card no other deck has is deleted, with its review logs. */
+export async function removeWords(db: HanziDb, deckId: string, cardIds: readonly string[]): Promise<void> {
+  await db.transaction("rw", ALL_TABLES, async () => {
+    await db.deckCards
+      .where("[deckId+cardId]")
+      .anyOf(cardIds.map((cardId) => [deckId, cardId]))
+      .delete();
+    await deleteOrphans(db, cardIds);
+  });
+}
+
+/**
+ * Delete a custom deck. Its cards that no other deck has go too, with their review logs. HSK decks
+ * can't be deleted (turn them off instead).
+ */
+export async function deleteDeck(db: HanziDb, deckId: string): Promise<void> {
+  await db.transaction("rw", ALL_TABLES, async () => {
+    const deck = await existingDeck(db, deckId);
+    if (deck.kind === "hsk") throw new Error(`HSK deck ${deck.name} can't be deleted`);
+    const links = db.deckCards.where("deckId").equals(deckId);
+    const cardIds = (await links.toArray()).map((dc) => dc.cardId);
+    await links.delete();
+    await deleteOrphans(db, cardIds);
+    await db.decks.delete(deckId);
+  });
+}
+
+export type DeckChange = Partial<Pick<Deck, "name" | "promptMode" | "newPerDay" | "active">>;
+
+/** Change a deck's settings. Its cards and progress stay. */
+export async function updateDeck(db: HanziDb, deckId: string, change: DeckChange): Promise<void> {
+  await db.transaction("rw", db.decks, async () => {
+    await existingDeck(db, deckId);
+    await db.decks.update(deckId, change);
+  });
+}
 
 /** Include a deck in Study and due counts, or leave it out. Its cards and progress stay. */
 export async function setDeckActive(db: HanziDb, deckId: string, active: boolean): Promise<void> {
@@ -10,13 +93,45 @@ export async function setPromptMode(db: HanziDb, deckId: string, promptMode: Pro
   await updateDeck(db, deckId, { promptMode });
 }
 
-async function updateDeck(
+async function existingDeck(db: HanziDb, deckId: string): Promise<Deck> {
+  const deck = await db.decks.get(deckId);
+  if (!deck) throw new Error(`Deck ${deckId} not found`);
+  return deck;
+}
+
+/** Add-or-link `words` into `deckId`. Call inside a transaction on decks, cards and deckCards. */
+async function putWords(
   db: HanziDb,
   deckId: string,
-  change: { active?: boolean; promptMode?: PromptMode },
-) {
-  await db.transaction("rw", db.decks, async () => {
-    if (!(await db.decks.get(deckId))) throw new Error(`Deck ${deckId} not found`);
-    await db.decks.update(deckId, change);
-  });
+  words: readonly WordToAdd[],
+  now: Date,
+): Promise<AddResult> {
+  const fresh = new Map<string, Card>();
+  for (const { due, ...fields } of words) {
+    const card = newCard(fields, now, due ?? now);
+    if (!fresh.has(card.key)) fresh.set(card.key, card);
+  }
+  const found = await db.cards
+    .where("key")
+    .anyOf([...fresh.keys()])
+    .toArray();
+  const foundKeys = new Set(found.map((c) => c.key));
+  const toAdd = [...fresh.values()].filter((c) => !foundKeys.has(c.key));
+  const inDeck = new Set(
+    (await db.deckCards.where("deckId").equals(deckId).toArray()).map((dc) => dc.cardId),
+  );
+  const toLink = found.filter((c) => !inDeck.has(c.id));
+  await db.cards.bulkAdd(toAdd);
+  await db.deckCards.bulkAdd([...toAdd, ...toLink].map((c) => ({ deckId, cardId: c.id })));
+  return { added: toAdd.length, linked: toLink.length };
+}
+
+/** Delete each of `cardIds` that no deck has any more, with its review logs. */
+async function deleteOrphans(db: HanziDb, cardIds: readonly string[]): Promise<void> {
+  const stillLinked = new Set(
+    (await db.deckCards.where("cardId").anyOf(cardIds).toArray()).map((dc) => dc.cardId),
+  );
+  const orphans = [...new Set(cardIds)].filter((id) => !stillLinked.has(id));
+  await db.reviewLogs.where("cardId").anyOf(orphans).delete();
+  await db.cards.bulkDelete(orphans);
 }
