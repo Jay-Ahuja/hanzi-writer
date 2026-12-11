@@ -4,7 +4,8 @@ import type { DueCard } from "../../domain/queue.ts";
 import type { CharacterResult } from "../../domain/grade.ts";
 import { CharacterQuiz } from "./CharacterQuiz.tsx";
 import { ResultScreen } from "./ResultScreen.tsx";
-import { useStudySession, type Notice, type Summary } from "./useStudySession.ts";
+import type { Summary } from "../../domain/session.ts";
+import { useStudySession, type Notice } from "./useStudySession.ts";
 
 /** Grid side: as large as the screen allows, leaving room for the prompt and slots. */
 function gridSize(): number {

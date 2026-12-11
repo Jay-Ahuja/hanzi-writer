@@ -4,6 +4,15 @@ import { loadDueQueue } from "../../db/queue.ts";
 import { saveReview, undoReview } from "../../db/reviews.ts";
 import { LEARN_AHEAD_MS, type DueCard } from "../../domain/queue.ts";
 import { proposeGrade, type CharacterResult, type Grade } from "../../domain/grade.ts";
+import {
+  emptyProgress,
+  place,
+  recordSaved,
+  recordSkipped,
+  recordUndo,
+  summary,
+  type Summary,
+} from "../../domain/session.ts";
 import { GRADE_LABEL } from "./grades.ts";
 
 /** A word on screen: being written, or written and waiting for its grade. */
@@ -28,15 +37,6 @@ export type SessionState =
   | { kind: "done"; summary: Summary }
   | { kind: "error"; message: string };
 
-export interface Summary {
-  /** Different words reviewed. */
-  words: number;
-  /** Reviews saved, counting a word once per time it came up. */
-  reviews: number;
-  /** Reviews graded Again. */
-  again: number;
-}
-
 export interface Notice {
   kind: "saved" | "error";
   text: string;
@@ -60,25 +60,22 @@ export function useStudySession(db: HanziDb) {
   const [state, setState] = useState<SessionState>({ kind: "loading" });
   const [notice, setNotice] = useState<Notice | null>(null);
   const [lastReview, setLastReview] = useState<LastReview | null>(null);
-  // Reviews saved (card and grade, in order) and words skipped so far. A word that comes back
-  // (learning step) gets a new position, so the total is recounted on every load.
-  const progress = useRef({ saved: [] as { cardId: string; grade: Grade }[], skip: new Set<string>() });
+  // Reviews saved and words skipped so far (src/domain/session.ts). A ref, not state: it is read
+  // by loadNext right after it changes, and nothing renders it directly.
+  const progress = useRef(emptyProgress());
   // Set while a grade is being saved or a review undone; a second tap meanwhile does nothing.
   // Cleared when that one call finishes, success or failure.
   const busy = useRef(false);
 
   const loadNext = useCallback(async () => {
     const p = progress.current;
-    const queue = await loadDueQueue(db, new Date(), { skip: p.skip, learnAheadMs: LEARN_AHEAD_MS });
+    const queue = await loadDueQueue(db, new Date(), { skip: p.skipped, learnAheadMs: LEARN_AHEAD_MS });
     const next = queue.at(0);
     if (!next) {
-      const words = new Set(p.saved.map((s) => s.cardId)).size;
-      const again = p.saved.filter((s) => s.grade === "again").length;
-      setState({ kind: "done", summary: { words, reviews: p.saved.length, again } });
+      setState({ kind: "done", summary: summary(p) });
       return;
     }
-    const seen = p.saved.length + p.skip.size;
-    setState({ kind: "writing", current: next, position: seen + 1, total: seen + queue.length });
+    setState({ kind: "writing", current: next, ...place(p, queue.length) });
   }, [db]);
 
   const loadNextOrFail = useCallback(
@@ -89,7 +86,7 @@ export function useStudySession(db: HanziDb) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      progress.current = { saved: [], skip: new Set() };
+      progress.current = emptyProgress();
       if (!cancelled) await loadNext();
     })().catch((e: unknown) => {
       if (!cancelled) setState({ kind: "error", message: message(e) });
@@ -113,7 +110,7 @@ export function useStudySession(db: HanziDb) {
       setState({ ...result, saving: true });
       try {
         const log = await saveReview(db, card.id, result.characters, new Date(), grade);
-        progress.current.saved.push({ cardId: card.id, grade });
+        progress.current = recordSaved(progress.current, card.id, grade);
         setLastReview({ log, result: { ...result, saving: false } });
         setNotice({ kind: "saved", text: `${card.hanzi}: ${GRADE_LABEL[grade]}` });
       } catch (e) {
@@ -147,9 +144,7 @@ export function useStudySession(db: HanziDb) {
     } finally {
       busy.current = false;
     }
-    const saved = progress.current.saved;
-    const i = saved.findLastIndex((s) => s.cardId === log.cardId);
-    if (i >= 0) saved.splice(i, 1);
+    progress.current = recordUndo(progress.current, log.cardId);
     setLastReview(null);
     setNotice({ kind: "saved", text: `Undone: ${result.current.card.hanzi}` });
     setState(result);
@@ -158,7 +153,7 @@ export function useStudySession(db: HanziDb) {
   /** A character's stroke data didn't load: skip the word without grading it. */
   const skipWord = useCallback(
     async (current: DueCard, char: string) => {
-      progress.current.skip.add(current.card.id);
+      progress.current = recordSkipped(progress.current, current.card.id);
       setNotice({
         kind: "error",
         text: `Couldn't load the strokes for ${char}. Skipped ${current.card.hanzi}, not graded.`,
