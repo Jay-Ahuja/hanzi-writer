@@ -10,6 +10,8 @@ export interface HskWord {
   p: string;
   /** English. */
   e: string;
+  /** Context note shown after the English, e.g. "(learned skill)"; absent when the word has none. */
+  n?: string;
 }
 
 /** Built-in levels. 7 holds levels 7–9, which the HSK 3.0 standard lists together. */

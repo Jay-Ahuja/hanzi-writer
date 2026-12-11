@@ -85,6 +85,24 @@ describe("buildLevel", () => {
     expect(words).toEqual([{ s: "老师", t: "老師", p: "lǎoshī", e: "teacher" }]);
   });
 
+  it("adds each word's context note, keyed by simplified|shipped pinyin, and reports words without one", () => {
+    const { words, report } = buildLevel(
+      [
+        ["老師", "老师", "lǎoshī", "teacher"],
+        ["爸爸", "爸爸", "bàba", "dad"],
+      ],
+      new Map([["老师", dict("老师", [["lǎo shī", ["teacher"]]], "老師")]]),
+      hasStrokes,
+      {},
+      { "老师|lǎoshī": "(at school)", "老师|lǎo shī": "(wrong key)" },
+    );
+    expect(words.map((w) => [w.s, w.n])).toEqual([
+      ["老师", "(at school)"],
+      ["爸爸", undefined],
+    ]);
+    expect(report.noNote).toEqual(["爸爸 bàba"]);
+  });
+
   it("falls back to the list's own meaning (first three items) when no reading matches", () => {
     const { words, report } = buildLevel(
       [["爸爸", "爸爸", "bàba", "old man, father, papa, daddy, CL:個|个[ge4]"]],

@@ -29,7 +29,7 @@ export async function activateHskDeck(
     const toAdd = words.flatMap((w, i) => {
       const hanzi = script === "simplified" ? w.s : w.t;
       const due = hskNewWordDue(level, i);
-      return hanzi ? [{ script, hanzi, pinyin: w.p, english: w.e, contextNote: "", due }] : [];
+      return hanzi ? [{ script, hanzi, pinyin: w.p, english: w.e, contextNote: w.n ?? "", due }] : [];
     });
     await createDeck(db, deck, toAdd, now);
     return deck;

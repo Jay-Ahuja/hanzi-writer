@@ -50,6 +50,16 @@ describe("activateHskDeck", () => {
     expect(home.decks.map((d) => [d.name, d.wordCount, d.new])).toEqual([["HSK 1 · simplified", 3, 3]]);
   });
 
+  it("gives each card its word's context note, or none (AC25)", async () => {
+    const words: HskWord[] = [{ ...LEVEL_1[0], n: "(at school)" }, LEVEL_1[1]];
+    await activateHskDeck(db, 1, "simplified", words, NOW);
+    const notes = (await db.cards.toArray()).map((c) => [c.hanzi, c.contextNote]).sort();
+    expect(notes).toEqual([
+      ["学生", ""],
+      ["老师", "(at school)"],
+    ]);
+  });
+
   it("keeps the list's order for new words", async () => {
     await activateHskDeck(db, 1, "simplified", LEVEL_1, NOW);
     expect((await loadDueQueue(db, NOW)).map((e) => e.card.hanzi)).toEqual(["老师", "学生", "妈妈"]);

@@ -25,9 +25,14 @@ export interface LevelReport {
   tonelessMatch: string[];
   noEnglish: string[];
   unsplitPinyin: string[];
+  /** Words with no context note (`simplified pinyin`). */
+  noNote: string[];
   /** Override keys that were applied. */
   overridden: string[];
 }
+
+/** Context notes by `simplified|pinyin`, the pinyin as shipped (scripts/data/context-notes.json). */
+export type ContextNotes = Readonly<Record<string, string>>;
 
 /** Corrections for words the sources get wrong, keyed by the list's `simplified|pinyin` (tone digits dropped). */
 export type Overrides = Readonly<Record<string, Partial<Pick<HskWord, "p" | "e">>>>;
@@ -87,6 +92,7 @@ export function buildLevel(
   dictionary: ReadonlyMap<string, DictEntry>,
   hasStrokes: (char: string) => boolean,
   overrides: Overrides = {},
+  notes: ContextNotes = {},
 ): { words: HskWord[]; report: LevelReport } {
   const report: LevelReport = {
     notAWord: [],
@@ -97,6 +103,7 @@ export function buildLevel(
     tonelessMatch: [],
     noEnglish: [],
     unsplitPinyin: [],
+    noNote: [],
     overridden: [],
   };
   const words: HskWord[] = [];
@@ -144,7 +151,9 @@ export function buildLevel(
     if (!syllables(p, charactersOf(s).length)) report.unsplitPinyin.push(key);
     const traditionalOk = allStrokes(t);
     if (!traditionalOk) report.noTraditionalStrokes.push(t);
-    words.push({ s, t: traditionalOk ? t : null, p, e });
+    const n = notes[`${s}|${p}`];
+    if (!n) report.noNote.push(key);
+    words.push({ s, t: traditionalOk ? t : null, p, e, ...(n ? { n } : {}) });
   }
   return { words, report };
 }

@@ -8,7 +8,8 @@ import { cardKey, charactersOf } from "../../src/domain/card.ts";
 import { DICTIONARY_SHARDS, dictionaryShard, type DictionaryRow } from "../../src/domain/dictionary.ts";
 import { HSK_LEVELS, type HskWord } from "../../src/domain/hsk.ts";
 import { syllables } from "../../src/domain/pinyin.ts";
-import type { CharacterTable } from "./hskData.ts";
+import { noteKey, noteProblem } from "./contextNotes.ts";
+import type { CharacterTable, ContextNotes } from "./hskData.ts";
 import { OVERRIDES } from "./hskOverrides.ts";
 
 const DATA = resolve(import.meta.dirname, "../../public/data");
@@ -61,6 +62,25 @@ describe.each(levels)("hsk-$n.json", ({ words }) => {
       const repeated = keys.filter((k, i) => keys.indexOf(k) !== i);
       expect(repeated, script).toEqual([]);
     }
+  });
+});
+
+describe("context notes", () => {
+  const notes = JSON.parse(
+    readFileSync(resolve(import.meta.dirname, "../data/context-notes.json"), "utf8"),
+  ) as ContextNotes;
+  const shipped = levels.flatMap(({ words }) => words);
+
+  it("ship only notes that pass the checks: short, no Chinese characters or pinyin (decision #61)", () => {
+    const bad = shipped.filter((w) => w.n !== undefined && noteProblem(w.n)).map((w) => `${w.s}: ${w.n}`);
+    expect(bad).toEqual([]);
+    expect(shipped.filter((w) => w.n !== undefined && showsAnswer(w.n, w.s, w.t ?? w.s))).toEqual([]);
+  });
+
+  it("are all in the shipped data, each on the word it was written for", () => {
+    const shippedNotes = new Map(shipped.map((w) => [noteKey(w), w.n]));
+    const wrong = Object.entries(notes).filter(([key, note]) => shippedNotes.get(key) !== note);
+    expect(wrong.map(([key]) => key)).toEqual([]);
   });
 });
 

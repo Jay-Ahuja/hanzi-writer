@@ -17,6 +17,7 @@
     "db:seed": "node scripts/seed.mts",
     "data:build": "node scripts/build-data.mts",
     "data:strokes": "node scripts/copy-strokes.mts",
+    "data:notes": "node scripts/context-notes.mts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test",

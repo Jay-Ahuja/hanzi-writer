@@ -11,7 +11,13 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { buildDictionary } from "./lib/cedict.ts";
-import { buildCharacters, buildLevel, type DictEntry, type LevelReport } from "./lib/hskData.ts";
+import {
+  buildCharacters,
+  buildLevel,
+  type ContextNotes,
+  type DictEntry,
+  type LevelReport,
+} from "./lib/hskData.ts";
 import { OVERRIDES } from "./lib/hskOverrides.ts";
 
 const CACHE = ".data-cache";
@@ -59,6 +65,10 @@ for (const { n } of LEVELS) {
   for (const e of entries) dictionary.set(e.s, e);
 }
 
+// Context notes, written by `npm run data:notes` (scripts/context-notes.mts), keyed by simplified|pinyin.
+const notes = JSON.parse(readFileSync("scripts/data/context-notes.json", "utf8")) as ContextNotes;
+const notesUsed = new Set<string>();
+
 const totals: Record<keyof LevelReport, number> = {
   notAWord: 0,
   noStrokes: 0,
@@ -69,6 +79,7 @@ const totals: Record<keyof LevelReport, number> = {
   noEnglish: 0,
   overridden: 0,
   unsplitPinyin: 0,
+  noNote: 0,
 };
 for (const { n, list } of LEVELS) {
   const tsv = await cached(`${HSK_LIST}/${list}`, `hsk-${n}.tsv`);
@@ -76,8 +87,9 @@ for (const { n, list } of LEVELS) {
     .split("\n")
     .filter((l) => l.trim())
     .map((l) => l.split("\t"));
-  const { words, report } = buildLevel(rows, dictionary, hasStrokes, OVERRIDES);
+  const { words, report } = buildLevel(rows, dictionary, hasStrokes, OVERRIDES, notes);
   for (const k of report.overridden) applied.add(k);
+  for (const w of words) notesUsed.add(`${w.s}|${w.p}`);
   writeFileSync(join(OUT, `hsk-${n}.json`), JSON.stringify(words));
   const left = Object.entries(report)
     .filter(([, v]) => v.length)
@@ -90,6 +102,8 @@ for (const { n, list } of LEVELS) {
 console.log("Totals:", totals);
 const unused = Object.keys(OVERRIDES).filter((k) => !applied.has(k));
 if (unused.length) console.warn(`Overrides that matched no word (check the key): ${unused.join(", ")}`);
+const staleNotes = Object.keys(notes).filter((k) => !notesUsed.has(k));
+if (staleNotes.length) console.warn(`Context notes that matched no word: ${staleNotes.join(", ")}`);
 
 const characters = buildCharacters((await cached(MMAH, "mmah-dictionary.txt")).split("\n"), hasStrokes);
 writeFileSync(join(OUT, "characters.json"), JSON.stringify(characters));
