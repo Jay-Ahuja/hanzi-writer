@@ -80,6 +80,8 @@ True today, will break later. /handoff raises these when the next step crosses o
 - Undo is one level, held in memory: leaving the session or reloading drops it.
 - Undo's "latest review of this card" check sorts by `reviewedAt` from the device clock. Breaks at: a clock change mid-session, or importing logs from a device with clock skew (milestone 7).
 - `loadDueQueue` (`src/db/queue.ts`) reads every candidate card (due, plus learning cards in the learn-ahead window) as full objects, their links in one `anyOf` query and all decks, once per word load. New cards are due from creation, so with all HSK decks active that is still ~11k card objects per word (no longer ~11k queries). Breaks at: milestone 3 with HSK decks; new-per-day limits will shrink the candidates, or the session should hold its queue instead of reloading it.
+- Browser floor is Vite 8's default build target (`baseline-widely-available`: Safari/iOS 16.4, Chrome 111); `vite.config.ts` sets no `build.target`. Breaks at: an older iPad that can't update past iOS 15.
+- Session progress (`src/domain/session.ts`: position, summary, Undo's bookkeeping) is in memory only and restarts from zero on remount or reload. Breaks at: the spec's "device sleeps mid-session, resumes from the current word" if iOS evicts the page.
 
 ## Decisions
 
@@ -91,5 +93,5 @@ One line each: date, decision, why. Only decisions worth remembering.
 - 2026-12-10: A grade is saved as soon as the last character is written (milestone 1 has no result screen); card update and ReviewLog share one Dexie transaction.
 - 2026-12-11: From milestone 2, nothing is saved until the learner confirms a grade on the result screen. Undo deletes the log and restores `ReviewLog.before` in one transaction, and only the card's latest review can be undone.
 - 2026-12-11: What is due is decided in one pure function, `dueQueue` (`src/domain/queue.ts`), fed by `loadDueQueue`; both the session and home use it. A card in several active decks is studied from the first by deck id. Milestone 3 adds study day, new-per-day and reviews-before-new there (architecture review 2026-12-11, #1).
-- 2026-12-11: Session bookkeeping (position, summary, undo, skipped words) is a pure immutable module, `src/domain/session.ts`; React hooks hold only I/O and state (architecture review 2026-12-11, #2). Avoid ES2023 array methods newer than Safari 15.4 (`toSpliced`, `toSorted`) in app code: iPad Safari is a target.
+- 2026-12-11: Session bookkeeping (position, summary, undo, skipped words) is a pure immutable module, `src/domain/session.ts`; React hooks hold only I/O and state (architecture review 2026-12-11, #2).
 - 2026-12-10: E2E harness translated from the Next.js + SQLite reference: "fresh temp database per run" becomes a fresh IndexedDB per browser context, plus an automatic fixture that resets it through the app's own code (`window.__e2e`, in a separate `dist-e2e` build).

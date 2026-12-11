@@ -32,13 +32,14 @@ Refactor (2026-12-11), architecture review #2: session bookkeeping (position and
 
 ## Blockers / known bugs
 
+- Undo stays visible while the next word loads after a skipped word (stroke data failed); pressing it then shows the undone result screen, which the in-flight load overwrites with the next word (position off by one). Pre-existing; for `/debug` (hide Undo during a load, or drop a stale load's result).
 - Grid size is fixed when the session starts (rotating mid-session keeps the old size) and capped at 480 px, leaving space unused on iPad. Resizing remounts the quiz and would lose the current character's mistakes, so it needs care. For `/polish`.
 - No loading spinner in the grid when stroke data takes over 300 ms (spec States section). For milestone 3 or `/polish`.
 - Editing a card's English and context note from the result screen (spec States) is not built; it belongs with AC25 (milestone 6).
 
 ## Next step
 
-`/build docs/specs/01-handwriting-srs.md milestone 3`: the HSK 3.0 data pipeline and decks, study day, queue builder and prompt modes (AC9, AC10, AC12, AC13, AC21). Study day, new-per-day and reviews-before-new go into `dueQueue` (`src/domain/queue.ts`); session counts (e.g. new words introduced today) go into `src/domain/session.ts`. Review #4 (`domain/card.ts`: card key, characters, new card) fits at the start of its data pipeline. It replaces the stand-in character data in `src/data/characters.ts` and the seed-only stroke files. Its pinyin must split with `syllables()` (apostrophes before vowel-initial syllables), or tone colours fall back to plain text. Before it, consider `/polish` for the writing and result screens.
+`/build docs/specs/01-handwriting-srs.md milestone 3`: the HSK 3.0 data pipeline and decks, study day, queue builder and prompt modes (AC9, AC10, AC12, AC13, AC21). Study day, new-per-day and reviews-before-new go into `dueQueue` (`src/domain/queue.ts`); the new-per-day limit must come from saved data (`introducedAt`), since it spans sessions and reloads; `src/domain/session.ts` holds only in-session counts (e.g. new words in this session's summary). Review #4 (`domain/card.ts`: card key, characters, new card) fits at the start of its data pipeline. It replaces the stand-in character data in `src/data/characters.ts` and the seed-only stroke files. Its pinyin must split with `syllables()` (apostrophes before vowel-initial syllables), or tone colours fall back to plain text. Before it, consider `/polish` for the writing and result screens.
 
 ## Maintenance
 

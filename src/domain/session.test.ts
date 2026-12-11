@@ -27,9 +27,9 @@ describe("place", () => {
   });
 
   it("gives a word back in a learning step a new position, growing the total", () => {
-    // 2 words; a graded Again comes back: 3 positions in all.
-    const p = run(saved("a", "again"), saved("b", "good"));
-    expect(place(p, 1)).toEqual({ position: 3, total: 3 });
+    // 2 words; a, graded Again, came back and was saved again; one more word to go: 4 positions.
+    const p = run(saved("a", "again"), saved("b", "good"), saved("a", "good"));
+    expect(place(p, 1)).toEqual({ position: 4, total: 4 });
   });
 
   it("counts a word skipped twice once", () => {
@@ -64,7 +64,7 @@ describe("recordUndo", () => {
   });
 
   it("changes nothing for a card with no saved review", () => {
-    const before = run(saved("a", "good"));
+    const before = run(saved("a", "good"), saved("b", "hard"));
     expect(recordUndo(before, "zzz")).toEqual(before);
   });
 });
