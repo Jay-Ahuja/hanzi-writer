@@ -1,6 +1,6 @@
 import HanziWriter, { type HanziWriterOptions } from "hanzi-writer";
 import { loadStrokeData } from "./strokeData.ts";
-import { OUTLINE_COLOR } from "./writerColors.ts";
+import { writerColors } from "./writerColors.ts";
 
 /** A Hanzi Writer drawn into an element, and how to take it down again. */
 export interface WriterHandle {
@@ -21,7 +21,7 @@ export type WriterOptions = Partial<HanziWriterOptions> & {
 
 /**
  * The one place the app creates a Hanzi Writer: stroke data from the app's own files, the app's
- * animation speed and outline colour, a `loaded` promise that also settles on failure (the
+ * animation speed, the theme's colours (writerColors), a `loaded` promise that also settles on failure (the
  * library's quiz() never does), and a dispose that undoes whatever the writer was doing.
  * Hanzi Writer has no destroy: its document listeners stay (see Gotchas in docs/architecture.md).
  */
@@ -36,7 +36,7 @@ export function createWriter(el: HTMLElement, char: string, options: WriterOptio
     width: size,
     height: size,
     padding,
-    outlineColor: OUTLINE_COLOR,
+    ...writerColors(el),
     // Quick enough not to stall a session.
     strokeAnimationSpeed: 1.5,
     delayBetweenStrokes: 150,

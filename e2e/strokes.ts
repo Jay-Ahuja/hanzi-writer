@@ -76,7 +76,7 @@ export async function passIntro(page: Page, grid: Locator, char: string): Promis
   await expect(grid).toHaveAttribute("data-step", "write");
 }
 
-/** Colours the app gives Hanzi Writer (src/features/writing/writerColors.ts), as computed RGB. */
+/** Light-theme colours the app gives Hanzi Writer (`--writer-*` tokens in src/index.css), as computed RGB. */
 export const HINT_RGB = "224, 138, 0"; // a hint: the next stroke, highlighted
 export const OUTLINE_RGB = "221, 221, 221"; // the whole character's outline, after Reveal
 

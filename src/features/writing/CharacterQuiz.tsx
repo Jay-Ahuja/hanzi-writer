@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CharacterResult } from "../../domain/grade.ts";
 import { GridLines } from "./GridLines.tsx";
 import { createWriter } from "./writer.ts";
-import { HINT_COLOR } from "./writerColors.ts";
 
 /** How long a finished character stays on the grid, so its last stroke visibly snaps into place. */
 const FINISHED_PAUSE_MS = 400;
@@ -85,7 +84,6 @@ export function CharacterQuiz({
       showOutline: trace,
       showHintAfterMisses: HINT_AFTER_MISTAKES,
       leniency,
-      highlightColor: HINT_COLOR,
       // Slower than the default flash, so a hint is visible long enough to follow.
       strokeHighlightSpeed: 0.5,
       highlightOnComplete: false,

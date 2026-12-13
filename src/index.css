@@ -1,5 +1,25 @@
 :root {
   color-scheme: light dark;
+  /* Colour tokens (AC24: light and dark follow the system). Use these, not raw colours. */
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --accent: #2f5fd0; /* filled buttons, with white text */
+  --accent-line: #2f5fd0; /* outlines and borders */
+  --focus: #4a7dff;
+  --danger: #c62828;
+  --grid-line: #c62828;
+  /* Tone colours (spec): 1 red, 2 green, 3 blue, 4 purple, neutral grey. */
+  --tone-1: #d32f2f;
+  --tone-2: #2e7d32;
+  --tone-3: #1565c0;
+  --tone-4: #7b1fa2;
+  --tone-5: #757575;
+  /* Hanzi Writer's colours, resolved by writerColors() (it can't read var()). e2e/strokes.ts
+     matches the light outline and hint by value. */
+  --writer-stroke: #555555;
+  --writer-drawing: #333333;
+  --writer-outline: #dddddd;
+  --writer-hint: #e08a00;
   font-family:
     system-ui,
     -apple-system,
@@ -9,8 +29,28 @@
   line-height: 1.5;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121418;
+    --fg: #e8e8ea;
+    --accent-line: #7aa2ff;
+    --danger: #ff7a7a;
+    --grid-line: #d06060;
+    --tone-1: #ff6b6b;
+    --tone-2: #5cc66a;
+    --tone-3: #6aa9ff;
+    --tone-4: #c78bff;
+    --tone-5: #a0a0a0;
+    --writer-stroke: #e6e6e6;
+    --writer-drawing: #ffffff;
+    --writer-outline: #3a3f47;
+  }
+}
+
 body {
   margin: 0;
+  background: var(--bg);
+  color: var(--fg);
 }
 
 .app {
@@ -45,7 +85,7 @@ button {
 }
 
 button:focus-visible {
-  outline: 3px solid #4a7dff;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -56,8 +96,8 @@ button[aria-disabled="true"] {
 }
 
 button.primary {
-  background: #2f5fd0;
-  border-color: #2f5fd0;
+  background: var(--accent);
+  border-color: var(--accent);
   color: white;
 }
 
@@ -90,7 +130,7 @@ button.primary {
 
 .notice-error {
   opacity: 1;
-  color: #c62828;
+  color: var(--danger);
 }
 
 .prompt {
@@ -157,7 +197,7 @@ button.primary {
 }
 
 .slot-current {
-  border: 2px solid #2f5fd0;
+  border: 2px solid var(--accent-line);
 }
 
 .grid {
@@ -178,7 +218,7 @@ button.primary {
 
 .grid-lines {
   fill: none;
-  stroke: #c62828;
+  stroke: var(--grid-line);
   stroke-width: 0.3;
   stroke-dasharray: 1.5 1.5;
   opacity: 0.5;
@@ -206,21 +246,20 @@ button.primary {
   flex: 1;
 }
 
-/* Tone colours (spec): 1 red, 2 green, 3 blue, 4 purple, neutral grey. */
 .tone-1 {
-  color: #d32f2f;
+  color: var(--tone-1);
 }
 .tone-2 {
-  color: #2e7d32;
+  color: var(--tone-2);
 }
 .tone-3 {
-  color: #1565c0;
+  color: var(--tone-3);
 }
 .tone-4 {
-  color: #7b1fa2;
+  color: var(--tone-4);
 }
 .tone-5 {
-  color: #757575;
+  color: var(--tone-5);
 }
 
 .study > .prompt-meta {
@@ -308,8 +347,8 @@ button.primary {
 }
 
 .grade-proposed {
-  background: #2f5fd0;
-  border-color: #2f5fd0;
+  background: var(--accent);
+  border-color: var(--accent);
   color: white;
 }
 
@@ -362,7 +401,7 @@ select {
 }
 
 select:focus-visible {
-  outline: 3px solid #4a7dff;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -416,7 +455,7 @@ input.per-day {
 
 input:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid #4a7dff;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -445,13 +484,13 @@ input[type="radio"] {
 }
 
 [aria-invalid="true"] {
-  border-color: #c62828;
-  outline-color: #c62828;
+  border-color: var(--danger);
+  outline-color: var(--danger);
 }
 
 .field-error {
   margin: 0.25rem 0;
-  color: #c62828;
+  color: var(--danger);
 }
 
 .deck-editor h2 {
@@ -499,15 +538,15 @@ input[type="radio"] {
 }
 
 button.danger {
-  border-color: #c62828;
-  color: #c62828;
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 .confirm-row {
   flex-basis: 100%;
   padding: 0.5rem 0.75rem;
   border-radius: 0.5rem;
-  background: color-mix(in srgb, #c62828 8%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
 .confirm-question {
