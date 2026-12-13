@@ -177,6 +177,8 @@ export function useStudySession(db: HanziDb, deckId?: string) {
         return `Couldn't save the English and note. Try again. (${message(e)})`;
       }
       const edited = { ...card, english: text.english.trim(), contextNote: text.contextNote.trim() };
+      // A patch of the result screen, not a screen change: no show(). Bumping the count here would
+      // drop the load a grade started meanwhile and leave the session stuck on that result screen.
       setState((s) =>
         s.kind === "result" && s.current.card.id === card.id
           ? { ...s, current: { ...s.current, card: edited } }

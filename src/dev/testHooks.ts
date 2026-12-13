@@ -108,7 +108,12 @@ export async function installTestHooks(db: HanziDb): Promise<void> {
           held();
           spin();
         };
-        tx.onerror = () => failed(tx.error);
+        // Failed or aborted (before or after it was held): nothing is held any more.
+        tx.onerror = tx.onabort = () => {
+          released = true;
+          release = null;
+          failed(tx.error ?? new Error("The review-log hold was aborted"));
+        };
       }),
     releaseReviewLogs: async () => {
       if (!release) throw new Error("The review logs aren't held");
