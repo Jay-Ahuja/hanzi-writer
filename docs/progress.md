@@ -34,14 +34,14 @@ Nothing is in progress; `main` is clean.
 
 ## Next step
 
-Milestone 6 is done. `/architecture-review` is due (last run after milestone 4; due after milestone 6 or 7, per Maintenance). Then type: `/build docs/specs/01-handwriting-srs.md milestone 7` (offline PWA, backup, settings, theme).
+Milestone 6 is done and `/architecture-review` ran (2026-12-13; pick an opportunity from its report, or go straight on). Then type: `/build docs/specs/01-handwriting-srs.md milestone 7` (offline PWA, backup, settings, theme).
 
 ## Maintenance
 
 Written by /retro and /architecture-review when they run. Copied unchanged by /handoff.
 
 - `/retro`: 2026-12-11 after milestone 5 (eab08e8 fix; HSK English no longer shows the answer)
-- `/architecture-review`: 2026-12-11 after milestone 4 (1aa0c92), [report](reviews/architecture-2026-12-11-m4.md)
+- `/architecture-review`: 2026-12-13 after milestone 6 (c7344f4), [report](reviews/architecture-2026-12-13-m6.md)
 
 ## Last checked
 

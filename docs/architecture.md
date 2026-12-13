@@ -79,6 +79,8 @@ Framework or library behaviour that surprised us. Read before UI or framework wo
 - CC-CEDICT English reaches the app through two builds: HSK words (complete-hsk-vocabulary's copy, `buildLevel`) and the add-words dictionary (`cedict.txt`, `buildDictionary`). A cleaning rule belongs in `joinMeanings`, which both use; the milestone 5 answer-leak fix went into the dictionary only and the HSK decks kept the leak (spec decision #61).
 - Chromium logs a console error for every failed fetch (a deliberate 503 in a test); the `consoleErrors` fixture then fails the test. Filter that one message, as `custom-decks.spec.ts` and `decks.spec.ts` do.
 - Playwright's `fill()` focuses an input without a click, so a document-level click handler (the result screen's "tap anywhere to continue") never sees it. A test that a tap inside a form doesn't trigger such a handler must `click()` the field first.
+- Hanzi Writer parses colour options itself (`colorStringToVals`): only `#hex` or `rgb()`/`rgba()`. `var(--x)` or `color-mix()` throws "Invalid color", so theme colours must be resolved (`getComputedStyle`) before they reach `createWriter`. Its defaults (`strokeColor #555`, `drawingColor #333`) are near-invisible on a dark background.
+- Hanzi Writer reads `(options.leniency || 1)`, so a leniency of 0 silently means 1.
 
 ## Assumptions
 
