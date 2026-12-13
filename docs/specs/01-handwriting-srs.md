@@ -200,7 +200,7 @@ Deletion: deleting a deck deletes its DeckCards, then any card with no DeckCard 
 - [ ] AC22: The weak-characters list ranks characters by mistakes + hints in the last 30 days; practising them doesn't change any card's FSRS state. [unit + e2e]
 - [ ] AC23: Stats show reviews today, streak, words learned per deck, 7-day forecast and override rate, computed from ReviewLogs. [unit]
 - [ ] AC24: Light and dark themes follow the system setting. [e2e]
-- [ ] AC25: HSK words have context notes (none containing a character of the word, decision #61), and editing a card's English or note persists and appears in its next prompt. [unit + e2e]
+- [x] AC25: HSK words have context notes (none containing a character of the word, decision #61), and editing a card's English or note persists and appears in its next prompt. [unit + e2e]
 
 ## Milestones
 
