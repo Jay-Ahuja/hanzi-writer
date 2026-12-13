@@ -272,6 +272,53 @@ test("Undo at session end returns to the last word's result screen", async ({ pa
   expect(await db.sessionLogs()).toEqual([]);
 });
 
+test("a word skipped while Undo is saving doesn't replace the undone result screen", async ({ page, db }) => {
+  // 学's stroke data waits inside the page until the test lets it fail, so the skip (and the load
+  // of the word after it) starts while the Undo is still being saved.
+  await page.addInitScript(() => {
+    const realFetch = window.fetch.bind(window);
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    (window as unknown as { openStrokeGate: () => void }).openStrokeGate = () => open();
+    window.fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes("/strokes/%E5%AD%A6.json")) {
+        await gate;
+        return new Response("not found", { status: 404 });
+      }
+      return realFetch(input, init);
+    };
+  });
+  await db.seed({ reviews: true });
+  await startStudy(page);
+  await writeCharacter(page, grid(page), "老");
+  await writeCharacter(page, grid(page), "师");
+  await gradeButton(page, "Good").click();
+  await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
+
+  await db.holdReviewLogs(); // the Undo below can't finish until released
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.evaluate(() => (window as unknown as { openStrokeGate: () => void }).openStrokeGate());
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't load the strokes for 学" })).toBeVisible();
+  // The skip's load now waits behind the Undo (both use the cards table): Undo finishes first.
+  await db.releaseReviewLogs();
+  await expect(page.getByRole("status")).toHaveText("Undone: 老师");
+  await expect(result(page).getByRole("heading", { level: 1 })).toHaveText("老师");
+
+  // A write to the cards table runs only after the skip's load has finished; one frame later,
+  // whatever that load would show is on screen.
+  await db.setContextNote("谢谢", "after the load");
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
+  await expect(result(page).getByRole("heading", { level: 1 })).toHaveText("老师");
+  await expect(grid(page)).toHaveCount(0);
+  expect(await db.sessionLogs()).toEqual([]);
+
+  // The session goes on from the undone word: 学生 stays skipped, 你好 comes next.
+  await gradeButton(page, "Good").click();
+  await expect(page.getByRole("heading", { name: "hello" })).toBeVisible();
+  expect(await db.sessionLogs()).toEqual([expect.objectContaining({ finalGrade: "good" })]);
+});
+
 test("a save that fails keeps the result screen with a message, and choosing a grade again saves it", async ({
   page,
   db,

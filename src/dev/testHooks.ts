@@ -30,6 +30,12 @@ export interface E2eHooks {
   /** Close the database so every read and write fails, until openDb. */
   closeDb(): Promise<void>;
   openDb(): Promise<void>;
+  /**
+   * Hold a write lock on the review logs (resolves once held), so a save or undo waits behind it
+   * while other reads and writes go on; releaseReviewLogs lets it through.
+   */
+  holdReviewLogs(): Promise<void>;
+  releaseReviewLogs(): Promise<void>;
 }
 
 declare global {
@@ -62,6 +68,7 @@ async function dump(db: HanziDb): Promise<E2eDump> {
 
 export async function installTestHooks(db: HanziDb): Promise<void> {
   const deleted = new Map<string, Card>();
+  let release: (() => void) | null = null;
   window.__e2e = {
     seed: (options) => seed(db, new Date(), options),
     reset: () => reset(db),
@@ -81,6 +88,31 @@ export async function installTestHooks(db: HanziDb): Promise<void> {
     closeDb: async () => db.close({ disableAutoOpen: true }),
     openDb: async () => {
       await db.open();
+    },
+    holdReviewLogs: () =>
+      new Promise<void>((held, failed) => {
+        if (release) throw new Error("The review logs are already held");
+        let released = false;
+        release = () => {
+          released = true;
+          release = null;
+        };
+        // An IndexedDB transaction commits once it has no request pending: keep one going.
+        const tx = db.backendDB().transaction("reviewLogs", "readwrite");
+        const store = tx.objectStore("reviewLogs");
+        const spin = () => {
+          if (released) return;
+          store.count().onsuccess = spin;
+        };
+        store.count().onsuccess = () => {
+          held();
+          spin();
+        };
+        tx.onerror = () => failed(tx.error);
+      }),
+    releaseReviewLogs: async () => {
+      if (!release) throw new Error("The review logs aren't held");
+      release();
     },
     setContextNote: async (hanzi, note) => {
       const n = await db.cards.filter((c) => c.hanzi === hanzi).modify({ contextNote: note });

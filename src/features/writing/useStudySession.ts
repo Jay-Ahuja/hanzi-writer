@@ -69,44 +69,51 @@ export function useStudySession(db: HanziDb, deckId?: string) {
   // Set while a grade is being saved or a review undone; a second tap meanwhile does nothing.
   // Cleared when that one call finishes, success or failure.
   const busy = useRef(false);
+  // Counts screen changes. Bumped by show() and by each load as it starts; never reset. A load
+  // shows its word only if the count is still the one it started with, so a load that finishes
+  // after an Undo, a grade or a later load is dropped (the Undo race, architecture review
+  // 2026-12-13 #4). Two loads at once: only the later one shows. After unmount React ignores it.
+  const generation = useRef(0);
 
+  /** Change the screen now; any load still running is dropped. */
+  const show = useCallback((next: SessionState) => {
+    generation.current++;
+    setState(next);
+  }, []);
+
+  /** Load the next word (or the session's end, or the error) and show it, unless the screen moved on. */
   const loadNext = useCallback(async () => {
-    const p = progress.current;
-    const queue = await loadDueQueue(db, new Date(), {
-      skip: p.skipped,
-      learnAheadMs: LEARN_AHEAD_MS,
-      deckId,
-    });
-    const next = queue.at(0);
-    if (!next) {
-      setState({ kind: "done", summary: summary(p) });
-      return;
+    const mine = ++generation.current;
+    let next: SessionState;
+    try {
+      const p = progress.current;
+      const queue = await loadDueQueue(db, new Date(), {
+        skip: p.skipped,
+        learnAheadMs: LEARN_AHEAD_MS,
+        deckId,
+      });
+      const first = queue.at(0);
+      next = first
+        ? { kind: "writing", current: first, ...place(p, queue.length) }
+        : { kind: "done", summary: summary(p) };
+    } catch (e) {
+      next = { kind: "error", message: message(e) };
     }
-    setState({ kind: "writing", current: next, ...place(p, queue.length) });
+    if (generation.current === mine) setState(next);
   }, [db, deckId]);
 
-  const loadNextOrFail = useCallback(
-    () => loadNext().catch((e: unknown) => setState({ kind: "error", message: message(e) })),
-    [loadNext],
-  );
-
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      progress.current = emptyProgress();
-      if (!cancelled) await loadNext();
-    })().catch((e: unknown) => {
-      if (!cancelled) setState({ kind: "error", message: message(e) });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [db, loadNext]);
+    progress.current = emptyProgress();
+    void loadNext();
+  }, [loadNext]);
 
   /** The learner finished every character of the word: show its result screen. */
-  const finishWord = useCallback((word: OnScreen, characters: CharacterResult[]) => {
-    setState({ ...word, kind: "result", characters, proposed: proposeGrade(characters), saving: false });
-  }, []);
+  const finishWord = useCallback(
+    (word: OnScreen, characters: CharacterResult[]) => {
+      show({ ...word, kind: "result", characters, proposed: proposeGrade(characters), saving: false });
+    },
+    [show],
+  );
 
   /** Save the word on the result screen with the grade the learner chose, then load the next. */
   const confirmGrade = useCallback(
@@ -114,7 +121,7 @@ export function useStudySession(db: HanziDb, deckId?: string) {
       if (busy.current) return;
       busy.current = true;
       const { card } = result.current;
-      setState({ ...result, saving: true });
+      show({ ...result, saving: true });
       try {
         const log = await saveReview(db, card.id, result.characters, new Date(), grade);
         progress.current = recordSaved(progress.current, card.id, grade);
@@ -125,14 +132,14 @@ export function useStudySession(db: HanziDb, deckId?: string) {
           kind: "error",
           text: `Couldn't save your review of ${card.hanzi}. Nothing was graded; choose a grade to try again. (${message(e)})`,
         });
-        setState({ ...result, saving: false });
+        show({ ...result, saving: false });
         return;
       } finally {
         busy.current = false;
       }
-      await loadNextOrFail();
+      await loadNext();
     },
-    [db, loadNextOrFail],
+    [db, loadNext, show],
   );
 
   /** Undo the last saved review and go back to its result screen. */
@@ -154,8 +161,8 @@ export function useStudySession(db: HanziDb, deckId?: string) {
     progress.current = recordUndo(progress.current, log.cardId);
     setLastReview(null);
     setNotice({ kind: "saved", text: `Undone: ${result.current.card.hanzi}` });
-    setState(result);
-  }, [db, lastReview]);
+    show(result);
+  }, [db, lastReview, show]);
 
   /**
    * Save new English and note for the word on the result screen (AC25), and show them there.
@@ -189,9 +196,9 @@ export function useStudySession(db: HanziDb, deckId?: string) {
         kind: "error",
         text: `Couldn't load the strokes for ${char}. Skipped ${current.card.hanzi}, not graded.`,
       });
-      await loadNextOrFail();
+      await loadNext();
     },
-    [loadNextOrFail],
+    [loadNext],
   );
 
   // Undo is offered on the next word and at session end, not on a result screen.

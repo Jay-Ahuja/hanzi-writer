@@ -12,7 +12,7 @@ Milestones 1–5 of `docs/specs/01-handwriting-srs.md` (AC1–AC16, AC18, AC21),
 - **Custom decks (milestone 5):** **New deck** on home: name, script, prompt, new words per day, then paste words one per line and **Look up**. CC-CEDICT fills pinyin and English (editable, with a note); a word with several readings asks for one or more; words the dictionary lacks take typed pinyin (tone numbers allowed) and English; rejected lines are listed with reasons (not Chinese, over 8 characters, repeated, no stroke data, written in the other script). English never shows the word itself (cleaned at build time). Words already in another deck are linked with their progress. **Edit** on a custom deck: settings, word list with Remove (confirm), add words, Delete deck (confirm with the count of words that lose progress). The dictionary is `public/data/cedict/` (64 shards, built by `npm run data:build`).
 - **Context notes and editing (milestone 6):** **Edit English and note** on the result screen and **Edit** on each word of a custom deck's word list save a card's English and note (English can't be empty; neither may contain a character of the word); the next prompt shows them. HSK English no longer names other readings ("also pr. [qǐ lái]"). Notes for HSK words come from Claude chats, not a paid API (spec decision #62): `npm run data:notes -- prompts` writes 28 prompts to `.data-cache/notes-prompts/`; paste each into a Claude chat, copy the reply, and run `pbpaste | npm run data:notes -- import`; then `npm run data:build`. Imported notes are checked (`scripts/lib/contextNotes.ts`) and land in `scripts/data/context-notes.json` (all 10,935 distinct HSK words have one; all 11,034 shipped words carry it, checked by `shippedData.test.ts`; a sample of 40 spot-checked by eye on 2026-12-13) and, through `data:build`, in `hsk-<n>.json` as `n`, which new HSK cards take as their note.
 - **Canonical pinyin:** card keys ignore spacing, case, apostrophes and hyphens (spec decision #56; schema v4 rekeys existing cards). `src/domain/pinyin.ts` holds every pinyin rule: `pinyinKey`, `toneless`, `fromNumbered` (CC-CEDICT's `lao3 shi1` → `lǎo shī`), `repairPinyin`.
-- **Code seams:** decks and their words (`src/db/decks.ts`: `createDeck`, `addWords`, `removeWords`, `deleteDeck`, `deckWords`), paste rules (`src/domain/paste.ts`), dictionary lookup (`src/data/dictionary.ts`), `dueQueue` (`src/domain/queue.ts`), session bookkeeping (`src/domain/session.ts`), `createWriter` (`src/features/writing/writer.ts`), intro steps (`src/domain/intro.ts`).
+- **Code seams:** decks and their words (`src/db/decks.ts`: `createDeck`, `addWords`, `removeWords`, `deleteDeck`, `deckWords`), paste rules (`src/domain/paste.ts`), dictionary lookup (`src/data/dictionary.ts`), `dueQueue` (`src/domain/queue.ts`), session bookkeeping (`src/domain/session.ts`; `useStudySession` drops a word load that finishes after a newer screen change, so a late load can't replace an undone result screen), `createWriter` (`src/features/writing/writer.ts`), intro steps (`src/domain/intro.ts`).
 - **Try it:** `npm run dev`, open `/?seed` (5 new words), reload `/`, press **Study**. Or open `/` in a fresh profile and press **Start HSK 1**, or **New deck** and paste `老师`, `行`, `猫老师`.
 
 ## In progress
@@ -21,7 +21,6 @@ Nothing is in progress; `main` is clean.
 
 ## Blockers / known bugs
 
-- **Undo race (for `/debug`):** after a skipped word, Undo stays visible while the next word loads. Pressing it then lets the load overwrite the undone result screen. Review #5 has the fix shape.
 - **For `/polish`:**
   - the grid size is fixed per session and capped at 480 px
   - there is no spinner when stroke data takes over 300 ms
@@ -34,7 +33,7 @@ Nothing is in progress; `main` is clean.
 
 ## Next step
 
-Milestone 6 is done and `/architecture-review` ran (2026-12-13; pick an opportunity from its report, or go straight on). Then type: `/build docs/specs/01-handwriting-srs.md milestone 7` (offline PWA, backup, settings, theme).
+Type: `/build docs/specs/01-handwriting-srs.md milestone 7` (offline PWA, backup, settings, theme). Review [2026-12-13](reviews/architecture-2026-12-13-m6.md) #1–#3 (backup codec, settings module, theme tokens) are the suggested shapes for it; #4 is done.
 
 ## Maintenance
 
@@ -45,4 +44,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-13 after milestone 6 (HSK notes shipped): `npm run check` passed (format, lint with no warnings, typecheck, 297/297 unit tests). `npm run e2e -- --repeat-each=2`: 128/128 passed (64 tests). `npm run data:build` reproduces `public/data/` (`noNote: 0`).
+2026-12-13 after the Undo-race refactor (architecture review 2026-12-13 #4): `npm run check` passed (format, lint with no warnings, typecheck, 297/297 unit tests). `npm run e2e -- --repeat-each=2`: 130/130 passed (65 tests).
