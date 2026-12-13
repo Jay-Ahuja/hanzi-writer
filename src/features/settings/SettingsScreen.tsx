@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { ConfirmRow } from "../../components/ConfirmRow.tsx";
 import type { HanziDb, Strictness } from "../../db/db.ts";
+import type { Backup, BackupSummary } from "../../domain/backup.ts";
 import { STRICTNESS_LABEL, STRICTNESS_LEVELS } from "../../domain/settings.ts";
 import { useSettings } from "./useSettings.ts";
 
@@ -9,23 +11,107 @@ const STRICTNESS_HINT: Record<Strictness, string> = {
   lenient: "accepts rougher strokes, e.g. with a finger on a phone",
 };
 
-/** Settings (spec Flow 4): stroke strictness. Changes save as soon as they're chosen. */
-export function SettingsScreen({ db, onDone }: { db: HanziDb; onDone(): void }) {
-  const { settings, loadError, retry, change } = useSettings(db);
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function formatDate(d: Date): string {
+  return d.toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/** "1 deck, 5 cards, 5 reviews; last review 13 Dec 2026, 10:00." */
+function summaryText(s: BackupSummary): string {
+  const counts = `${plural(s.decks, "deck")}, ${plural(s.cards, "card")}, ${plural(s.reviews, "review")}`;
+  return `${counts}; ${s.lastReviewAt ? `last review ${formatDate(s.lastReviewAt)}` : "no reviews yet"}.`;
+}
+
+function message(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+interface Props {
+  db: HanziDb;
+  /** Back to home; with a notice after an import replaced the data. */
+  onDone(notice?: string): void;
+}
+
+/**
+ * Settings (spec Flows 4 and 5): stroke strictness, saved as soon as it's chosen, and backup:
+ * export everything to a dated file, or import one, which replaces all data after a confirm.
+ */
+export function SettingsScreen({ db, onDone }: Props) {
+  const { settings, loadError, retry, change, exportBackup, readFile, importBackup } = useSettings(db);
   const [status, setStatus] = useState("");
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   // The strictness just chosen, shown checked while it saves; dropped (back to the saved one) after.
   const [choosing, setChoosing] = useState<Strictness | null>(null);
+  const [exporting, setExporting] = useState(false);
+  // A checked backup waiting for the learner's confirm.
+  const [pending, setPending] = useState<{ backup: Backup; summary: BackupSummary } | null>(null);
+  const [importing, setImporting] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => headingRef.current?.focus(), []);
 
-  async function chooseStrictness(s: Strictness) {
+  function start() {
     setStatus("");
+    setError(null);
+  }
+
+  async function chooseStrictness(s: Strictness) {
+    start();
     setChoosing(s);
-    const error = await change({ strictness: s });
+    const failure = await change({ strictness: s });
     setChoosing(null);
-    setSaveError(error && `Couldn't save the strictness (${error}). Try again.`);
-    if (!error) setStatus(`Stroke strictness: ${STRICTNESS_LABEL[s]}.`);
+    if (failure) setError(`Couldn't save the strictness (${failure}). Try again.`);
+    else setStatus(`Stroke strictness: ${STRICTNESS_LABEL[s]}.`);
+  }
+
+  async function exportNow() {
+    if (exporting) return;
+    start();
+    setExporting(true);
+    try {
+      setStatus(`Exported ${await exportBackup()}.`);
+    } catch (e) {
+      setError(`Couldn't export a backup (${message(e)}). Try again.`);
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function chooseFile(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    // Cleared, so choosing the same file again (after Cancel) is a change too.
+    input.value = "";
+    if (!file) return;
+    start();
+    setPending(null);
+    try {
+      const result = await readFile(file);
+      if (result.ok) setPending({ backup: result.backup, summary: result.summary });
+      else setError(`${result.error} Nothing was changed.`);
+    } catch (e) {
+      setError(`Couldn't read ${file.name} (${message(e)}). Nothing was changed.`);
+    }
+  }
+
+  async function importNow(p: { backup: Backup; summary: BackupSummary }) {
+    if (importing) return;
+    start();
+    setImporting(true);
+    try {
+      await importBackup(p.backup);
+    } catch (e) {
+      setError(`Couldn't import the backup (${message(e)}). Nothing was changed. Try again.`);
+      setImporting(false);
+      return;
+    }
+    onDone(`Imported the backup: ${plural(p.summary.decks, "deck")}, ${plural(p.summary.cards, "card")}.`);
   }
 
   return (
@@ -36,9 +122,9 @@ export function SettingsScreen({ db, onDone }: { db: HanziDb; onDone(): void }) 
       <p role="status" className="notice">
         {status}
       </p>
-      {saveError && (
+      {error && (
         <p role="alert" className="notice notice-error">
-          {saveError}
+          {error}
         </p>
       )}
       {loadError && !settings ? (
@@ -53,24 +139,63 @@ export function SettingsScreen({ db, onDone }: { db: HanziDb; onDone(): void }) 
       ) : !settings ? (
         <p aria-busy="true">Loading…</p>
       ) : (
-        <fieldset className="field">
-          <legend>Stroke strictness</legend>
-          {STRICTNESS_LEVELS.map((s) => (
-            <label key={s} className="radio">
+        <>
+          <fieldset className="field">
+            <legend>Stroke strictness</legend>
+            {STRICTNESS_LEVELS.map((s) => (
+              <label key={s} className="radio">
+                <input
+                  type="radio"
+                  name="strictness"
+                  value={s}
+                  checked={(choosing ?? settings.strictness) === s}
+                  onChange={() => void chooseStrictness(s)}
+                />
+                {STRICTNESS_LABEL[s]}: {STRICTNESS_HINT[s]}
+              </label>
+            ))}
+          </fieldset>
+
+          <section aria-labelledby="backup-heading">
+            <h2 id="backup-heading">Backup</h2>
+            <p>
+              Your words and progress live only in this browser. Export a backup now and then, and to move to
+              another device.
+            </p>
+            <p>
+              {settings.lastExportAt
+                ? `Last exported: ${formatDate(settings.lastExportAt)}.`
+                : "Never exported."}
+            </p>
+            <button type="button" aria-disabled={exporting} onClick={() => void exportNow()}>
+              Export backup
+            </button>
+            <label className="field">
+              Import a backup
               <input
-                type="radio"
-                name="strictness"
-                value={s}
-                checked={(choosing ?? settings.strictness) === s}
-                onChange={() => void chooseStrictness(s)}
+                ref={fileRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={(e) => void chooseFile(e.currentTarget)}
               />
-              {STRICTNESS_LABEL[s]}: {STRICTNESS_HINT[s]}
             </label>
-          ))}
-        </fieldset>
+            {pending && (
+              <ConfirmRow
+                question="Replace all your data with this backup?"
+                confirmLabel="Replace all data"
+                opener={fileRef}
+                busy={importing}
+                onConfirm={() => void importNow(pending)}
+                onCancel={() => setPending(null)}
+              >
+                It has {summaryText(pending.summary)} Everything here now is replaced.
+              </ConfirmRow>
+            )}
+          </section>
+        </>
       )}
       <div className="actions">
-        <button type="button" onClick={onDone}>
+        <button type="button" onClick={() => onDone()}>
           Back
         </button>
       </div>

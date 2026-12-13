@@ -23,7 +23,7 @@ test("strictness is saved, survives a reload, and Back returns focus to Settings
   await expect(page.getByRole("radio", { name: /^Normal/ })).toBeChecked();
   await setStrictness(page, "Lenient");
 
-  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByRole("button", { name: "Settings" })).toBeFocused();
 
   await page.reload();
@@ -52,7 +52,7 @@ test("a stroke slightly off target is a mistake on Strict and accepted on Lenien
 
   await openSettings(page);
   await setStrictness(page, "Strict");
-  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.getByRole("button", { name: "Study", exact: true }).click();
   await drawShiftedFirstStroke(page, 200);
   await expect(grid(page)).toHaveAttribute("data-mistakes", "1");
@@ -61,7 +61,7 @@ test("a stroke slightly off target is a mistake on Strict and accepted on Lenien
   await page.getByRole("button", { name: "Leave session" }).click();
   await openSettings(page);
   await setStrictness(page, "Lenient");
-  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.getByRole("button", { name: "Study", exact: true }).click();
   await drawShiftedFirstStroke(page, 200);
   await expect(grid(page)).toHaveAttribute("data-strokes-done", "1");

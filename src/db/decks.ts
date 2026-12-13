@@ -1,4 +1,5 @@
 import { newCard, type CardFields } from "../domain/card.ts";
+import { deckSettingsErrors } from "../domain/deck.ts";
 import type { Card, Deck, HanziDb, PromptMode } from "./db.ts";
 
 /** A word to put in a deck; a new card is due at `due` (default: now). */
@@ -108,13 +109,9 @@ export type DeckChange = Partial<Pick<Deck, "name" | "promptMode" | "newPerDay" 
  */
 export async function updateDeck(db: HanziDb, deckId: string, change: DeckChange): Promise<void> {
   const clean = { ...change };
-  if (clean.name !== undefined) {
-    clean.name = clean.name.trim();
-    if (!clean.name) throw new Error("A deck needs a name");
-  }
-  if (clean.newPerDay !== undefined && !(Number.isInteger(clean.newPerDay) && clean.newPerDay >= 0)) {
-    throw new Error(`New words per day must be a whole number, 0 or more (got ${clean.newPerDay})`);
-  }
+  if (clean.name !== undefined) clean.name = clean.name.trim();
+  const errors = Object.values(deckSettingsErrors(clean));
+  if (errors.length) throw new Error(errors.join(". "));
   await db.transaction("rw", db.decks, async () => {
     const deck = await existingDeck(db, deckId);
     if (deck.kind === "hsk" && (clean.name !== undefined || clean.newPerDay !== undefined)) {

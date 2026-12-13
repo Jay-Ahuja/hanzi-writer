@@ -1,4 +1,5 @@
 import type { AddResult } from "../../db/decks.ts";
+import { deckSettingsErrors } from "../../domain/deck.ts";
 
 const words = (n: number) => `${n} new ${n === 1 ? "word" : "words"}`;
 
@@ -12,8 +13,6 @@ export function addedMessage({ added, linked }: AddResult): string {
 
 /** Why a typed new-words-per-day isn't allowed, or null. */
 export function newPerDayError(text: string): string | null {
-  const n = Number(text);
-  return text.trim() !== "" && Number.isInteger(n) && n >= 0
-    ? null
-    : "New words per day must be a whole number, 0 or more";
+  // Number("") is 0, so a blank box is judged as not a number.
+  return deckSettingsErrors({ newPerDay: text.trim() === "" ? Number.NaN : Number(text) }).newPerDay ?? null;
 }

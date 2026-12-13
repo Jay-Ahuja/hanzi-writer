@@ -32,7 +32,8 @@ export default function App({ db }: { db: HanziDb }) {
         />
       );
     case "settings":
-      return <SettingsScreen db={db} onDone={() => home(undefined, "settings")} />;
+      // After an import: the notice, focus on home's heading. Back: focus on Settings.
+      return <SettingsScreen db={db} onDone={(notice) => home(notice, notice ? "heading" : "settings")} />;
     case "home":
       return (
         <HomeScreen
