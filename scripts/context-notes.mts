@@ -43,7 +43,7 @@ if (command === "prompts") {
 } else if (command === "import") {
   const texts = args.length ? args.map((f) => readFileSync(f, "utf8")) : [readStdin()];
   const result = importReplies(words, notes, texts.map(parseReply));
-  writeFileSync(NOTES_FILE, `${JSON.stringify(result.notes, null, 1)}\n`);
+  writeFileSync(NOTES_FILE, `${JSON.stringify(result.notes, null, 2)}\n`);
   console.log(
     `Added ${result.added}, replaced ${result.replaced}. ${result.missing.length} words still without a note.`,
   );
