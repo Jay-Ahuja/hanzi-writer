@@ -203,12 +203,12 @@ Run `/handoff` whenever you stop: end of the day, before switching projects, or 
 
 1. checks for uncommitted work and leftover worktrees
 2. runs every check and the browser tests, so what it records is verified rather than assumed
-3. rewrites `docs/progress.md` with what works, what's half-done, known bugs and decisions waiting on you, keeping its **Maintenance** section (when `/retro` and `/architecture-review` last ran) as it was
-4. writes the next step as a ready-to-paste `/build ...`
+3. rewrites `docs/progress.md` with what works, what's half-done, known bugs and decisions waiting on you
+4. writes the next step as the exact command to type, such as `/build ...`
 
 If the next step crosses one of the project's **Assumptions** (for example, deploying when "today" comes from the server's clock), the handoff warns you there.
 
-To resume, open a terminal in the project, run `claude`, and type `continue`. Claude reads progress.md first, so you never re-explain anything. You can also paste the suggested `/build ...` line directly.
+To resume, open a terminal in the project, run `claude`, and type `continue`. Claude reads progress.md first, so you never re-explain anything, and replies with the command to type next: it can't start `/build` and the other workflow commands itself. You can also paste the suggested `/build ...` line directly.
 
 ## Keeping it healthy: /retro and /architecture-review
 
@@ -217,7 +217,17 @@ To resume, open a terminal in the project, run `claude`, and type `continue`. Cl
 - fix-up commits, review findings, tests that were wrong
 - anything you had to answer twice
 
-It traces each problem to a cause in the _environment_ (a missing rule, a vague skill step, a test-harness gap) and proposes the exact fix, most severe first. You pick which to apply. Fixes that every future app would need are saved to `docs/retro-for-template.md`, ready to copy into your template repository. That's how the template keeps getting better.
+It traces each problem to a cause in the _environment_ (a missing rule, a vague skill step, a test-harness gap) and proposes the exact fix, most severe first. You pick which to apply. This app's fixes are committed here.
+
+Fixes that every future app would need go to the template, and that's how it keeps getting better. `/retro` writes them to `docs/retro-for-template.md` as the record, then asks whether to open a pull request on the template:
+
+1. It clones your template fresh into a temp folder (your own checkout is never touched), and a separate agent applies the fixes there. That agent follows the template's CONTRIBUTING: it sharpens an existing rule before adding one, writes the CHANGELOG entries, and runs the same checks as CI.
+2. You see what changed and the check results, and nothing is pushed until you say yes.
+3. It opens the PR and writes the PR link into the notes file, so the same fixes are never sent twice.
+
+You review and merge the PR on GitHub, after CI passes. Release when you have a batch, then run `/template-sync` in your apps.
+
+This only works on a template your GitHub account can push to, with the GitHub CLI signed in (`gh auth login`). Otherwise `/retro` says why and keeps the notes file, and you can apply the notes by hand in a session in the template repo.
 
 **`/architecture-review`**, every few milestones, finds where the code is starting to decay:
 
