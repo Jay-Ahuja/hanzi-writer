@@ -1,7 +1,8 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDb, type HanziDb } from "./db.ts";
-import { getSettings, updateSettings } from "./settings.ts";
+import { seed } from "./seed.ts";
+import { exportStatus, getSettings, updateSettings } from "./settings.ts";
 
 let db: HanziDb;
 
@@ -40,5 +41,15 @@ describe("settings", () => {
       updateSettings(db, { lastExportAt: at }),
     ]);
     expect(await getSettings(db)).toEqual({ strictness: "strict", lastExportAt: at });
+  });
+});
+
+describe("exportStatus", () => {
+  it("says whether any review is saved, and when the last export was", async () => {
+    expect(await exportStatus(db)).toEqual({ lastExportAt: null, hasReviews: false });
+    await seed(db, new Date(), { reviews: true });
+    const at = new Date("2026-12-13T10:00:00Z");
+    await updateSettings(db, { lastExportAt: at });
+    expect(await exportStatus(db)).toEqual({ lastExportAt: at, hasReviews: true });
   });
 });

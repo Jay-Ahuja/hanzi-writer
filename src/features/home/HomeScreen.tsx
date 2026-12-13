@@ -3,6 +3,7 @@ import type { HanziDb, PromptMode, Script } from "../../db/db.ts";
 import type { DeckRow } from "../../db/queue.ts";
 import { HSK_LEVELS, hskDeckId, hskLevelName } from "../../domain/hsk.ts";
 import { PROMPT_MODES } from "../../domain/prompt.ts";
+import { isInstalled } from "./installed.ts";
 import { useHome } from "./useHome.ts";
 
 const counts = (due: number, fresh: number) => `${due} due · ${fresh} new`;
@@ -33,7 +34,8 @@ interface HomeProps {
 /** Study one deck or all, turn decks on and off, pick each deck's prompt, add HSK and custom decks. */
 export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, onSettings }: HomeProps) {
   const home = useHome(db);
-  const { summary, loadError, actionError, busy, acted } = home;
+  const { summary, exportReminder, loadError, actionError, busy, acted } = home;
+  const [installed] = useState(isInstalled);
   // After an action that unmounts the control that started it (Turn off, Turn on, Start HSK 1),
   // or on coming back from another screen (`focus`), focus moves to the control named by its
   // data-focus key.
@@ -109,6 +111,10 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
           </p>
           {retry}
         </div>
+      )}
+
+      {summary.decks.length > 0 && (exportReminder || !installed) && (
+        <Reminders exportReminder={exportReminder} installed={installed} onBackUp={onSettings} />
       )}
 
       {summary.decks.length === 0 ? (
@@ -218,6 +224,40 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
         </button>
       </div>
     </main>
+  );
+}
+
+/** Against storage eviction (spec): install to the home screen, and export a backup now and then. */
+function Reminders({
+  exportReminder,
+  installed,
+  onBackUp,
+}: {
+  exportReminder: "never" | "old" | null;
+  installed: boolean;
+  onBackUp(): void;
+}) {
+  return (
+    <div className="reminders">
+      {!installed && (
+        <p className="reminder">
+          Add Hanzi Writer to your home screen (in Safari: Share, then Add to Home Screen), or the browser may
+          clear your progress.
+        </p>
+      )}
+      {exportReminder && (
+        <section className="reminder study-row" aria-label="Backup reminder">
+          <p>
+            {exportReminder === "never"
+              ? "You haven't backed up your progress yet."
+              : "Your last backup is over a week old."}
+          </p>
+          <button type="button" onClick={onBackUp}>
+            Back up now
+          </button>
+        </section>
+      )}
+    </div>
   );
 }
 

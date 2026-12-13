@@ -19,3 +19,26 @@ export const STRICTNESS_LABEL: Record<Strictness, string> = {
   normal: "Normal",
   lenient: "Lenient",
 };
+
+/** What the export reminder needs to know. */
+export interface ExportStatus {
+  lastExportAt: Date | null;
+  /** Any review saved: there is progress to lose. */
+  hasReviews: boolean;
+}
+
+/** Days after the last export before home reminds again (spec: storage eviction). */
+export const EXPORT_REMINDER_DAYS = 7;
+
+/**
+ * Whether home should remind the learner to export: "never" (reviews saved, no export yet),
+ * "old" (last export more than 7 days ago) or null. With no reviews there is nothing to lose.
+ */
+export function exportReminderDue(
+  { lastExportAt, hasReviews }: ExportStatus,
+  now: Date,
+): "never" | "old" | null {
+  if (!hasReviews) return null;
+  if (!lastExportAt) return "never";
+  return now.getTime() - lastExportAt.getTime() > EXPORT_REMINDER_DAYS * 24 * 60 * 60 * 1000 ? "old" : null;
+}

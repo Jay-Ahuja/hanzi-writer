@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, STRICTNESS_LEVELS } from "../domain/settings.ts";
+import { DEFAULT_SETTINGS, STRICTNESS_LEVELS, type ExportStatus } from "../domain/settings.ts";
 import type { HanziDb, Settings } from "./db.ts";
 
 const ID = "settings";
@@ -28,4 +28,12 @@ export async function updateSettings(db: HanziDb, change: Partial<Settings>): Pr
     await db.settings.put({ ...next, id: ID });
     return next;
   });
+}
+
+/** When the last export was, and whether any review is saved (for home's export reminder). */
+export async function exportStatus(db: HanziDb): Promise<ExportStatus> {
+  return db.transaction("r", db.settings, db.reviewLogs, async () => ({
+    lastExportAt: (await getSettings(db)).lastExportAt,
+    hasReviews: (await db.reviewLogs.count()) > 0,
+  }));
 }

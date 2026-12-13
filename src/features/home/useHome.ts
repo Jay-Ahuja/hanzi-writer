@@ -4,6 +4,8 @@ import type { HanziDb, PromptMode, Script } from "../../db/db.ts";
 import { setDeckActive, setPromptMode } from "../../db/decks.ts";
 import { activateHskDeck } from "../../db/hsk.ts";
 import { homeSummary, type HomeSummary } from "../../db/queue.ts";
+import { exportStatus } from "../../db/settings.ts";
+import { exportReminderDue } from "../../domain/settings.ts";
 import { hskLevelName } from "../../domain/hsk.ts";
 
 function message(e: unknown): string {
@@ -19,6 +21,8 @@ function message(e: unknown): string {
  */
 export function useHome(db: HanziDb) {
   const [summary, setSummary] = useState<HomeSummary | null>(null);
+  /** Remind the learner to export (spec: storage eviction): never backed up, or over a week ago. */
+  const [exportReminder, setExportReminder] = useState<"never" | "old" | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -29,10 +33,11 @@ export function useHome(db: HanziDb) {
 
   const reload = useCallback(
     () =>
-      homeSummary(db, new Date()).then(
-        (s) => {
+      Promise.all([homeSummary(db, new Date()), exportStatus(db)]).then(
+        ([s, e]) => {
           if (!mounted.current) return;
           setSummary(s);
+          setExportReminder(exportReminderDue(e, new Date()));
           setLoadError(null);
         },
         (e: unknown) => mounted.current && setLoadError(message(e)),
@@ -94,6 +99,7 @@ export function useHome(db: HanziDb) {
 
   return {
     summary,
+    exportReminder,
     loadError,
     actionError,
     busy,
