@@ -5,6 +5,7 @@ import { passIntro, writeCharacter } from "./strokes.ts";
 // HSK 1 as built by `npm run data:build` (public/data/hsk-1.json): 497 words, first 爱 ài.
 const HSK1_WORDS = 497;
 const FIRST_ENGLISH = "to love; to be fond of; to like";
+const FIRST_NOTE = "(strongest everyday affection)"; // scripts/data/context-notes.json
 
 const decks = (page: Page) => page.getByRole("list", { name: "Decks" });
 const prompt = (page: Page) => page.getByRole("region", { name: "Prompt" });
@@ -39,6 +40,36 @@ test("activating HSK 1 (simplified) creates the deck with its words, and home sh
   await expect(prompt(page).getByRole("heading", { name: FIRST_ENGLISH })).toBeVisible();
   await expect(prompt(page).getByText("ài", { exact: true })).toBeVisible();
   await expect(prompt(page)).toContainText(`1 / 10`);
+});
+
+test("an HSK deck's words come with their context note, shown in English-only mode (AC25)", async ({
+  page,
+}) => {
+  const start = new Date("2026-12-01T10:00:00");
+  await page.clock.install({ time: start });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start HSK 1" }).click();
+  await expect(decks(page)).toContainText("HSK 1 · simplified");
+  await page.getByLabel("Prompt for HSK 1 · simplified").selectOption({ label: "English only" });
+
+  // A new word's intro shows its note, and pinyin too whatever the mode (spec decision #54).
+  await page.getByRole("button", { name: "Study", exact: true }).click();
+  const heading = prompt(page).getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText(`${FIRST_ENGLISH} ${FIRST_NOTE}`);
+  const grid = page.getByTestId("writing-grid");
+  await passIntro(page, grid, "爱");
+  await writeCharacter(page, grid, "爱");
+  await page.getByRole("group", { name: "Grade" }).getByRole("button", { name: /^Easy/ }).click();
+  await page.getByRole("button", { name: "Leave session" }).click();
+
+  // A month later 爱 is due: its review prompt is English with the note, and no pinyin.
+  await page.clock.setSystemTime(new Date(start.getTime() + 30 * 24 * 3600 * 1000));
+  await page.reload();
+  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await expect(grid).toHaveAttribute("data-char", "爱");
+  await expect(prompt(page)).not.toContainText("New word");
+  await expect(heading).toHaveText(`${FIRST_ENGLISH} ${FIRST_NOTE}`);
+  await expect(prompt(page).getByText("ài", { exact: true })).toHaveCount(0);
 });
 
 test("a traditional HSK deck makes separate cards and expects traditional strokes (AC21)", async ({

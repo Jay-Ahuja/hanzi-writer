@@ -71,6 +71,10 @@ describe("context notes", () => {
   ) as ContextNotes;
   const shipped = levels.flatMap(({ words }) => words);
 
+  it("give every HSK word a note (spec decision #62, AC25)", () => {
+    expect(shipped.filter((w) => !w.n?.trim()).map((w) => `${w.s} ${w.p}`)).toEqual([]);
+  });
+
   it("ship only notes that pass the checks: short, no Chinese characters or pinyin (decision #61)", () => {
     const bad = shipped.filter((w) => w.n !== undefined && noteProblem(w.n)).map((w) => `${w.s}: ${w.n}`);
     expect(bad).toEqual([]);
