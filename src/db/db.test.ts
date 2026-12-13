@@ -108,4 +108,33 @@ describe("schema upgrade", () => {
     expect(await after.table("cards").count()).toBe(2);
     after.close();
   });
+
+  it("v4 → v5 adds an empty settings table and keeps cards, links and logs", async () => {
+    const name = `test-${crypto.randomUUID()}`;
+    const v4 = new Dexie(name);
+    v4.version(4).stores({
+      decks: "id, kind, active",
+      cards: "id, &key, fsrs.due, [fsrs.state+fsrs.due], introducedAt",
+      deckCards: "[deckId+cardId], deckId, cardId",
+      reviewLogs: "id, cardId, reviewedAt",
+    });
+    await v4.table("cards").add({
+      id: "c1",
+      key: "simplified|老师|lǎoshī",
+      script: "simplified",
+      hanzi: "老师",
+      pinyin: "lǎoshī",
+      fsrs: { ...createEmptyCard(new Date()), reps: 2 },
+    });
+    await v4.table("deckCards").add({ deckId: "d1", cardId: "c1" });
+    await v4.table("reviewLogs").add({ id: "l1", cardId: "c1", reviewedAt: new Date() });
+    v4.close();
+
+    db = createDb(name);
+    expect((await db.cards.get("c1"))?.fsrs.reps).toBe(2);
+    expect(await db.deckCards.count()).toBe(1);
+    expect(await db.reviewLogs.count()).toBe(1);
+    expect(await db.settings.count()).toBe(0);
+    expect(db.verno).toBe(5);
+  });
 });

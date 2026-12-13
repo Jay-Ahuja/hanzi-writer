@@ -393,7 +393,7 @@ select:focus-visible {
   margin: 0.5rem 0;
 }
 
-input:not([type="checkbox"]),
+input:not([type="checkbox"], [type="radio"]),
 textarea {
   font: inherit;
   min-height: 44px;
@@ -420,9 +420,28 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
-input[type="checkbox"] {
+input[type="checkbox"],
+input[type="radio"] {
   width: 1.5rem;
   height: 1.5rem;
+}
+
+.settings fieldset {
+  border: none;
+  padding: 0;
+  margin: 1rem 0;
+}
+
+.settings legend {
+  font-weight: 600;
+  padding: 0;
+}
+
+.radio {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
 }
 
 [aria-invalid="true"] {

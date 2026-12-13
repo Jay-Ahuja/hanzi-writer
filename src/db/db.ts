@@ -10,6 +10,18 @@ export const DB_NAME = "hanzi-writer";
 
 export type Script = "simplified" | "traditional";
 export type PromptMode = "english+pinyin" | "english" | "pinyin";
+/** How closely a stroke must follow the target to be accepted (spec decision #31). */
+export type Strictness = "strict" | "normal" | "lenient";
+
+/** The learner's settings (spec Data: Settings). The study day's 04:00 start is fixed, not a setting. */
+export interface Settings {
+  strictness: Strictness;
+  /** When the last backup was exported; null until the first one. */
+  lastExportAt: Date | null;
+}
+
+/** The one stored settings row; a missing row means every default. */
+export type SettingsRow = Settings & { id: "settings" };
 
 export interface Deck {
   id: string;
@@ -64,6 +76,7 @@ export type HanziDb = Dexie & {
   cards: EntityTable<Card, "id">;
   deckCards: EntityTable<DeckCard>;
   reviewLogs: EntityTable<ReviewLog, "id">;
+  settings: EntityTable<SettingsRow, "id">;
 };
 
 /** Open (and, on first use, create) the database. Schema changes go in a new `version()`. */
@@ -105,6 +118,8 @@ export function createDb(name: string = DB_NAME): HanziDb {
           c.key = cardKey(c.script, c.hanzi, c.pinyin);
         }),
     );
+  // Version 5 (milestone 7): one settings row. A missing row reads as the defaults, so no data moves.
+  db.version(5).stores({ settings: "id" });
   return db;
 }
 

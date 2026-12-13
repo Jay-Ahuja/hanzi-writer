@@ -23,10 +23,8 @@ function gridSize(): number {
 }
 
 export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: string; onExit(): void }) {
-  const { state, notice, canUndo, finishWord, confirmGrade, undo, skipWord, editCardText } = useStudySession(
-    db,
-    deckId,
-  );
+  const { state, notice, canUndo, leniency, finishWord, confirmGrade, undo, skipWord, editCardText } =
+    useStudySession(db, deckId);
   const [size] = useState(gridSize);
   const undoButton = canUndo && (
     <button type="button" onClick={() => void undo()}>
@@ -79,6 +77,7 @@ export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: stri
           position={state.position}
           total={state.total}
           size={size}
+          leniency={leniency}
           undoButton={undoButton}
           onFinish={(chars) => finishWord(state, chars)}
           onLoadError={(char) => void skipWord(state.current, char)}
@@ -134,6 +133,8 @@ interface WordProps {
   position: number;
   total: number;
   size: number;
+  /** Hanzi Writer's stroke tolerance (strictness setting). */
+  leniency: number;
   undoButton: ReactNode;
   onFinish(characters: CharacterResult[]): void;
   onLoadError(char: string): void;
@@ -156,6 +157,7 @@ function WordWriting({
   position,
   total,
   size,
+  leniency,
   undoButton,
   onFinish,
   onLoadError,
@@ -237,6 +239,7 @@ function WordWriting({
             key={`${index}-${step}`}
             char={chars[index]}
             size={size}
+            leniency={leniency}
             label={label}
             step={step}
             onComplete={step === "trace" ? advance : completeCharacter}

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { HanziDb, ReviewLog } from "../../db/db.ts";
 import { loadDueQueue } from "../../db/queue.ts";
 import { updateCardText } from "../../db/cards.ts";
+import { getSettings } from "../../db/settings.ts";
+import { DEFAULT_SETTINGS, leniencyFor } from "../../domain/settings.ts";
 import { saveReview, undoReview } from "../../db/reviews.ts";
 import type { CardText } from "../../domain/card.ts";
 import { LEARN_AHEAD_MS, type DueCard } from "../../domain/queue.ts";
@@ -63,6 +65,8 @@ export function useStudySession(db: HanziDb, deckId?: string) {
   const [state, setState] = useState<SessionState>({ kind: "loading" });
   const [notice, setNotice] = useState<Notice | null>(null);
   const [lastReview, setLastReview] = useState<LastReview | null>(null);
+  // Hanzi Writer's stroke tolerance, from the strictness setting (AC20); read once per session.
+  const [leniency, setLeniency] = useState(leniencyFor(DEFAULT_SETTINGS.strictness));
   // Reviews saved and words skipped so far (src/domain/session.ts). A ref, not state: it is read
   // by loadNext right after it changes, and nothing renders it directly.
   const progress = useRef(emptyProgress());
@@ -104,8 +108,13 @@ export function useStudySession(db: HanziDb, deckId?: string) {
 
   useEffect(() => {
     progress.current = emptyProgress();
-    void loadNext();
-  }, [loadNext]);
+    // Settings first, so the first word is written with them. If they can't be read, the load
+    // after them fails on the same database and shows the error.
+    void getSettings(db)
+      .then((s) => setLeniency(leniencyFor(s.strictness)))
+      .catch(() => {})
+      .then(loadNext);
+  }, [db, loadNext]);
 
   /** The learner finished every character of the word: show its result screen. */
   const finishWord = useCallback(
@@ -206,5 +215,5 @@ export function useStudySession(db: HanziDb, deckId?: string) {
   // Undo is offered on the next word and at session end, not on a result screen.
   const canUndo = lastReview !== null && (state.kind === "writing" || state.kind === "done");
 
-  return { state, notice, canUndo, finishWord, confirmGrade, undo, skipWord, editCardText };
+  return { state, notice, canUndo, leniency, finishWord, confirmGrade, undo, skipWord, editCardText };
 }

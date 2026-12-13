@@ -14,6 +14,8 @@ interface Props {
   char: string;
   /** Grid side in CSS pixels. */
   size: number;
+  /** Hanzi Writer's stroke tolerance (1 is its default; the strictness setting, AC20). */
+  leniency?: number;
   label: string;
   /**
    * "write" (default): from memory, on an empty grid, with Hint and Reveal. "trace": over the
@@ -36,7 +38,15 @@ interface Live {
  * a mistake. After 3 mistakes on a stroke, Hint, or Reveal, the character counts as hinted.
  * Remount (via `key`) for the next character.
  */
-export function CharacterQuiz({ char, size, label, step = "write", onComplete, onLoadError }: Props) {
+export function CharacterQuiz({
+  char,
+  size,
+  leniency = 1,
+  label,
+  step = "write",
+  onComplete,
+  onLoadError,
+}: Props) {
   const target = useRef<HTMLDivElement>(null);
   const live = useRef<Live | null>(null);
   const [ready, setReady] = useState(false);
@@ -74,6 +84,7 @@ export function CharacterQuiz({ char, size, label, step = "write", onComplete, o
       showCharacter: false,
       showOutline: trace,
       showHintAfterMisses: HINT_AFTER_MISTAKES,
+      leniency,
       highlightColor: HINT_COLOR,
       // Slower than the default flash, so a hint is visible long enough to follow.
       strokeHighlightSpeed: 0.5,
@@ -116,7 +127,7 @@ export function CharacterQuiz({ char, size, label, step = "write", onComplete, o
       clearTimeout(finished);
       handle.dispose();
     };
-  }, [char, size, padding, trace]);
+  }, [char, size, padding, trace, leniency]);
 
   // Off while loading, revealing, or pausing after the last stroke (there is no next stroke, and
   // a hint then would not count). aria-disabled, not disabled, so a focused button keeps focus.
@@ -154,6 +165,7 @@ export function CharacterQuiz({ char, size, label, step = "write", onComplete, o
         data-char={char}
         data-size={size}
         data-padding={padding}
+        data-leniency={leniency}
         data-ready={ready}
         data-strokes-done={strokesDone}
         data-mistakes={mistakes}

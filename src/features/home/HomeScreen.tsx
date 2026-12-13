@@ -27,10 +27,11 @@ interface HomeProps {
   onStudy(deckId?: string): void;
   onNewDeck(): void;
   onEditDeck(deckId: string): void;
+  onSettings(): void;
 }
 
 /** Study one deck or all, turn decks on and off, pick each deck's prompt, add HSK and custom decks. */
-export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck }: HomeProps) {
+export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, onSettings }: HomeProps) {
   const home = useHome(db);
   const { summary, loadError, actionError, busy, acted } = home;
   // After an action that unmounts the control that started it (Turn off, Turn on, Start HSK 1),
@@ -211,6 +212,11 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck }
           </button>
         </section>
       )}
+      <div className="actions home-footer">
+        <button type="button" data-focus="settings" onClick={onSettings}>
+          Settings
+        </button>
+      </div>
     </main>
   );
 }
