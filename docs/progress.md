@@ -28,6 +28,7 @@ Nothing is in progress; `main` is clean.
   - **Leave session** on the result screen sits a few pixels below the fold at 1280×720
   - when the character table fails to load, the breakdown offers no retry
 - **HSK English:** about 380 glosses are long, 36 use the list's fallback meaning and 224 were matched only without tones. Fixes go in `scripts/lib/hskOverrides.ts`; learners can now edit a card's English.
+- **HSK notes (milestone 6 review):** about 23 notes lowercase proper nouns ("(cuisine of china)", from the import's `toLowerCase`) and about 43 give little context ("(single character)" on 奶, 睡, 月). None leaks the answer. Fixing them means a new chat run before decks are activated, since cards don't take later notes (decision #64).
 - **For `/polish`:** on a phone, a word row's Edit and Remove buttons wrap onto separate lines.
 - **For `/polish`:** CC-CEDICT English can be long ("(bound form) row; line; …") and fills the paste review's inputs; the edit-deck screen has no way to reopen a removed word's progress (Remove is final after its confirm).
 

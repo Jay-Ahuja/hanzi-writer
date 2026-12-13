@@ -45,6 +45,7 @@ test("activating HSK 1 (simplified) creates the deck with its words, and home sh
 test("an HSK deck's words come with their context note, shown in English-only mode (AC25)", async ({
   page,
 }) => {
+  test.slow(); // the intro, tracing and writing 爱 take ~15 s
   const start = new Date("2026-12-01T10:00:00");
   await page.clock.install({ time: start });
   await page.goto("/");
