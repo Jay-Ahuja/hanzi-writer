@@ -20,9 +20,9 @@ export interface Db {
   /** Close the app's database so its reads and writes fail, until openDb. */
   closeDb(): Promise<void>;
   openDb(): Promise<void>;
-  /** Hold a write lock on the review logs, so a save or undo stays in flight until releaseReviewLogs. */
-  holdReviewLogs(): Promise<void>;
-  releaseReviewLogs(): Promise<void>;
+  /** Hold a write lock on one table, so a write to it stays in flight until releaseTable. */
+  holdTable(table: "reviewLogs" | "settings"): Promise<void>;
+  releaseTable(): Promise<void>;
 }
 
 /**
@@ -77,11 +77,8 @@ export const test = base.extend<{ db: Db; consoleErrors: string[] }>({
         ),
         closeDb: async () => (await ready(), page.evaluate(() => window.__e2e!.closeDb())),
         openDb: async () => (await ready(), page.evaluate(() => window.__e2e!.openDb())),
-        holdReviewLogs: async () => (await ready(), page.evaluate(() => window.__e2e!.holdReviewLogs())),
-        releaseReviewLogs: async () => (
-          await ready(),
-          page.evaluate(() => window.__e2e!.releaseReviewLogs())
-        ),
+        holdTable: async (table) => (await ready(), page.evaluate((t) => window.__e2e!.holdTable(t), table)),
+        releaseTable: async () => (await ready(), page.evaluate(() => window.__e2e!.releaseTable())),
         setContextNote: async (hanzi, note) => (
           await ready(),
           page.evaluate(([h, n]) => window.__e2e!.setContextNote(h, n), [hanzi, note] as const)

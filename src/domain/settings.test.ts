@@ -32,6 +32,10 @@ describe("exportReminderDue (spec: storage eviction)", () => {
     expect(exportReminderDue({ lastExportAt: daysAgo(7.01), hasReviews: true }, now)).toBe("old");
   });
 
+  it("reminds when the last export is in the future (a clock that was ahead), not stays silent", () => {
+    expect(exportReminderDue({ lastExportAt: daysAgo(-3), hasReviews: true }, now)).toBe("old");
+  });
+
   it("doesn't remind with nothing learned yet, or after a recent export", () => {
     expect(exportReminderDue({ lastExportAt: null, hasReviews: false }, now)).toBeNull();
     expect(exportReminderDue({ lastExportAt: daysAgo(1), hasReviews: true }, now)).toBeNull();

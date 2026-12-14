@@ -1,7 +1,7 @@
 import type { Card, Deck, DeckCard, FsrsCard, ReviewLog, Settings } from "../db/db.ts";
 import { cardKey } from "./card.ts";
 import { deckSettingsErrors } from "./deck.ts";
-import { HSK_LEVELS } from "./hsk.ts";
+import { HSK_LEVELS, hskDeckId } from "./hsk.ts";
 import { PROMPT_MODES } from "./prompt.ts";
 import { STRICTNESS_LEVELS } from "./settings.ts";
 
@@ -99,6 +99,10 @@ export function parseBackup(text: string): ParsedBackup {
 
 function checkIntegrity(b: Backup): void {
   const deckIds = unique(b.decks, "decks", (d) => d.id, "id");
+  // Deck and card ids share one map below; a clash would mix up their scripts.
+  b.cards.forEach((c, i) => {
+    if (deckIds.has(c.id)) throw new Invalid(`cards[${i}]: id ${c.id} is also a deck's`);
+  });
   const cardIds = unique(b.cards, "cards", (c) => c.id, "id");
   unique(b.reviewLogs, "reviewLogs", (l) => l.id, "id");
   const keys = new Map<string, number>();
@@ -111,9 +115,13 @@ function checkIntegrity(b: Backup): void {
   });
   const linked = new Set<string>();
   unique(b.deckCards, "deckCards", (l) => `${l.deckId}|${l.cardId}`, "link");
+  const scriptOf = new Map<string, string>([...b.decks, ...b.cards].map((r) => [r.id, r.script]));
   b.deckCards.forEach((l, i) => {
     if (!deckIds.has(l.deckId)) throw new Invalid(`deckCards[${i}]: deck ${l.deckId} is missing`);
     if (!cardIds.has(l.cardId)) throw new Invalid(`deckCards[${i}]: card ${l.cardId} is missing`);
+    if (scriptOf.get(l.deckId) !== scriptOf.get(l.cardId)) {
+      throw new Invalid(`deckCards[${i}]: the card's script isn't its deck's`);
+    }
     linked.add(l.cardId);
   });
   b.cards.forEach((c, i) => {
@@ -154,7 +162,17 @@ function readDeck(v: unknown, path: string): Deck {
     active: bool(r.active, `${path}.active`),
     createdAt: date(r.createdAt, `${path}.createdAt`),
   };
-  if (kind === "hsk") deck.hskLevel = oneOf(r.hskLevel, `${path}.hskLevel`, HSK_LEVELS);
+  // Home and activateHskDeck find an HSK deck by its id (hskDeckId), so the id must be its own,
+  // and no custom deck may hold one.
+  const hskIds = HSK_LEVELS.map((n) => hskDeckId(n, deck.script));
+  if (kind === "hsk") {
+    deck.hskLevel = oneOf(r.hskLevel, `${path}.hskLevel`, HSK_LEVELS);
+    const id = hskDeckId(deck.hskLevel, deck.script);
+    if (deck.id !== id)
+      throw new Invalid(`${path}: an HSK ${deck.hskLevel} ${deck.script} deck must have id ${id}`);
+  } else if (hskIds.includes(deck.id)) {
+    throw new Invalid(`${path}: a custom deck can't have an HSK deck's id (${deck.id})`);
+  }
   const errors = Object.values(deckSettingsErrors(deck));
   if (errors.length) throw new Invalid(`${path} (${deck.name}): ${errors.join(", ")}`);
   return deck;

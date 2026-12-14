@@ -16,9 +16,8 @@ function message(e: unknown): string {
 }
 
 /**
- * The settings screen's data and actions: the saved settings, saving a change, exporting and
- * importing a backup. Actions resolve null (or their result) on success, or throw nothing and
- * return a message.
+ * The settings screen's data and actions: the saved settings, saving a change (resolves null, or
+ * a message), exporting and importing a backup (these throw when they fail).
  */
 export function useSettings(db: HanziDb) {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -52,14 +51,21 @@ export function useSettings(db: HanziDb) {
     [db],
   );
 
-  /** Download a backup of everything and record the export. Resolves the file name, or throws. */
-  const exportBackup = useCallback(async (): Promise<string> => {
+  /**
+   * Download a backup of everything and record when. Throws if the backup can't be read (nothing
+   * downloaded); `recorded` is false when the file was saved but the time couldn't be.
+   */
+  const exportBackup = useCallback(async (): Promise<{ fileName: string; recorded: boolean }> => {
     const now = new Date();
     const backup = await readBackup(db, now);
-    const name = backupFileName(now);
-    downloadText(backupToJson(backup), name);
-    setSettings(await updateSettings(db, { lastExportAt: now }));
-    return name;
+    const fileName = backupFileName(now);
+    downloadText(backupToJson(backup), fileName);
+    try {
+      setSettings(await updateSettings(db, { lastExportAt: now }));
+      return { fileName, recorded: true };
+    } catch {
+      return { fileName, recorded: false };
+    }
   }, [db]);
 
   /** Read a chosen file as a backup: what it holds, or why it can't be imported. */

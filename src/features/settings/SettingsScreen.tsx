@@ -49,12 +49,17 @@ export function SettingsScreen({ db, onDone }: Props) {
   const [error, setError] = useState<string | null>(null);
   // The strictness just chosen, shown checked while it saves; dropped (back to the saved one) after.
   const [choosing, setChoosing] = useState<Strictness | null>(null);
+  // The latest strictness chosen; an earlier save that finishes after it says nothing.
+  const latestChoice = useRef<Strictness | null>(null);
   const [exporting, setExporting] = useState(false);
   // A checked backup waiting for the learner's confirm.
   const [pending, setPending] = useState<{ backup: Backup; summary: BackupSummary } | null>(null);
   const [importing, setImporting] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Counts file choices; a read that finishes after a newer choice is dropped (spec: an action on
+  // a derived result is derived again when its input changes).
+  const fileChoice = useRef(0);
   useEffect(() => headingRef.current?.focus(), []);
 
   function start() {
@@ -65,7 +70,11 @@ export function SettingsScreen({ db, onDone }: Props) {
   async function chooseStrictness(s: Strictness) {
     start();
     setChoosing(s);
+    latestChoice.current = s;
     const failure = await change({ strictness: s });
+    // A later choice is saving: leave it shown, and say nothing about this one.
+    if (latestChoice.current !== s) return;
+    latestChoice.current = null;
     setChoosing(null);
     if (failure) setError(`Couldn't save the strictness (${failure}). Try again.`);
     else setStatus(`Stroke strictness: ${STRICTNESS_LABEL[s]}.`);
@@ -76,7 +85,10 @@ export function SettingsScreen({ db, onDone }: Props) {
     start();
     setExporting(true);
     try {
-      setStatus(`Exported ${await exportBackup()}.`);
+      const { fileName, recorded } = await exportBackup();
+      setStatus(`Exported ${fileName}.`);
+      if (!recorded)
+        setError(`Saved ${fileName}, but couldn't record when; the backup reminder may still show.`);
     } catch (e) {
       setError(`Couldn't export a backup (${message(e)}). Try again.`);
     } finally {
@@ -89,13 +101,16 @@ export function SettingsScreen({ db, onDone }: Props) {
     // Cleared, so choosing the same file again (after Cancel) is a change too.
     input.value = "";
     if (!file) return;
+    const mine = ++fileChoice.current;
     start();
     setPending(null);
     try {
       const result = await readFile(file);
+      if (fileChoice.current !== mine) return; // another file was chosen meanwhile
       if (result.ok) setPending({ backup: result.backup, summary: result.summary });
       else setError(`${result.error} Nothing was changed.`);
     } catch (e) {
+      if (fileChoice.current !== mine) return;
       setError(`Couldn't read ${file.name} (${message(e)}). Nothing was changed.`);
     }
   }

@@ -179,3 +179,48 @@ test("an export that fails shows a message, and Export again downloads", async (
   expect(JSON.parse(file.text).cards).toHaveLength(5);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
+
+test("a file still being read when another is chosen is dropped: the confirm and the import are the newer file's", async ({
+  page,
+  db,
+}) => {
+  // Reading "slow.json" waits inside the page until the test lets it finish.
+  await page.addInitScript(() => {
+    const realText = File.prototype.text;
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    (window as unknown as { finishSlowRead: () => void }).finishSlowRead = () => open();
+    File.prototype.text = async function (this: File) {
+      if (this.name === "slow.json") await gate;
+      return realText.call(this);
+    };
+  });
+  await db.seed({ reviews: true });
+  await page.goto("/");
+  await openSettings(page);
+  const file = await exportBackup(page);
+  const withReviews = file.text;
+  const json = JSON.parse(file.text);
+  const withoutReviews = JSON.stringify({ ...json, reviewLogs: [] });
+
+  await importInput(page).setInputFiles({
+    name: "slow.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(withReviews),
+  });
+  await importInput(page).setInputFiles({
+    name: "fast.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(withoutReviews),
+  });
+  await expect(confirmImport(page)).toContainText("1 deck, 5 cards, 0 reviews");
+
+  await page.evaluate(() => (window as unknown as { finishSlowRead: () => void }).finishSlowRead());
+  // A write after the slow read's result would have landed; one frame for React to show it.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
+  await expect(confirmImport(page)).toContainText("1 deck, 5 cards, 0 reviews");
+
+  await confirmImport(page).getByRole("button", { name: "Replace all data" }).click();
+  await expect(page.getByRole("status")).toHaveText("Imported the backup: 1 deck, 5 cards.");
+  expect((await db.dump()).reviewLogs).toEqual([]);
+});

@@ -102,3 +102,40 @@ test("a strictness that can't be saved goes back to the saved one with a message
   await openSettings(page);
   await expect(page.getByRole("radio", { name: /^Strict/ })).toBeChecked();
 });
+
+test("choosing again while a strictness is saving keeps the newer choice shown and announced", async ({
+  page,
+  db,
+}) => {
+  await page.goto("/");
+  await openSettings(page);
+  await db.holdTable("settings"); // both saves wait behind it, in order
+  await page.getByRole("radio", { name: /^Strict/ }).click();
+  await page.getByRole("radio", { name: /^Lenient/ }).click();
+  await expect(page.getByRole("radio", { name: /^Lenient/ })).toBeChecked();
+  // Record every status text and checked radio while the two saves finish.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { seen: string[] }).seen = seen;
+    const note = () => {
+      const status = document.querySelector('[role="status"]')?.textContent ?? "";
+      const checked = document.querySelector<HTMLInputElement>('input[name="strictness"]:checked')?.value;
+      seen.push(`${status}|${checked}`);
+    };
+    new MutationObserver(note).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+    });
+  });
+
+  await db.releaseTable();
+  await expect(page.getByRole("status")).toHaveText("Stroke strictness: Lenient.");
+  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  expect(seen.filter((s) => s.includes("Strict") || s.endsWith("|strict"))).toEqual([]);
+  await expect(page.getByRole("radio", { name: /^Lenient/ })).toBeChecked();
+  await page.reload();
+  await openSettings(page);
+  await expect(page.getByRole("radio", { name: /^Lenient/ })).toBeChecked();
+});

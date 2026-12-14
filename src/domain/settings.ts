@@ -32,7 +32,7 @@ export const EXPORT_REMINDER_DAYS = 7;
 
 /**
  * Whether home should remind the learner to export: "never" (reviews saved, no export yet),
- * "old" (last export more than 7 days ago) or null. With no reviews there is nothing to lose.
+ * "old" (last export more than 7 days ago, or in the future) or null. With no reviews there is nothing to lose.
  */
 export function exportReminderDue(
   { lastExportAt, hasReviews }: ExportStatus,
@@ -40,5 +40,7 @@ export function exportReminderDue(
 ): "never" | "old" | null {
   if (!hasReviews) return null;
   if (!lastExportAt) return "never";
-  return now.getTime() - lastExportAt.getTime() > EXPORT_REMINDER_DAYS * 24 * 60 * 60 * 1000 ? "old" : null;
+  const age = now.getTime() - lastExportAt.getTime();
+  // A time in the future (a clock that was ahead) can't be trusted: remind rather than stay silent.
+  return age < 0 || age > EXPORT_REMINDER_DAYS * 24 * 60 * 60 * 1000 ? "old" : null;
 }

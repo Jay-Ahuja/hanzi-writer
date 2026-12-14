@@ -23,7 +23,6 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: "script-defer",
-      includeAssets: ["icon.svg", "icons/apple-touch-icon.png"],
       manifest: {
         name: "Hanzi Writer",
         short_name: "Hanzi Writer",
@@ -47,8 +46,6 @@ export default defineConfig({
           url,
           revision: strokesVersion,
         })),
-        // ~4,100 stroke files: allow the long precache manifest; each file is small.
-        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.startsWith("/strokes/"),

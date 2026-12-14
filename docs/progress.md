@@ -30,6 +30,7 @@ Nothing is in progress; `main` is clean.
 - **HSK English:** about 380 glosses are long, 36 use the list's fallback meaning and 224 were matched only without tones. Fixes go in `scripts/lib/hskOverrides.ts`; learners can now edit a card's English.
 - **HSK notes (milestone 6 review):** about 23 notes lowercase proper nouns ("(cuisine of china)", from the import's `toLowerCase`) and about 43 give little context ("(single character)" on 奶, 睡, 月). None leaks the answer. Fixing them means a new chat run before decks are activated, since cards don't take later notes (decision #64).
 - **For `/polish`:** on a phone, a word row's Edit and Remove buttons wrap onto separate lines.
+- **For `/polish`:** the install reminder shows Safari's steps ("Share, then Add to Home Screen") in every browser, desktop included, and can't be dismissed (spec #69).
 - **For `/polish`:** CC-CEDICT English can be long ("(bound form) row; line; …") and fills the paste review's inputs; the edit-deck screen has no way to reopen a removed word's progress (Remove is final after its confirm).
 
 ## Next step
@@ -45,4 +46,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-14 after milestone 7 (settings, backup, reminders, dark theme, offline PWA): `npm run check` passed (format, lint with no warnings, typecheck, 333/333 unit tests). `npm run e2e -- --repeat-each=2`: 168/168 passed (84 tests). `npm run build` passes; app JS 137.6 KB gzipped; the production bundle has no `__e2e`.
+2026-12-14 after milestone 7 (settings, backup, reminders, dark theme, offline PWA): `npm run check` passed (format, lint with no warnings, typecheck, 336/336 unit tests). `npm run e2e -- --repeat-each=2`: 172/172 passed (86 tests). `npm run build` passes (4,101 precache entries); app JS 137.6 KB gzipped; the production bundle has no `__e2e`.

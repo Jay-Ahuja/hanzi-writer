@@ -205,6 +205,38 @@ describe("parseBackup refuses a file that isn't a valid backup", () => {
     expect(rejection(json)).toMatch(/decks\[0\].*new words per day/i);
   });
 
+  it("an HSK deck whose id isn't its level and script's, or a custom deck with an HSK deck's id", async () => {
+    const json = await exportedJson();
+    const hsk = {
+      ...json.decks[0],
+      id: "hsk-1-simplified",
+      kind: "hsk",
+      hskLevel: 1,
+      script: "simplified",
+    };
+    const asHsk = (deck: Record<string, unknown>) => {
+      const copy = structuredClone(json);
+      copy.deckCards = copy.deckCards.map((l) =>
+        l.deckId === json.decks[0].id ? { ...l, deckId: deck.id } : l,
+      );
+      copy.decks[0] = deck;
+      return copy;
+    };
+    expect(parseBackup(JSON.stringify(asHsk(hsk))).ok).toBe(true); // the matching id is accepted
+    expect(rejection(asHsk({ ...hsk, id: "hsk-2-simplified" }))).toMatch(/decks\[0\].*hsk-1-simplified/);
+    expect(rejection(asHsk({ ...hsk, kind: "custom", hskLevel: undefined }))).toMatch(
+      /decks\[0\].*HSK deck's id/,
+    );
+  });
+
+  it("a card in a deck of the other script", async () => {
+    const json = await exportedJson();
+    const link = json.deckCards[0];
+    const card = json.cards.find((c) => c.id === link.cardId)!;
+    card.script = "traditional";
+    expect(rejection(json)).toMatch(/deckCards\[0\].*script/);
+  });
+
   it("an unknown strictness", async () => {
     const json = await exportedJson();
     (json.settings as unknown as Record<string, unknown>).strictness = "loose";

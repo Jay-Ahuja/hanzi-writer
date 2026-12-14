@@ -31,11 +31,11 @@ export interface E2eHooks {
   closeDb(): Promise<void>;
   openDb(): Promise<void>;
   /**
-   * Hold a write lock on the review logs (resolves once held), so a save or undo waits behind it
-   * while other reads and writes go on; releaseReviewLogs lets it through.
+   * Hold a write lock on one table (resolves once held), so a write to it waits behind the lock
+   * while other reads and writes go on; releaseTable lets it through.
    */
-  holdReviewLogs(): Promise<void>;
-  releaseReviewLogs(): Promise<void>;
+  holdTable(table: "reviewLogs" | "settings"): Promise<void>;
+  releaseTable(): Promise<void>;
 }
 
 declare global {
@@ -89,17 +89,17 @@ export async function installTestHooks(db: HanziDb): Promise<void> {
     openDb: async () => {
       await db.open();
     },
-    holdReviewLogs: () =>
+    holdTable: (table) =>
       new Promise<void>((held, failed) => {
-        if (release) throw new Error("The review logs are already held");
+        if (release) throw new Error("A table is already held");
         let released = false;
         release = () => {
           released = true;
           release = null;
         };
         // An IndexedDB transaction commits once it has no request pending: keep one going.
-        const tx = db.backendDB().transaction("reviewLogs", "readwrite");
-        const store = tx.objectStore("reviewLogs");
+        const tx = db.backendDB().transaction(table, "readwrite");
+        const store = tx.objectStore(table);
         const spin = () => {
           if (released) return;
           store.count().onsuccess = spin;
@@ -112,11 +112,11 @@ export async function installTestHooks(db: HanziDb): Promise<void> {
         tx.onerror = tx.onabort = () => {
           released = true;
           release = null;
-          failed(tx.error ?? new Error("The review-log hold was aborted"));
+          failed(tx.error ?? new Error(`The hold on ${table} was aborted`));
         };
       }),
-    releaseReviewLogs: async () => {
-      if (!release) throw new Error("The review logs aren't held");
+    releaseTable: async () => {
+      if (!release) throw new Error("No table is held");
       release();
     },
     setContextNote: async (hanzi, note) => {

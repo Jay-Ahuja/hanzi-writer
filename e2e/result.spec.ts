@@ -296,12 +296,12 @@ test("a word skipped while Undo is saving doesn't replace the undone result scre
   await gradeButton(page, "Good").click();
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
 
-  await db.holdReviewLogs(); // the Undo below can't finish until released
+  await db.holdTable("reviewLogs"); // the Undo below can't finish until released
   await page.getByRole("button", { name: "Undo" }).click();
   await page.evaluate(() => (window as unknown as { openStrokeGate: () => void }).openStrokeGate());
   await expect(page.getByRole("alert").filter({ hasText: "Couldn't load the strokes for 学" })).toBeVisible();
   // The skip's load now waits behind the Undo (both use the cards table): Undo finishes first.
-  await db.releaseReviewLogs();
+  await db.releaseTable();
   await expect(page.getByRole("status")).toHaveText("Undone: 老师");
   await expect(result(page).getByRole("heading", { level: 1 })).toHaveText("老师");
 
