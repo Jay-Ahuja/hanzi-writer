@@ -26,6 +26,8 @@ export default defineConfig({
     baseURL: LIVE_URL ?? `http://localhost:${PORT}`,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // The service worker precaches ~12 MB of stroke files; only e2e/offline.spec.ts allows it.
+    serviceWorkers: "block",
     // Bundled Chromium by default. Set PW_CHANNEL=chrome to use an installed Chrome
     // (see Gotchas: browser download blocked in some environments).
     channel: process.env.PW_CHANNEL || undefined,

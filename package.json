@@ -22,7 +22,8 @@
     "format:check": "prettier --check .",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
     "prepare": "git config core.hooksPath .githooks || true",
-    "screens": "node scripts/screens.mts"
+    "screens": "node scripts/screens.mts",
+    "icons": "node scripts/make-icons.mts"
   },
   "dependencies": {
     "dexie": "^4.4.7",
@@ -43,6 +44,7 @@
     "prettier": "^3.10.2",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
+    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
   },
   "engines": {

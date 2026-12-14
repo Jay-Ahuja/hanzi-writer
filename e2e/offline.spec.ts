@@ -1,0 +1,95 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
+import { test, expect } from "./fixtures.ts";
+import { writeCharacter } from "./strokes.ts";
+import { HSK_LEVELS, type HskWord } from "../src/domain/hsk.ts";
+import { hskStrokeFiles } from "../scripts/lib/precache.ts";
+import type { Page } from "@playwright/test";
+
+// Milestone 7: the app works offline after first load (AC19, spec decision #41). Service workers
+// are blocked in every other spec (playwright.config.ts), so only these tests install one.
+test.use({ serviceWorkers: "allow" });
+
+/**
+ * Wait until a service worker controls the page: it has installed (the precache is complete)
+ * and activated. A plain check, polled: an async check here (awaiting serviceWorker.ready) let the
+ * wait end before any worker controlled the page (seen 2026-12-14).
+ */
+async function waitForOffline(page: Page) {
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, {
+    timeout: 120_000,
+    polling: 250,
+  });
+}
+
+test("after the first load, a review session on an HSK deck completes with the network off (AC19)", async ({
+  page,
+  db,
+  context,
+}) => {
+  test.setTimeout(180_000);
+  await db.seed({ reviews: true }); // HSK 1 words: their stroke files are precached
+  await page.goto("/");
+  await waitForOffline(page);
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByText("5 due · 0 new", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Study", exact: true }).click();
+  const grid = page.getByTestId("writing-grid");
+  await writeCharacter(page, grid, "老");
+  await writeCharacter(page, grid, "师");
+  const result = page.getByRole("region", { name: "Result" });
+  // The character table (breakdown) comes from the precache too.
+  await expect(result.getByText("old, aged; experienced")).toBeVisible();
+  await result.getByRole("button", { name: /^Good/ }).click();
+  await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
+  expect(await db.sessionLogs()).toEqual([expect.objectContaining({ finalGrade: "good" })]);
+});
+
+// Two characters with stroke data that no HSK word uses: not precached.
+const strokeDir = dirname(createRequire(import.meta.url).resolve("hanzi-writer-data/package.json"));
+const data = resolve(import.meta.dirname, "../public/data");
+const precached = new Set(
+  hskStrokeFiles(
+    HSK_LEVELS.map((n) => JSON.parse(readFileSync(join(data, `hsk-${n}.json`), "utf8")) as HskWord[]),
+  ),
+);
+const [usedOnline, neverUsed] = readdirSync(strokeDir)
+  .filter((f) => f.endsWith(".json") && f !== "package.json")
+  .map((f) => `strokes/${encodeURIComponent(f.slice(0, -".json".length))}.json`)
+  .filter((f) => !precached.has(f));
+
+test("stroke files of other characters and dictionary shards are kept once used, and only then", async ({
+  page,
+  context,
+  consoleErrors,
+}) => {
+  test.setTimeout(180_000);
+  await page.goto("/");
+  await waitForOffline(page);
+  const fetchOk = (url: string) =>
+    page.evaluate(
+      (u) =>
+        fetch(u).then(
+          (r) => r.ok,
+          () => false,
+        ),
+      url,
+    );
+  expect(await fetchOk(`/${usedOnline}`)).toBe(true);
+  expect(await fetchOk("/data/cedict/0.json")).toBe(true);
+  // Workbox answers first and writes the cache in the background: wait for the writes.
+  const cached = (url: string) => page.evaluate(async (u) => (await caches.match(u)) !== undefined, url);
+  await expect.poll(() => cached(`/${usedOnline}`)).toBe(true);
+  await expect.poll(() => cached("/data/cedict/0.json")).toBe(true);
+
+  await context.setOffline(true);
+  expect(await fetchOk(`/${usedOnline}`)).toBe(true);
+  expect(await fetchOk("/data/cedict/0.json")).toBe(true);
+  expect(await fetchOk(`/${neverUsed}`)).toBe(false);
+  expect(await fetchOk("/data/cedict/1.json")).toBe(false);
+  // The browser logs the deliberate offline failures.
+  consoleErrors.length = 0;
+});
