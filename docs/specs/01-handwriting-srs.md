@@ -93,7 +93,7 @@ Unhappy paths: the learner leaves mid-word (progress on that word is discarded, 
 
 ### Flow 5: Export and import
 
-1. **Export** downloads `hanzi-writer-backup-YYYY-MM-DD.json` with all decks, cards, review history, character stats and settings, plus a format version.
+1. **Export** downloads `hanzi-writer-backup-YYYY-MM-DD.json` with all decks, cards, review history and settings, plus a format version (character stats join in milestone 8 as format 2, #66).
 2. **Import** reads a file, validates it (format version, shape), shows a summary (decks, cards, last review date) and, after confirmation, replaces all current data.
 3. Invalid or newer-version files are rejected with a clear message and nothing changes.
 
@@ -119,8 +119,8 @@ Stored in IndexedDB via Dexie. IDs are generated strings.
 - **Card**: id, key = `script|hanzi|pinyin` (unique), script, hanzi, pinyin, english, contextNote, FSRS state as one `fsrs` object, exactly ts-fsrs's Card (due, stability, difficulty, reps, lapses, state, last_review, …; see Decision log #43), introducedAt (null until learned), createdAt.
 - **DeckCard**: deckId, cardId (unique pair). A card exists while at least one DeckCard points to it.
 - **ReviewLog**: id, cardId, reviewedAt, proposedGrade, finalGrade, overridden (bool), mistakes per character, hinted (bool), FSRS state before the review (for undo).
-- **CharStat**: script + char (unique), list of mistake/hint event dates (pruned to 90 days).
-- **Settings**: strictness, dayStartHour (4), lastExportAt.
+- **CharStat** (milestone 8): script + char (unique), list of mistake/hint event dates (pruned to 90 days).
+- **Settings**: strictness, lastExportAt (one row; defaults when missing). The study day's 04:00 start is fixed (#27), not a setting (#68).
 
 Deletion: deleting a deck deletes its DeckCards, then any card with no DeckCard left, together with its ReviewLogs. Import replaces every table. No existing data to migrate.
 
@@ -192,14 +192,14 @@ Deletion: deleting a deck deletes its DeckCards, then any card with no DeckCard 
 - [x] AC14: Pasting words into a new custom deck auto-fills pinyin and English from CC-CEDICT; a multi-reading word asks for a reading; a word with a character lacking stroke data and a Latin line are rejected with reasons. [e2e]
 - [x] AC15: A word already in another deck is linked, not duplicated, and keeps its progress. [unit]
 - [x] AC16: Deleting a custom deck removes only cards not in any other deck, with their logs; HSK decks cannot be deleted. [unit]
-- [ ] AC17: Export then import on an empty database restores identical decks, cards, logs and settings; an invalid file is rejected with nothing changed. [unit + e2e]
+- [x] AC17: Export then import on an empty database restores identical decks, cards, logs and settings; an invalid file is rejected with nothing changed. [unit + e2e]
 - [x] AC18: The result screen shows tone-coloured pinyin, a replay control per character, and each character's meaning, pinyin and radical. [e2e]
-- [ ] AC19: The app works offline after first load: with the network off, a review session on an HSK deck completes. [e2e]
-- [ ] AC20: The strictness setting changes the stroke-matching tolerance passed to Hanzi Writer. [unit]
+- [x] AC19: The app works offline after first load: with the network off, a review session on an HSK deck completes. [e2e]
+- [x] AC20: The strictness setting changes the stroke-matching tolerance passed to Hanzi Writer. [unit]
 - [x] AC21: Simplified and traditional decks of the same HSK level create separate cards and expect the matching script's strokes. [e2e]
 - [ ] AC22: The weak-characters list ranks characters by mistakes + hints in the last 30 days; practising them doesn't change any card's FSRS state. [unit + e2e]
 - [ ] AC23: Stats show reviews today, streak, words learned per deck, 7-day forecast and override rate, computed from ReviewLogs. [unit]
-- [ ] AC24: Light and dark themes follow the system setting. [e2e]
+- [x] AC24: Light and dark themes follow the system setting. [e2e]
 - [x] AC25: HSK words have context notes (none containing a character of the word, decision #61), and editing a card's English or note persists and appears in its next prompt. [unit + e2e]
 
 ## Milestones
@@ -224,7 +224,7 @@ Tracer bullets: **milestone 1 is the thinnest end-to-end path** (UI → logic �
 - **Safari storage eviction**: data can be lost if the app isn't installed or the device clears site data; mitigated by install and export reminders.
 - **Data licences**: stroke data (Arphic Public License), CC-CEDICT (CC BY-SA). Fine for a personal, free app with attribution; revisit before any public or paid release.
 - **Context-note quality**: LLM-written notes may be wrong; spot-check a sample before committing; editable in the app.
-- **Precache size**: stroke data for ~3,000 HSK characters (~10 MB) on first install.
+- **Precache size**: stroke data for 4,081 HSK characters, both scripts (~12.8 MB uncompressed), on first install (#70).
 - **Undo is one level only** and **tablet layout is the same single column** (Claude's calls; revisit in /polish).
 
 ## Decision log
@@ -295,6 +295,12 @@ Tracer bullets: **milestone 1 is the thinnest end-to-end path** (UI → logic �
 | 62  | How context notes are written     | Not by a paid API run: `npm run data:notes -- prompts` writes about 28 prompts of 400 words (each with the words whose English overlaps) to paste into a Claude chat; `import` reads the replies (`pbpaste \| …`), checks each note and merges it into `scripts/data/context-notes.json`; `data:build` ships them. Every HSK word gets one; with no look-alike it's a usage hint                                | user (milestone 6)             |
 | 63  | What a note may contain           | Plain English in round brackets, at most 40 characters, no Chinese characters at all, no tone-marked pinyin, no square brackets. Edited English and notes (result screen, word list) may not contain a character of the word, and English can't be empty; a learner's note is free text, saved as typed (no brackets added). English no longer names other readings ("also pr. [qǐ lái]" dropped at build time) | Claude (milestone 6)           |
 | 64  | Cards made before notes shipped   | An HSK card gets its note when its deck is first created; decks activated before the notes shipped keep their cards without notes (no backfill), since a learner's edited or cleared note can't be told apart from a missing one                                                                                                                                                                                | Claude (milestone 6)           |
+| 65  | Strictness values                 | Hanzi Writer `leniency`: strict 0.7, normal 1 (the library default), lenient 1.5; set on the Settings screen, reached from home, and read once per session                                                                                                                                                                                                                                                      | Claude (milestone 7)           |
+| 66  | Character stats in the backup     | Backup format 1 has no character stats (CharStat arrives with milestone 8); milestone 8 adds them as format 2 and still imports format-1 files                                                                                                                                                                                                                                                                  | user (milestone 7)             |
+| 67  | What an import checks             | Format version (newer is refused), every record's shape and date, deck rules (name, new words per day), unique ids, card keys recomputed (not trusted) and unique, every link and review pointing at something present, every card in a deck. Then all tables are replaced in one transaction. The file records the export time as lastExportAt                                                                 | Claude (milestone 7)           |
+| 68  | Day start as a setting            | Not a setting: 04:00 stays fixed (#27), so Settings stores only strictness and lastExportAt                                                                                                                                                                                                                                                                                                                     | Claude (milestone 7)           |
+| 69  | Reminders on home                 | Install reminder whenever the app runs in a browser tab (not standalone) and decks exist; export reminder when reviews exist and there has been no export, or the last was over 7 days ago, with "Back up now" to Settings. Neither on a first run                                                                                                                                                              | Claude (milestone 7)           |
+| 70  | What is precached                 | App shell, HSK word lists, the character table and the stroke files of every character of every HSK word in both scripts (4,081 files, ~12.8 MB uncompressed); CC-CEDICT shards and other stroke files are cached on first use (cache-first). The service worker claims the page on the first visit                                                                                                             | Claude (milestone 7)           |
 
 ## Open questions
 

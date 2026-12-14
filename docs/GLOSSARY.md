@@ -30,3 +30,5 @@ One meaning per term. Code, UI copy, tests and docs all use these words. The gri
 | Study day      | 04:00 to 04:00 local time; due counts and new-per-day use it                                                                                     | "day" alone in code              |
 | Weak character | A character with mistakes or hints in the last 30 days                                                                                           | —                                |
 | Script         | Simplified or traditional                                                                                                                        | "variant"                        |
+| Strictness     | How closely a stroke must follow the target to be accepted: strict, normal or lenient (a setting)                                                | "tolerance", "difficulty" in UI  |
+| Backup         | One file with all decks, cards, reviews and settings; exporting writes it, importing replaces all data with it                                   | "sync", "save file"              |

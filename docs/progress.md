@@ -4,7 +4,7 @@ Rewritten by /handoff and updated by /build. Keep it short.
 
 ## Working now
 
-Milestones 1–5 of `docs/specs/01-handwriting-srs.md` (AC1–AC16, AC18, AC21), and milestone 6 (AC25):
+Milestones 1–7 of `docs/specs/01-handwriting-srs.md` (AC1–AC21, AC24, AC25):
 
 - **Writing:** stroke-by-stroke quiz per character, mistakes, auto hint after 3, Hint and Reveal, proposed grade. A new word goes through the intro (watch, trace, write from memory); only from-memory results are graded.
 - **Result screen:** tone colours, stroke replay, character breakdown, grade buttons with override. One-level Undo. Again cards return in the session, which ends with a summary.
@@ -13,7 +13,8 @@ Milestones 1–5 of `docs/specs/01-handwriting-srs.md` (AC1–AC16, AC18, AC21),
 - **Context notes and editing (milestone 6):** **Edit English and note** on the result screen and **Edit** on each word of a custom deck's word list save a card's English and note (English can't be empty; neither may contain a character of the word); the next prompt shows them. HSK English no longer names other readings ("also pr. [qǐ lái]"). Notes for HSK words come from Claude chats, not a paid API (spec decision #62): `npm run data:notes -- prompts` writes 28 prompts to `.data-cache/notes-prompts/`; paste each into a Claude chat, copy the reply, and run `pbpaste | npm run data:notes -- import`; then `npm run data:build`. Imported notes are checked (`scripts/lib/contextNotes.ts`) and land in `scripts/data/context-notes.json` (all 10,935 distinct HSK words have one; all 11,034 shipped words carry it, checked by `shippedData.test.ts`; a sample of 40 spot-checked by eye on 2026-12-13) and, through `data:build`, in `hsk-<n>.json` as `n`, which new HSK cards take as their note.
 - **Canonical pinyin:** card keys ignore spacing, case, apostrophes and hyphens (spec decision #56; schema v4 rekeys existing cards). `src/domain/pinyin.ts` holds every pinyin rule: `pinyinKey`, `toneless`, `fromNumbered` (CC-CEDICT's `lao3 shi1` → `lǎo shī`), `repairPinyin`.
 - **Code seams:** decks and their words (`src/db/decks.ts`: `createDeck`, `addWords`, `removeWords`, `deleteDeck`, `deckWords`), paste rules (`src/domain/paste.ts`), dictionary lookup (`src/data/dictionary.ts`), `dueQueue` (`src/domain/queue.ts`), session bookkeeping (`src/domain/session.ts`; `useStudySession` drops a word load that finishes after a newer screen change, so a late load can't replace an undone result screen), `createWriter` (`src/features/writing/writer.ts`), intro steps (`src/domain/intro.ts`).
-- **Try it:** `npm run dev`, open `/?seed` (5 new words), reload `/`, press **Study**. Or open `/` in a fresh profile and press **Start HSK 1**, or **New deck** and paste `老师`, `行`, `猫老师`.
+- **Settings, backup, theme, offline (milestone 7):** **Settings** on home: stroke strictness (strict, normal, lenient → Hanzi Writer `leniency` 0.7 / 1 / 1.5, spec #65), **Export backup** (`hanzi-writer-backup-YYYY-MM-DD.json`) and **Import a backup** (checked by `parseBackup`, summary, confirm, then every table replaced in one transaction; a bad or newer file changes nothing). Home reminds to install the app (in a browser tab) and to back up (reviews but no export, or the last over 7 days ago). Light and dark themes follow the system (CSS tokens in `src/index.css`; the writer reads them). Offline PWA: the app, HSK lists, the character table and all 4,081 HSK characters' stroke files are precached; CC-CEDICT shards and other stroke files are cached on first use. Schema v5 adds the settings row.
+- **Try it:** `npm run dev`, open `/?seed` (5 new words), reload `/`, press **Study**. Or open `/` in a fresh profile and press **Start HSK 1**, or **New deck** and paste `老师`, `行`, `猫老师`. Offline: `npm run build && npm run preview`, load once, then turn the network off in DevTools and reload.
 
 ## In progress
 
@@ -33,7 +34,7 @@ Nothing is in progress; `main` is clean.
 
 ## Next step
 
-Type: `/build docs/specs/01-handwriting-srs.md milestone 7` (offline PWA, backup, settings, theme). Review [2026-12-13](reviews/architecture-2026-12-13-m6.md) #1–#3 (backup codec, settings module, theme tokens) are the suggested shapes for it; #4 is done.
+`/retro` is due (last run after milestone 5, per Maintenance). Then type: `/build docs/specs/01-handwriting-srs.md milestone 8` (weak characters and minimal stats; adds CharStat and backup format 2, spec #66). Before `/deploy`, try the app on a real iPad/iPhone: touch writing, install, export and import are unverified there (Assumptions).
 
 ## Maintenance
 
@@ -44,4 +45,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-13 after the Undo-race refactor (architecture review 2026-12-13 #4): `npm run check` passed (format, lint with no warnings, typecheck, 297/297 unit tests). `npm run e2e -- --repeat-each=2`: 130/130 passed (65 tests).
+2026-12-14 after milestone 7 (settings, backup, reminders, dark theme, offline PWA): `npm run check` passed (format, lint with no warnings, typecheck, 333/333 unit tests). `npm run e2e -- --repeat-each=2`: 168/168 passed (84 tests). `npm run build` passes; app JS 137.6 KB gzipped; the production bundle has no `__e2e`.
