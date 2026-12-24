@@ -1,4 +1,4 @@
-import type { Card, HanziDb, ReviewLog } from "../db/db.ts";
+import type { Card, HanziDb, ReviewLog, Script } from "../db/db.ts";
 import { reset, seed, type SeedOptions } from "../db/seed.ts";
 
 /** A snapshot of saved data, with dates as ISO strings so it survives page.evaluate. */
@@ -14,6 +14,7 @@ export interface E2eDump {
   > & {
     reviewedAt: string;
   })[];
+  charStats: { script: Script; char: string; events: string[] }[];
 }
 
 /** Hooks e2e tests call through `window.__e2e`. Only bundled in dev and e2e builds. */
@@ -62,6 +63,10 @@ async function dump(db: HanziDb): Promise<E2eDump> {
       mistakes: l.mistakes,
       hinted: l.hinted,
       reviewedAt: l.reviewedAt.toISOString(),
+    })),
+    charStats: (await db.charStats.toArray()).map((s) => ({
+      ...s,
+      events: s.events.map((e) => e.toISOString()),
     })),
   };
 }

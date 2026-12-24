@@ -1,6 +1,7 @@
-import { Dexie, type EntityTable } from "dexie";
+import { Dexie, type EntityTable, type Table } from "dexie";
 import { createEmptyCard, type Card as FsrsCard } from "ts-fsrs";
 import { cardKey } from "../domain/card.ts";
+import { charStatsFromReviews } from "../domain/charStats.ts";
 import type { Grade } from "../domain/grade.ts";
 
 export type { FsrsCard };
@@ -9,7 +10,7 @@ export type { FsrsCard };
 export const DB_NAME = "hanzi-writer";
 
 /** The schema version this build opens: the last `version()` in createDb. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export type Script = "simplified" | "traditional";
 export type PromptMode = "english+pinyin" | "english" | "pinyin";
@@ -74,12 +75,21 @@ export interface ReviewLog {
   before: FsrsCard;
 }
 
+/** When the learner made mistakes on a character or needed a hint, in any word (spec Data: CharStat). */
+export interface CharStat {
+  script: Script;
+  char: string;
+  /** One date per mistake and one per hinted writing, oldest first, from the last 90 days. */
+  events: Date[];
+}
+
 export type HanziDb = Dexie & {
   decks: EntityTable<Deck, "id">;
   cards: EntityTable<Card, "id">;
   deckCards: EntityTable<DeckCard>;
   reviewLogs: EntityTable<ReviewLog, "id">;
   settings: EntityTable<SettingsRow, "id">;
+  charStats: Table<CharStat, [Script, string]>;
 };
 
 /** Open (and, on first use, create) the database. Schema changes go in a new `version()`. */
@@ -122,7 +132,15 @@ export function createDb(name: string = DB_NAME): HanziDb {
         }),
     );
   // Version 5 (milestone 7): one settings row. A missing row reads as the defaults, so no data moves.
-  db.version(SCHEMA_VERSION).stores({ settings: "id" });
+  db.version(5).stores({ settings: "id" });
+  // Version 6 (milestone 8): mistakes and hints per character, filled from the reviews so far.
+  db.version(SCHEMA_VERSION)
+    .stores({ charStats: "[script+char]" })
+    .upgrade(async (tx) => {
+      const cards = (await tx.table("cards").toArray()) as Card[];
+      const logs = (await tx.table("reviewLogs").toArray()) as ReviewLog[];
+      await tx.table("charStats").bulkAdd(charStatsFromReviews(cards, logs, new Date()));
+    });
   return db;
 }
 

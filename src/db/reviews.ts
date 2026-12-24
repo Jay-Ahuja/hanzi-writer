@@ -1,6 +1,7 @@
 import { fsrs, Rating, type Grade as FsrsGrade } from "ts-fsrs";
 import { charactersOf } from "../domain/card.ts";
 import { proposeGrade, type CharacterResult, type Grade } from "../domain/grade.ts";
+import { recordCharacters, unrecordCharacters } from "./charStats.ts";
 import { newId, type HanziDb, type ReviewLog } from "./db.ts";
 
 const scheduler = fsrs();
@@ -15,7 +16,7 @@ const RATING: Record<Grade, FsrsGrade> = {
 /**
  * Grade a written word, move its schedule forward with FSRS and log the review. `grade` is the
  * learner's final grade (default: the proposed one); a different one is logged as an override.
- * Card and log are written in one transaction: either both change or neither does.
+ * Card, log and character stats are written in one transaction: all change or none does.
  */
 export async function saveReview(
   db: HanziDb,
@@ -25,7 +26,7 @@ export async function saveReview(
   grade: Grade = proposeGrade(characters),
 ): Promise<ReviewLog> {
   const proposed = proposeGrade(characters);
-  return db.transaction("rw", db.cards, db.reviewLogs, async () => {
+  return db.transaction("rw", db.cards, db.reviewLogs, db.charStats, async () => {
     const card = await db.cards.get(cardId);
     if (!card) throw new Error(`Card ${cardId} not found`);
     const length = charactersOf(card.hanzi).length;
@@ -46,18 +47,20 @@ export async function saveReview(
     };
     await db.cards.update(cardId, { fsrs: next, introducedAt: card.introducedAt ?? now });
     await db.reviewLogs.add(log);
+    await recordCharacters(db, card, characters, now);
     return log;
   });
 }
 
 /**
- * Undo a review: put the card's FSRS state back as it was before, and delete the log entry.
+ * Undo a review: put the card's FSRS state back as it was before, delete the log entry
+ * and take its mistakes and hints out of the character stats.
  * Only the card's latest review can be undone. introducedAt goes back to null when no review
  * of the card is left. One transaction, so a second undo of the same review finds no log and
  * fails without changing anything.
  */
 export async function undoReview(db: HanziDb, logId: string): Promise<ReviewLog> {
-  return db.transaction("rw", db.cards, db.reviewLogs, async () => {
+  return db.transaction("rw", db.cards, db.reviewLogs, db.charStats, async () => {
     const log = await db.reviewLogs.get(logId);
     if (!log) throw new Error(`Review ${logId} not found (already undone?)`);
     const logs = await db.reviewLogs.where("cardId").equals(log.cardId).sortBy("reviewedAt");
@@ -69,6 +72,7 @@ export async function undoReview(db: HanziDb, logId: string): Promise<ReviewLog>
       introducedAt: logs.length > 1 ? card.introducedAt : null,
     });
     await db.reviewLogs.delete(log.id);
+    await unrecordCharacters(db, card, log.reviewedAt);
     return log;
   });
 }

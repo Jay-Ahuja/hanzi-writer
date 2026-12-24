@@ -1,5 +1,6 @@
-import type { Card, Deck, DeckCard, FsrsCard, ReviewLog, Settings } from "../db/db.ts";
-import { cardKey } from "./card.ts";
+import type { Card, CharStat, Deck, DeckCard, FsrsCard, ReviewLog, Settings } from "../db/db.ts";
+import { cardKey, charactersOf } from "./card.ts";
+import { charStatKey, charStatsFromReviews } from "./charStats.ts";
 import { deckSettingsErrors } from "./deck.ts";
 import { HSK_LEVELS, hskDeckId } from "./hsk.ts";
 import { PROMPT_MODES } from "./prompt.ts";
@@ -7,9 +8,10 @@ import { STRICTNESS_LEVELS } from "./settings.ts";
 
 /**
  * The backup file's format (spec Flow 5). Bump it when the file's shape changes, and keep reading
- * the older formats. Character stats join in milestone 8 as format 2 (spec decision log).
+ * the older formats (spec decision #66). Format 2 added character stats; for a format-1 file they
+ * are worked out from its reviews.
  */
-export const BACKUP_FORMAT = 1;
+export const BACKUP_FORMAT = 2;
 
 /** Everything the learner has, as one file: every table and the settings. */
 export interface Backup {
@@ -20,6 +22,7 @@ export interface Backup {
   cards: Card[];
   deckCards: DeckCard[];
   reviewLogs: ReviewLog[];
+  charStats: CharStat[];
   settings: Settings;
 }
 
@@ -77,16 +80,23 @@ export function parseBackup(text: string): ParsedBackup {
     };
   }
   try {
-    if (json.format !== BACKUP_FORMAT)
+    if (json.format !== 1 && json.format !== BACKUP_FORMAT)
       throw new Invalid(`format ${String(json.format)} isn't one this app reads`);
+    const exportedAt = date(json.exportedAt, "exportedAt");
+    const cards = list(json.cards, "cards", readCard);
+    const reviewLogs = list(json.reviewLogs, "reviewLogs", readReviewLog);
     const backup: Backup = {
       app: "hanzi-writer",
       format: BACKUP_FORMAT,
-      exportedAt: date(json.exportedAt, "exportedAt"),
+      exportedAt,
       decks: list(json.decks, "decks", readDeck),
-      cards: list(json.cards, "cards", readCard),
+      cards,
       deckCards: list(json.deckCards, "deckCards", readDeckCard),
-      reviewLogs: list(json.reviewLogs, "reviewLogs", readReviewLog),
+      reviewLogs,
+      charStats:
+        json.format === 1
+          ? charStatsFromReviews(cards, reviewLogs, exportedAt)
+          : list(json.charStats, "charStats", readCharStat),
       settings: readSettings(json.settings, "settings"),
     };
     checkIntegrity(backup);
@@ -105,6 +115,7 @@ function checkIntegrity(b: Backup): void {
   });
   const cardIds = unique(b.cards, "cards", (c) => c.id, "id");
   unique(b.reviewLogs, "reviewLogs", (l) => l.id, "id");
+  unique(b.charStats, "charStats", charStatKey, "character");
   const keys = new Map<string, number>();
   b.cards.forEach((c, i) => {
     const j = keys.get(c.key);
@@ -217,6 +228,17 @@ function readReviewLog(v: unknown, path: string): ReviewLog {
     mistakes: list(r.mistakes, `${path}.mistakes`, (m, p) => count(m, p)),
     hinted: bool(r.hinted, `${path}.hinted`),
     before: readFsrs(r.before, `${path}.before`),
+  };
+}
+
+function readCharStat(v: unknown, path: string): CharStat {
+  const r = record(v, path);
+  const char = text(r.char, `${path}.char`);
+  if (charactersOf(char).length !== 1) throw new Invalid(`${path}.char is not one character`);
+  return {
+    script: oneOf(r.script, `${path}.script`, ["simplified", "traditional"] as const),
+    char,
+    events: list(r.events, `${path}.events`, date),
   };
 }
 

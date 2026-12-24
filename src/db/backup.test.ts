@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { backupToJson, parseBackup, type Backup } from "../domain/backup.ts";
+import { BACKUP_FORMAT, backupToJson, parseBackup, type Backup } from "../domain/backup.ts";
 import { newDeck } from "../domain/deck.ts";
 import { readFileSync } from "node:fs";
 import { createDb, type HanziDb } from "./db.ts";
@@ -31,6 +31,7 @@ async function tables(d: HanziDb) {
       `${a.deckId}|${a.cardId}`.localeCompare(`${b.deckId}|${b.cardId}`),
     ),
     reviewLogs: byId(await d.reviewLogs.toArray()),
+    charStats: (await d.charStats.toArray()).sort((a, b) => a.char.localeCompare(b.char)),
   };
 }
 
@@ -91,7 +92,7 @@ function rejection(json: unknown): string {
 }
 
 describe("export then import (AC17)", () => {
-  it("restores identical decks, cards, links, logs and settings on an empty database, dates as dates", async () => {
+  it("restores identical decks, cards, links, logs, character stats and settings on an empty database, dates as dates", async () => {
     const before = await tables(db);
     const target = freshDb();
     await replaceAll(target, parsed(await exported()));
@@ -106,6 +107,7 @@ describe("export then import (AC17)", () => {
     expect(after.reviewLogs[0].reviewedAt).toBeInstanceOf(Date);
     expect(after.reviewLogs[0].before.due).toBeInstanceOf(Date);
     expect(after.decks[0].createdAt).toBeInstanceOf(Date);
+    expect(after.charStats).toEqual([{ script: "simplified", char: "老", events: [NOW] }]);
     // Exporting counts as the last export: the imported copy was backed up at that moment.
     expect(await getSettings(target)).toEqual({ strictness: "lenient", lastExportAt: NOW });
   });
@@ -138,7 +140,7 @@ describe("export then import (AC17)", () => {
 
   // A file written by the format-1 app (2026-12-13). Never regenerate or edit it: learners' old
   // backups look like this, whatever format the app writes now (spec decision #66).
-  it("imports a saved format-1 file: decks, cards, reviews and settings", async () => {
+  it("imports a saved format-1 file: decks, cards, reviews and settings, with character stats from its reviews", async () => {
     const text = readFileSync(new URL("fixtures/backup-format-1.json", import.meta.url), "utf8");
     expect(JSON.parse(text).format).toBe(1);
     const target = freshDb();
@@ -156,6 +158,9 @@ describe("export then import (AC17)", () => {
     expect(logs).toHaveLength(6);
     expect(logs[5]).toMatchObject({ reviewedAt: NOW, mistakes: [1, 0], hinted: true });
     expect(await getSettings(target)).toEqual({ strictness: "lenient", lastExportAt: NOW });
+    // Format 1 has no character stats: 老's mistake comes from the review; its hint, logged for the
+    // whole word, can't be given to a character.
+    expect(await target.charStats.toArray()).toEqual([{ script: "simplified", char: "老", events: [NOW] }]);
     // Due dates came back as dates: the queue finds the four words not reviewed today, and the new one.
     expect(await loadDueQueue(target, NOW)).toHaveLength(5);
   });
@@ -184,7 +189,7 @@ describe("parseBackup refuses a file that isn't a valid backup", () => {
 
   it("a backup from a newer version of the app", async () => {
     const json = await exportedJson();
-    expect(rejection({ ...json, format: 2 })).toMatch(/newer version/i);
+    expect(rejection({ ...json, format: BACKUP_FORMAT + 1 })).toMatch(/newer version/i);
   });
 
   it("a date that isn't a date, naming where", async () => {
@@ -266,6 +271,28 @@ describe("parseBackup refuses a file that isn't a valid backup", () => {
     const json = await exportedJson();
     (json.settings as unknown as Record<string, unknown>).strictness = "loose";
     expect(rejection(json)).toMatch(/settings\.strictness/);
+  });
+
+  it("character stats that are missing, twice for one character, or not dates", async () => {
+    const json = await exportedJson();
+    expect(json.format).toBe(2);
+    expect(rejection({ ...json, charStats: undefined })).toMatch(/charStats is missing/);
+    expect(rejection({ ...json, charStats: [json.charStats[0], json.charStats[0]] })).toMatch(
+      /charStats\[1\].*appears twice/,
+    );
+    expect(rejection({ ...json, charStats: [{ ...json.charStats[0], events: ["soon"] }] })).toMatch(
+      /charStats\[0\]\.events\[0\]/,
+    );
+    expect(rejection({ ...json, charStats: [{ ...json.charStats[0], char: "老师" }] })).toMatch(
+      /charStats\[0\]\.char/,
+    );
+    // The same character in the other script is its own row.
+    const both = [json.charStats[0], { ...json.charStats[0], script: "traditional" }];
+    expect(parseBackup(JSON.stringify({ ...json, charStats: both })).ok).toBe(true);
+  });
+
+  it("a format older than the first", async () => {
+    expect(rejection({ ...(await exportedJson()), format: 0 })).toMatch(/format 0/);
   });
 
   it("a card whose stored key doesn't match its word: the key is recomputed, so it imports", async () => {

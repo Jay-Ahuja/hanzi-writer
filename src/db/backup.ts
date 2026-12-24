@@ -15,6 +15,7 @@ export async function readBackup(db: HanziDb, now: Date): Promise<Backup> {
     cards: await db.cards.toArray(),
     deckCards: await db.deckCards.toArray(),
     reviewLogs: await db.reviewLogs.toArray(),
+    charStats: await db.charStats.toArray(),
     settings: { ...(await getSettings(db)), lastExportAt: now },
   }));
 }
@@ -30,6 +31,7 @@ export async function replaceAll(db: HanziDb, backup: Backup): Promise<void> {
     await db.cards.bulkAdd(backup.cards);
     await db.deckCards.bulkAdd(backup.deckCards);
     await db.reviewLogs.bulkAdd(backup.reviewLogs);
+    await db.charStats.bulkAdd(backup.charStats);
     await db.settings.put({ ...backup.settings, id: "settings" });
   });
 }

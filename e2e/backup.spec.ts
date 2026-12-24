@@ -44,7 +44,7 @@ test("export downloads a dated backup, and importing it into an empty app restor
   await expect(page.getByRole("status")).toHaveText(`Exported ${file.name}.`);
   await expect(page.getByText(/^Last exported: /)).toBeVisible();
   const json = JSON.parse(file.text);
-  expect(json).toMatchObject({ app: "hanzi-writer", format: 1 });
+  expect(json).toMatchObject({ app: "hanzi-writer", format: 2 });
   expect(json.cards).toHaveLength(5);
   expect(json.reviewLogs).toHaveLength(5);
 

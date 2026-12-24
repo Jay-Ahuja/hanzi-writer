@@ -127,7 +127,13 @@ describe("schema upgrade", () => {
       fsrs: { ...createEmptyCard(new Date()), reps: 2 },
     });
     await v4.table("deckCards").add({ deckId: "d1", cardId: "c1" });
-    await v4.table("reviewLogs").add({ id: "l1", cardId: "c1", reviewedAt: new Date() });
+    await v4.table("reviewLogs").add({
+      id: "l1",
+      cardId: "c1",
+      reviewedAt: new Date(),
+      mistakes: [0, 0],
+      hinted: false,
+    });
     v4.close();
 
     db = createDb(name);
@@ -135,6 +141,43 @@ describe("schema upgrade", () => {
     expect(await db.deckCards.count()).toBe(1);
     expect(await db.reviewLogs.count()).toBe(1);
     expect(await db.settings.count()).toBe(0);
-    expect(db.verno).toBe(5);
+  });
+
+  it("v5 → v6 fills character stats from the reviews of the last 90 days and keeps everything else", async () => {
+    const name = `test-${crypto.randomUUID()}`;
+    const v5 = new Dexie(name);
+    v5.version(5).stores({
+      decks: "id, kind, active",
+      cards: "id, &key, fsrs.due, [fsrs.state+fsrs.due], introducedAt",
+      deckCards: "[deckId+cardId], deckId, cardId",
+      reviewLogs: "id, cardId, reviewedAt",
+      settings: "id",
+    });
+    await v5.table("cards").add({
+      id: "c1",
+      key: "simplified|老师|lǎoshī",
+      script: "simplified",
+      hanzi: "老师",
+      pinyin: "lǎoshī",
+      fsrs: { ...createEmptyCard(new Date()), reps: 2 },
+    });
+    const day = 24 * 60 * 60 * 1000;
+    const recent = new Date(Date.now() - 2 * day);
+    const review = { cardId: "c1", mistakes: [0, 2], hinted: false };
+    await v5.table("reviewLogs").bulkAdd([
+      { ...review, id: "l1", reviewedAt: new Date(Date.now() - 100 * day) },
+      { ...review, id: "l2", reviewedAt: recent },
+    ]);
+    await v5.table("settings").add({ id: "settings", strictness: "strict", lastExportAt: null });
+    v5.close();
+
+    db = createDb(name);
+    expect(await db.charStats.toArray()).toEqual([
+      { script: "simplified", char: "师", events: [recent, recent] },
+    ]);
+    expect((await db.cards.get("c1"))?.fsrs.reps).toBe(2);
+    expect(await db.reviewLogs.count()).toBe(2);
+    expect((await db.settings.get("settings"))?.strictness).toBe("strict");
+    expect(db.verno).toBe(6);
   });
 });
