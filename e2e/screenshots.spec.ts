@@ -36,8 +36,7 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await writeCharacter(page, grid, "师");
     const grades = page.getByRole("group", { name: "Grade" });
     await expect(grades).toBeInViewport({ ratio: 1 });
-    // Partly: on a 720 px desktop the result screen's Leave sits a few pixels low (for /polish).
-    await expect(page.getByRole("button", { name: "Leave session" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Leave session" })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: `test-results/screenshots/result-${name}.png` });
 
     // Milestone 6: editing English and note on the result screen; nothing wider than the screen.

@@ -9,11 +9,11 @@
   --danger: #c62828;
   --grid-line: #c62828;
   /* Tone colours (spec): 1 red, 2 green, 3 blue, 4 purple, neutral grey. */
-  --tone-1: #d32f2f;
+  --tone-1: #c62828;
   --tone-2: #2e7d32;
   --tone-3: #1565c0;
   --tone-4: #7b1fa2;
-  --tone-5: #757575;
+  --tone-5: #666666;
   /* Hanzi Writer's colours, resolved by writerColors() (it can't read var()). e2e/strokes.ts
      matches the light outline and hint by value. */
   --writer-stroke: #555555;
@@ -51,6 +51,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
+  overflow-wrap: break-word; /* a long word breaks rather than widening the page */
 }
 
 .app {
@@ -109,6 +110,10 @@ button.primary {
   margin: 1rem 0;
 }
 
+.study-row button {
+  flex-shrink: 0;
+}
+
 .due-count {
   font-size: 1.25rem;
 }
@@ -135,6 +140,7 @@ button.primary {
 
 .prompt {
   width: 100%;
+  box-sizing: border-box;
   border-radius: 0.75rem;
   padding: 0.75rem 1rem;
   background: color-mix(in srgb, currentColor 6%, transparent);
@@ -153,8 +159,17 @@ button.primary {
   font-size: 1.6rem;
 }
 
+.prompt h1.prompt-long {
+  font-size: 1.2rem;
+}
+
+.prompt h1.prompt-longest {
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+
 .prompt-note {
-  font-size: 1rem;
+  font-size: min(1rem, 1em);
   font-weight: normal;
   opacity: 0.75;
 }
@@ -184,10 +199,15 @@ button.primary {
   list-style: none;
   padding: 0;
   margin: 0;
+  width: 100%;
+  justify-content: center;
 }
 
 .slot {
-  width: 3rem;
+  /* Shrinks so a word of 8 characters, the longest, fits a phone. */
+  flex: 0 1 3rem;
+  min-width: 0;
+  box-sizing: border-box;
   height: 3rem;
   display: grid;
   place-items: center;
@@ -227,6 +247,40 @@ button.primary {
 
 .grid-lines rect {
   stroke-dasharray: none;
+}
+
+/* While strokes load: nothing for 300 ms, then a small spinner. */
+.grid-spinner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-top-color: var(--accent-line);
+  opacity: 0;
+  animation:
+    spin 0.9s linear infinite,
+    appear 0.15s 0.3s forwards;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes appear {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grid-spinner {
+    animation: appear 0.15s 0.3s forwards;
+  }
 }
 
 .leave {
@@ -279,6 +333,7 @@ button.primary {
 .result-word {
   margin: 0;
   font-size: 3rem;
+  line-height: 1.2;
   letter-spacing: 0.1em;
 }
 
@@ -295,7 +350,7 @@ button.primary {
 .breakdown {
   list-style: none;
   padding: 0;
-  margin: 0.5rem 0;
+  margin: 0;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -327,6 +382,11 @@ button.primary {
   gap: 0.25rem;
 }
 
+.replay button {
+  padding-inline: 0.75rem;
+  white-space: nowrap;
+}
+
 .replay-char {
   border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
   border-radius: 0.5rem;
@@ -343,6 +403,7 @@ button.primary {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   padding: 0.5rem 0.25rem;
 }
 
@@ -375,6 +436,22 @@ button.primary {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.deck-head > *,
+.deck-name {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* A row's buttons stay together, at the end of the row. */
+.deck-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
 }
 
 .deck-study {
@@ -461,6 +538,7 @@ textarea:focus-visible {
 
 input[type="checkbox"],
 input[type="radio"] {
+  flex-shrink: 0;
   width: 1.5rem;
   height: 1.5rem;
 }
@@ -645,9 +723,14 @@ button.danger {
 }
 
 .weak-count {
-  max-width: 6.5rem;
   text-align: right;
   opacity: 0.75;
+}
+
+@media (max-width: 600px) {
+  .weak-count {
+    max-width: 6.5rem;
+  }
 }
 
 .home-footer {
@@ -679,5 +762,6 @@ button.danger {
 }
 
 .stat-rows > * > :last-child {
+  flex-shrink: 0;
   text-align: right;
 }

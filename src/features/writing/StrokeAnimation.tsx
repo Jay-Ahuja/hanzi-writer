@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GridLines } from "./GridLines.tsx";
+import { GridSpinner } from "./GridSpinner.tsx";
 import { createWriter } from "./writer.ts";
 
 /** How long the finished character stays on the grid before the trace step. */
@@ -71,6 +72,7 @@ export function StrokeAnimation({ char, size, label, onDone, onLoadError }: Prop
         aria-label={label}
       >
         <GridLines />
+        {!ready && <GridSpinner />}
         <div ref={target} className="grid-writer" />
       </div>
       {/* Keeps the grid where the quiz's Hint/Reveal row will put it, so nothing jumps. */}

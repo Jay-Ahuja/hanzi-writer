@@ -188,25 +188,27 @@ export function HomeScreen({
               <li key={d.id} className="deck">
                 <span className="deck-name">{d.name}</span>
                 <span className="deck-count">{words(d.wordCount)}</span>
-                {d.kind === "custom" && (
+                <div className="deck-actions">
+                  {d.kind === "custom" && (
+                    <button
+                      type="button"
+                      aria-label={`Edit ${d.name}`}
+                      data-focus={`edit-${d.id}`}
+                      onClick={() => onEditDeck(d.id)}
+                    >
+                      Edit
+                    </button>
+                  )}
                   <button
                     type="button"
-                    aria-label={`Edit ${d.name}`}
-                    data-focus={`edit-${d.id}`}
-                    onClick={() => onEditDeck(d.id)}
+                    aria-label={`Turn on ${d.name}`}
+                    aria-disabled={busy !== null}
+                    data-focus={`on-${d.id}`}
+                    onClick={() => void act(home.setActive(d.id, true), `off-${d.id}`)}
                   >
-                    Edit
+                    Turn on
                   </button>
-                )}
-                <button
-                  type="button"
-                  aria-label={`Turn on ${d.name}`}
-                  aria-disabled={busy !== null}
-                  data-focus={`on-${d.id}`}
-                  onClick={() => void act(home.setActive(d.id, true), `off-${d.id}`)}
-                >
-                  Turn on
-                </button>
+                </div>
               </li>
             ))}
           </ul>
@@ -325,25 +327,27 @@ function ActiveDeck({ deck, busy, onStudy, onPromptMode, onTurnOff, onEdit }: Ac
             ))}
           </select>
         </label>
-        <button
-          type="button"
-          aria-label={`Turn off ${deck.name}`}
-          aria-disabled={busy}
-          data-focus={`off-${deck.id}`}
-          onClick={onTurnOff}
-        >
-          Turn off
-        </button>
-        {deck.kind === "custom" && (
+        <div className="deck-actions">
           <button
             type="button"
-            aria-label={`Edit ${deck.name}`}
-            data-focus={`edit-${deck.id}`}
-            onClick={onEdit}
+            aria-label={`Turn off ${deck.name}`}
+            aria-disabled={busy}
+            data-focus={`off-${deck.id}`}
+            onClick={onTurnOff}
           >
-            Edit
+            Turn off
           </button>
-        )}
+          {deck.kind === "custom" && (
+            <button
+              type="button"
+              aria-label={`Edit ${deck.name}`}
+              data-focus={`edit-${deck.id}`}
+              onClick={onEdit}
+            >
+              Edit
+            </button>
+          )}
+        </div>
       </div>
     </li>
   );

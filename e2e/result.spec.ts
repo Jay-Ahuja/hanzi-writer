@@ -188,7 +188,7 @@ test("the result screen shows tone-coloured pinyin, a replay per character, and 
   const pinyin = r.getByTestId("result-pinyin");
   await expect(pinyin).toHaveText("lǎoshī");
   await expect(pinyin.getByText("lǎo")).toHaveCSS("color", "rgb(21, 101, 192)");
-  await expect(pinyin.getByText("shī")).toHaveCSS("color", "rgb(211, 47, 47)");
+  await expect(pinyin.getByText("shī")).toHaveCSS("color", "rgb(198, 40, 40)");
   await expect(r.getByRole("heading", { level: 1 }).getByText("老")).toHaveCSS("color", "rgb(21, 101, 192)");
 
   // Breakdown: meaning, pinyin with the tone number (colour is never the only signal), radical.
@@ -429,4 +429,50 @@ test("the summary counts each word once, every review, and reviews graded Again"
   await writeCharacter(page, grid(page), "师");
   await gradeButton(page, "Easy").click();
   await expect(page.getByText("1 word reviewed (2 reviews), 1 graded Again.")).toBeVisible();
+});
+
+test("if the character details don't load, Try again loads them without grading the word", async ({
+  page,
+  db,
+  consoleErrors,
+}) => {
+  await db.seed({ reviews: true });
+  let fail = true;
+  await page.route("**/data/characters.json", (route) =>
+    fail ? route.fulfill({ status: 503 }) : route.continue(),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Study", exact: true }).click();
+  const grid = page.getByTestId("writing-grid");
+  await writeCharacter(page, grid, "老");
+  await writeCharacter(page, grid, "师");
+  const problem = page.getByText("Couldn't load character details. You can still grade the word.");
+  await expect(problem).toHaveCount(1);
+  fail = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("old, aged; experienced")).toBeVisible();
+  await expect(problem).toHaveCount(0);
+  expect(await db.sessionLogs()).toEqual([]);
+  // The deliberate 503, which Chromium logs.
+  expect(consoleErrors.filter((e) => !e.includes("503"))).toEqual([]);
+  consoleErrors.length = 0;
+});
+
+test("Replay keeps keyboard focus while it plays, and can play again", async ({ page, db }) => {
+  await db.seed({ reviews: true });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Study", exact: true }).click();
+  const grid = page.getByTestId("writing-grid");
+  await writeCharacter(page, grid, "老");
+  await writeCharacter(page, grid, "师");
+  const replay = page.getByRole("button", { name: "Replay 老" });
+  const drawing = page.getByTestId("stroke-replay").first();
+  await replay.focus();
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press("Enter");
+    await expect(drawing).toHaveAttribute("data-playing", "true");
+    await expect(replay).toBeFocused();
+    await expect(drawing).toHaveAttribute("data-playing", "false", { timeout: 10_000 });
+    await expect(replay).toBeFocused();
+  }
 });

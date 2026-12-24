@@ -280,24 +280,26 @@ function WordRow({
           {shared && " · also in another deck"}
         </span>
       </div>
-      <button
-        type="button"
-        ref={editOpener}
-        aria-label={`Edit ${card.hanzi}`}
-        aria-expanded={editing}
-        onClick={() => onEditing(true)}
-      >
-        Edit
-      </button>
-      <button
-        type="button"
-        ref={opener}
-        aria-label={`Remove ${card.hanzi}`}
-        aria-expanded={confirming}
-        onClick={() => onConfirming(true)}
-      >
-        Remove
-      </button>
+      <div className="deck-actions">
+        <button
+          type="button"
+          ref={editOpener}
+          aria-label={`Edit ${card.hanzi}`}
+          aria-expanded={editing}
+          onClick={() => onEditing(true)}
+        >
+          Edit
+        </button>
+        <button
+          type="button"
+          ref={opener}
+          aria-label={`Remove ${card.hanzi}`}
+          aria-expanded={confirming}
+          onClick={() => onConfirming(true)}
+        >
+          Remove
+        </button>
+      </div>
       {confirming && (
         <ConfirmRow
           question={`Remove ${card.hanzi}?`}

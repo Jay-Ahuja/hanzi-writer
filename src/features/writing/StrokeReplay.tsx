@@ -29,7 +29,7 @@ export function StrokeReplay({ char }: { char: string }) {
 
   async function replay() {
     const w = writer.current;
-    if (!w) return;
+    if (!w || playing || failed) return;
     setPlaying(true);
     await w.animateCharacter();
     if (writer.current === w) setPlaying(false);
@@ -45,7 +45,8 @@ export function StrokeReplay({ char }: { char: string }) {
         data-playing={playing}
         aria-hidden="true"
       />
-      <button type="button" onClick={() => void replay()} disabled={playing || failed}>
+      {/* aria-disabled, not disabled, so the button keeps focus while it plays. */}
+      <button type="button" onClick={() => void replay()} aria-disabled={playing || failed}>
         Replay <span lang="zh">{char}</span>
       </button>
     </div>

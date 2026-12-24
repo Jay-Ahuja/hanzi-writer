@@ -8,6 +8,7 @@ import { firstStep, nextStep, type IntroStep } from "../../domain/intro.ts";
 import { CharacterQuiz } from "./CharacterQuiz.tsx";
 import { gridSize } from "./gridSize.ts";
 import { StrokeAnimation } from "./StrokeAnimation.tsx";
+import { promptSize } from "./promptSize.ts";
 import { ResultScreen } from "./ResultScreen.tsx";
 import type { Summary } from "../../domain/session.ts";
 import { useStudySession, type Notice } from "./useStudySession.ts";
@@ -195,7 +196,7 @@ function WordWriting({
           </p>
         )}
         {showEnglish && (
-          <h1 className="prompt-english">
+          <h1 className={promptSize(`${card.english} ${card.contextNote}`)}>
             {card.english}
             {card.contextNote && <span className="prompt-note"> {card.contextNote}</span>}
           </h1>

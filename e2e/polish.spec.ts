@@ -1,0 +1,354 @@
+import { test, expect } from "./fixtures.ts";
+import type { Page } from "@playwright/test";
+import { drawStroke, WRONG_STROKE, writeCharacter } from "./strokes.ts";
+
+// /polish: every state of the main screens at phone and desktop width, light and dark. Saves
+// test-results/polish/<state>-<width>-<scheme>.png and checks each one (see `audit`).
+
+const OUT = "test-results/polish";
+const LONG = "Pneumonoultramicroscopicsilicovolcanoconiosisvocabularydecks"; // 60 characters, no space
+const ENGLISH = "to exert oneself; ".repeat(12) + LONG;
+// The longest meaning in public/data/characters.json (咭).
+const MEANING =
+  "(Cant.) to guard (from Engl. 'guard'); a card (from Engl. 'card'); young and pretty (from Engl. 'kid')";
+
+/** What's wrong with the screen as shown; empty when nothing is. */
+async function audit(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const problems: string[] = [];
+    const over = document.documentElement.scrollWidth - window.innerWidth;
+    if (over > 0) problems.push(`overflows sideways by ${over}px`);
+    const seen = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 1 && r.height > 1 && !el.closest(".visually-hidden");
+    };
+    const h1 = [...document.querySelectorAll("h1")].filter(seen).length;
+    if (h1 !== 1) problems.push(`${h1} h1s`);
+
+    const names = new Map<string, number>();
+    for (const el of document.querySelectorAll<HTMLElement>("button, input, select, textarea")) {
+      if (!seen(el)) continue;
+      const label = (el as HTMLInputElement).labels?.[0]?.textContent;
+      const name = (el.getAttribute("aria-label") ?? label ?? el.textContent ?? "").trim();
+      if (!name) problems.push(`a ${el.tagName} with no name`);
+      names.set(name, (names.get(name) ?? 0) + 1);
+      const box = (el.closest("label.radio, label.reading-pick") ?? el).getBoundingClientRect();
+      if (box.height < 43.5) problems.push(`"${name}" is ${Math.round(box.height)}px high`);
+      if (el.scrollWidth > el.clientWidth + 1 && el.tagName === "BUTTON")
+        problems.push(`"${name}" is clipped`);
+    }
+    for (const [name, n] of names) if (n > 1) problems.push(`${n} controls named "${name}"`);
+
+    // WCAG contrast of every piece of text, with opacity and translucent backgrounds blended in.
+    const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    type Rgb = [number, number, number];
+    const rgba = (css: string): [...Rgb, number] => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = css;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
+    const blend = (top: [...Rgb, number], alpha: number, under: Rgb) =>
+      under.map((u, i) => top[i] * top[3] * alpha + u * (1 - top[3] * alpha)) as Rgb;
+    const lum = (c: Rgb) => {
+      const [r, g, b] = c.map((v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const low = new Set<string>();
+    while (walker.nextNode()) {
+      const text = walker.currentNode.textContent!.trim();
+      const el = walker.currentNode.parentElement!;
+      if (!text || !seen(el) || el.closest("script, option, [aria-disabled=true], :disabled")) continue;
+      const chain: Element[] = [];
+      for (let e: Element | null = el; e; e = e.parentElement) chain.unshift(e);
+      let bg: Rgb = [255, 255, 255];
+      let alpha = 1;
+      for (const e of chain) {
+        const s = getComputedStyle(e);
+        alpha *= Number(s.opacity);
+        bg = blend(rgba(s.backgroundColor), alpha, bg);
+      }
+      const s = getComputedStyle(el);
+      const [hi, lo] = [lum(blend(rgba(s.color), alpha, bg)), lum(bg)].sort((a, b) => b - a);
+      const ratio = (hi + 0.05) / (lo + 0.05);
+      const size = parseFloat(s.fontSize);
+      const large = size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700);
+      if (ratio < (large ? 3 : 4.5)) low.add(`contrast ${ratio.toFixed(2)}: "${text.slice(0, 40)}"`);
+    }
+    return [...problems, ...low];
+  });
+}
+
+/** Tab through the screen: every stop must show a focus ring. Returns the ones that don't. */
+async function tabStopsWithoutRing(page: Page): Promise<string[]> {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const bad: string[] = [];
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press("Tab");
+    const stop = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (!el || el === document.body || el.hasAttribute("data-tabbed")) return null;
+      el.setAttribute("data-tabbed", "");
+      const s = getComputedStyle(el);
+      return {
+        name: el.getAttribute("aria-label") ?? el.textContent ?? el.tagName,
+        ring: s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 1,
+      };
+    });
+    if (!stop) break;
+    if (!stop.ring) bad.push(`no focus ring: "${stop.name}"`);
+  }
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll("[data-tabbed]")) el.removeAttribute("data-tabbed");
+    window.scrollTo(0, 0);
+  });
+  return bad;
+}
+
+/** Hold every fetch whose URL matches, until `release`; from the next page load on. */
+async function holdFetches(page: Page, pattern: string) {
+  await page.addInitScript((pattern) => {
+    const w = window as unknown as { __release?: () => void };
+    const real = window.fetch.bind(window);
+    const released = new Promise<void>((r) => (w.__release = r));
+    window.fetch = async (...args) => {
+      if (new RegExp(pattern).test(decodeURIComponent(String(args[0])))) await released;
+      return real(...args);
+    };
+  }, pattern);
+}
+const release = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __release: () => void }).__release());
+
+/** A deck made through the app, as the learner would. */
+async function makeDeck(page: Page, name: string, words: string) {
+  await page.getByRole("button", { name: "New deck" }).click();
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Words, one per line").fill(words);
+  await page.getByRole("button", { name: "Look up" }).click();
+  await expect(page.getByRole("region", { name: "Words to add" })).toBeVisible();
+  await page.getByRole("button", { name: "Save deck" }).click();
+  await expect(page.getByRole("button", { name: `Edit ${name}` })).toBeVisible();
+}
+
+const openHome = async (page: Page, button: string) => {
+  await page.getByRole("button", { name: button, exact: true }).click();
+};
+const back = (page: Page) => page.getByRole("button", { name: "Back", exact: true }).click();
+const grid = (page: Page) => page.getByTestId("writing-grid");
+
+/** One slot per character, on one line, each wide enough for its 32 px character. */
+async function expectSlots(page: Page, count: number) {
+  const slots = page.getByRole("list", { name: "Word" }).getByRole("listitem");
+  await expect(slots).toHaveCount(count);
+  const boxes = await slots.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+  for (const b of boxes) {
+    expect(b.width).toBeGreaterThanOrEqual(32);
+    expect(b.top).toBe(boxes[0].top);
+  }
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  for (const width of [375, 1280]) {
+    test.describe(`${width}px ${scheme}`, () => {
+      test.use({ colorScheme: scheme, viewport: { width, height: width === 375 ? 667 : 720 } });
+      const found: string[] = [];
+      const shoot = async (page: Page, state: string, { tab = false } = {}) => {
+        await page.screenshot({ path: `${OUT}/${state}-${width}-${scheme}.png`, fullPage: true });
+        const problems = [...(await audit(page)), ...(tab ? await tabStopsWithoutRing(page) : [])];
+        found.push(...problems.map((p) => `${state}: ${p}`));
+      };
+      test.beforeEach(() => void (found.length = 0));
+      test.afterEach(({ page: _page }, info) => {
+        expect(found, `problems in ${info.title}`).toEqual([]);
+      });
+
+      test("home: first run, loading, error, normal, none on, all done, outdated", async ({
+        page,
+        db,
+        context,
+      }) => {
+        await expect(page.getByRole("button", { name: "Start HSK 1" })).toBeVisible();
+        await shoot(page, "home-first-run", { tab: true });
+        await db.seed({ reviews: true });
+        await page.reload();
+        await expect(page.getByText("5 due · 0 new", { exact: true })).toBeVisible();
+        await shoot(page, "home-normal", { tab: true });
+        await openHome(page, "Turn off HSK 1 sample");
+        await expect(page.getByText(/^No decks turned on/)).toBeVisible();
+        await shoot(page, "home-none-on");
+        await db.reset();
+        await page.reload();
+        await expect(page.getByRole("button", { name: "Start HSK 1" })).toBeVisible();
+        await makeDeck(page, LONG, "老师\n学生");
+        await shoot(page, "home-long");
+        await openHome(page, "Settings");
+        await db.closeDb();
+        await back(page);
+        await expect(page.getByRole("alert")).toBeVisible();
+        await shoot(page, "home-error");
+        await db.openDb();
+        await page.getByRole("button", { name: "Try again" }).click();
+        await expect(page.getByText(/ due · /).first()).toBeVisible();
+        const other = await context.newPage();
+        await other.goto("/icon.svg");
+        await other.evaluate(
+          () =>
+            new Promise<void>((done) => {
+              const open = indexedDB.open("hanzi-writer", 9990);
+              open.onsuccess = () => (open.result.close(), done());
+            }),
+        );
+        await expect(page.getByRole("button", { name: "Reload" })).toBeVisible();
+        await shoot(page, "home-outdated");
+      });
+
+      test("weak: empty, loading, normal, error, practice", async ({ page, db }) => {
+        await db.seed({ reviews: true });
+        await page.goto("/");
+        await openHome(page, "Weak characters");
+        await expect(page.getByText(/^No weak characters/)).toBeVisible();
+        await shoot(page, "weak-empty");
+        await db.seed({
+          reviews: true,
+          slips: { 老师: [1, 2], 学生: [44, 3], 你好: [1, 1], 中国: [2, 6], 谢谢: [1, 0] },
+        });
+        await holdFetches(page, "characters\\.json");
+        await page.goto("/");
+        await openHome(page, "Weak characters");
+        await expect(page.getByText("Loading…")).toBeVisible();
+        await shoot(page, "weak-loading");
+        await release(page);
+        await expect(page.getByRole("list", { name: "Weak characters" })).toBeVisible();
+        await shoot(page, "weak-normal", { tab: true });
+        await openHome(page, "Practise");
+        await expect(grid(page)).toHaveAttribute("data-ready", "true");
+        await shoot(page, "practice-start", { tab: true });
+        await drawStroke(page, grid(page), WRONG_STROKE);
+        await expect(grid(page)).toHaveAttribute("data-mistakes", "1");
+        await writeCharacter(page, grid(page), "学");
+        await expect(page.getByText("2 / 9")).toBeVisible();
+        await shoot(page, "practice-next");
+        await openHome(page, "Leave practice");
+        await back(page);
+        await expect(page.getByRole("button", { name: "Weak characters" })).toBeVisible();
+        await db.closeDb();
+        await openHome(page, "Weak characters");
+        await expect(page.getByRole("alert")).toBeVisible();
+        await shoot(page, "weak-error");
+      });
+
+      test("weaklong: a long meaning in the list and in practice, practice done", async ({ page, db }) => {
+        await page.route("**/data/characters.json", (r) =>
+          r.fulfill({ json: { 老: ["lǎo", MEANING, "老"], 师: ["shī", "teacher", "巾"] } }),
+        );
+        await db.seed({ reviews: true, slips: { 老师: [1, 0] } });
+        await page.goto("/");
+        await openHome(page, "Weak characters");
+        await expect(page.getByRole("list", { name: "Weak characters" })).toBeVisible();
+        await shoot(page, "weak-long");
+        await openHome(page, "Practise");
+        await expect(grid(page)).toHaveAttribute("data-ready", "true");
+        await shoot(page, "practice-long");
+        await expect(grid(page)).toBeInViewport({ ratio: 1 });
+        await writeCharacter(page, grid(page), "老");
+        await expect(page.getByRole("heading", { name: "Practice done" })).toBeVisible();
+        await shoot(page, "practice-done", { tab: true });
+      });
+
+      test("stats: normal, loading, long, error", async ({ page, db }) => {
+        await db.seed({ reviews: true });
+        await page.goto("/");
+        await makeDeck(page, LONG, "老师\n学生");
+        await db.holdTable("reviewLogs");
+        await openHome(page, "Stats");
+        await expect(page.getByText("Loading…")).toBeVisible();
+        await shoot(page, "stats-loading");
+        await db.releaseTable();
+        await expect(page.getByRole("list", { name: "Reviews due" })).toBeVisible();
+        await shoot(page, "stats-long", { tab: true });
+        await back(page);
+        await expect(page.getByRole("button", { name: "Stats" })).toBeVisible();
+        await db.closeDb();
+        await openHome(page, "Stats");
+        await expect(page.getByRole("alert")).toBeVisible();
+        await shoot(page, "stats-error");
+      });
+
+      test("study: slow strokes, writing, result, result without details", async ({ page, db }) => {
+        await db.seed({ reviews: true });
+        await holdFetches(page, "strokes/|characters\\.json");
+        await page.goto("/");
+        await openHome(page, "Study");
+        await expect(grid(page)).toBeVisible();
+        // Slow strokes: the spinner shows (after 300 ms), and goes once they're in.
+        const spinner = page.locator(".grid-spinner");
+        await expect(spinner).toHaveCSS("opacity", "1");
+        await shoot(page, "writing-loading");
+        await release(page);
+        await expect(grid(page)).toHaveAttribute("data-ready", "true");
+        await expect(spinner).toHaveCount(0);
+        await shoot(page, "writing-normal", { tab: true });
+        await expectSlots(page, 2);
+        await writeCharacter(page, grid(page), "老");
+        await writeCharacter(page, grid(page), "师");
+        await expect(page.getByText(/^radical/).first()).toBeVisible();
+        await page.waitForTimeout(400); // the replays draw
+        await shoot(page, "result-normal", { tab: true });
+      });
+
+      test("deck: a long word list, editing, a dictionary draft", async ({ page, db }) => {
+        await db.seed({ reviews: true });
+        await page.goto("/");
+        await openHome(page, "Edit HSK 1 sample");
+        await expect(page.getByRole("list", { name: "Words in this deck" })).toBeVisible();
+        await page.getByRole("button", { name: "Edit 老师" }).click();
+        await page.getByRole("form", { name: "Edit 老师" }).getByLabel("English").fill(ENGLISH);
+        await page.getByRole("button", { name: "Save", exact: true }).click();
+        await expect(page.getByRole("form", { name: "Edit 老师" })).toHaveCount(0);
+        await page.getByLabel("Words, one per line").fill("打\n行");
+        await page.getByRole("button", { name: "Look up" }).click();
+        await expect(page.getByRole("region", { name: "Words to add" })).toBeVisible();
+        await shoot(page, "deck-long", { tab: true });
+      });
+
+      test("longword: a seven-character word and the longest HSK prompt", async ({ page }) => {
+        await page.goto("/");
+        await makeDeck(page, "Long words", "中华人民共和国");
+        await openHome(page, "Study");
+        await expect(grid(page)).toHaveAttribute("data-ready", "true");
+        await shoot(page, "writing-long-word");
+        await expectSlots(page, 7);
+        await openHome(page, "Leave session");
+        // 呢 is an HSK 1 word; its English is the longest in the lists, over 300 characters.
+        const words = (await (await page.request.get("/data/hsk-1.json")).json()) as {
+          s: string;
+          e: string;
+        }[];
+        const english = words.find((w) => w.s === "呢")!.e;
+        await openHome(page, "Edit Long words");
+        await page.getByRole("button", { name: "Edit 中华人民共和国" }).click();
+        await page.getByRole("form", { name: "Edit 中华人民共和国" }).getByLabel("English").fill(english);
+        await page.getByRole("button", { name: "Save", exact: true }).click();
+        await expect(page.getByRole("form", { name: "Edit 中华人民共和国" })).toHaveCount(0);
+        await back(page);
+        await openHome(page, "Study");
+        await expect(grid(page)).toHaveAttribute("data-ready", "true");
+        await shoot(page, "writing-long-prompt");
+      });
+
+      test("settings: normal", async ({ page, db }) => {
+        await db.seed({ reviews: true });
+        await page.goto("/");
+        await openHome(page, "Settings");
+        await expect(page.getByRole("button", { name: "Export backup" })).toBeVisible();
+        await shoot(page, "settings", { tab: true });
+      });
+    });
+  }
+}

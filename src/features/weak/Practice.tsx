@@ -3,6 +3,7 @@ import { proposeGrade, type CharacterResult } from "../../domain/grade.ts";
 import { CharacterQuiz } from "../writing/CharacterQuiz.tsx";
 import { describeResult } from "../writing/grades.ts";
 import { gridSize } from "../writing/gridSize.ts";
+import { promptSize } from "../writing/promptSize.ts";
 import type { WeakRow } from "./useWeakCharacters.ts";
 
 interface Props {
@@ -89,7 +90,7 @@ export function Practice({ rows, leniency, onLeave }: Props) {
                 {index + 1} / {rows.length}
               </span>
             </div>
-            <h1 tabIndex={-1} ref={headingRef}>
+            <h1 tabIndex={-1} ref={headingRef} className={promptSize(row.meaning)}>
               {row.meaning || row.pinyin}
             </h1>
             {row.meaning && <p className="prompt-pinyin">{row.pinyin}</p>}

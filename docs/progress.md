@@ -20,15 +20,14 @@ Nothing; `main` is clean, no other worktrees.
 ## Blockers / known bugs
 
 - **Real iPad/iPhone:** writing with a finger or Pencil works (checked by the user, 2026-12-23). Still **unverified** there: install detection, backup download and file picking in Safari. Check before `/deploy`.
-- **For `/polish`:**
+- **Left by `/polish` (2026-12-23), for the user to decide:**
 
-  1. the grid size is fixed per session and capped at 480 px; no spinner when stroke data takes over 300 ms
-  2. **Leave session** on the result screen sits a few pixels below the fold at 1280×720
-  3. the breakdown offers no retry when the character table fails to load
-  4. on a phone, a word row's Edit and Remove buttons wrap onto separate lines
-  5. long CC-CEDICT English fills the paste review's inputs; Remove on the edit-deck screen can't be undone
-  6. practising a weak **traditional** character can be ambiguous: 31 groups share meaning and pinyin (後/后, 麵/面); decide whether to show a studied word with the character blanked out (spec #73)
-  7. the install reminder shows Safari's steps in every browser and can't be dismissed (spec #69)
+  1. practising a weak **traditional** character can be ambiguous: 31 groups share meaning and pinyin (後/后, 麵/面); decide whether to show a studied word with the character blanked out (spec #73)
+  2. the install reminder shows Safari's steps in every browser and can't be dismissed (spec #69)
+  3. Remove on the edit-deck screen can't be undone (it asks first); long CC-CEDICT English is cut off in the paste review's one-line inputs
+  4. the grid's size is fixed when a session starts (rotating the device doesn't resize it) and capped at 480 px
+  5. errors show the database's own wording ("DatabaseClosedError Database has been closed")
+  6. the longest prompt (呢, over 300 characters) still pushes a new word's grid a few pixels below a 375×667 screen; shorter English is the real fix
 
 - **Data quality:** about 380 long HSK glosses, 36 fallback meanings, 224 toneless matches (fixes go in `scripts/lib/hskOverrides.ts`). 43 context notes say little; improving them needs a new chat run before decks are activated (decision #64).
 
@@ -36,9 +35,8 @@ Nothing; `main` is clean, no other worktrees.
 
 The spec's milestones are all built. Before putting it online:
 
-1. Type: `/polish` (the list above).
-2. On the real iPad or iPhone, check what writing didn't cover: install the app (the reminder on home should disappear), export a backup, import it again. It needs an HTTPS address (Gotchas: `crypto.randomUUID`). Run `npm run build` and restart `npm run preview` first, so the device gets milestone 8.
-3. Type: `/deploy`
+1. On the real iPad or iPhone, check what writing didn't cover: install the app (the reminder on home should disappear), export a backup, import it again. It needs an HTTPS address (Gotchas: `crypto.randomUUID`). Run `npm run build` and restart `npm run preview` first, so the device gets milestone 8.
+2. Type: `/deploy`
 
 ## Maintenance
 
@@ -49,4 +47,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-23 after milestone 8: `npm run check` passed (format, lint with no warnings, typecheck, 374/374 unit tests). `npm run e2e -- --repeat-each=2`: 198/198 passed (99 tests, each twice); after the review fixes, `npm run e2e`: 99/99.
+2026-12-23 after `/polish`: `npm run check` passed (format, lint with no warnings, typecheck, 375/375 unit tests). `npm run e2e`: 133/133 passed.

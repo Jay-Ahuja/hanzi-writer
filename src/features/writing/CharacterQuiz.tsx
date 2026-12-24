@@ -2,6 +2,7 @@ import type HanziWriter from "hanzi-writer";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CharacterResult } from "../../domain/grade.ts";
 import { GridLines } from "./GridLines.tsx";
+import { GridSpinner } from "./GridSpinner.tsx";
 import { createWriter } from "./writer.ts";
 
 /** How long a finished character stays on the grid, so its last stroke visibly snaps into place. */
@@ -173,6 +174,7 @@ export function CharacterQuiz({
         aria-label={label}
       >
         <GridLines />
+        {!ready && <GridSpinner />}
         <div ref={target} className="grid-writer" />
       </div>
       {trace ? (

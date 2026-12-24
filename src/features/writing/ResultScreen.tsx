@@ -103,6 +103,16 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
         />
       )}
 
+      {details.kind === "error" && (
+        <div className="study-row">
+          <p role="alert" className="notice notice-error">
+            Couldn't load character details. You can still grade the word.
+          </p>
+          <button type="button" onClick={details.retry}>
+            Try again
+          </button>
+        </div>
+      )}
       <ul className="breakdown" aria-label="Characters">
         {chars.map((c, i) => {
           const info =
@@ -125,9 +135,7 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
                   </>
                 ) : details.kind === "loading" ? (
                   <p aria-busy="true">Loading details…</p>
-                ) : details.kind === "error" ? (
-                  <p>Couldn't load character details. You can still grade the word.</p>
-                ) : (
+                ) : details.kind === "error" ? null : (
                   <p>No details for this character.</p>
                 )}
                 <p className="breakdown-result">
