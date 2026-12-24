@@ -261,6 +261,13 @@ for (const scheme of ["light", "dark"] as const) {
         await shoot(page, "practice-done", { tab: true });
       });
 
+      test("about", async ({ page }) => {
+        await openHome(page, "Settings");
+        await openHome(page, "About");
+        await expect(page.getByRole("list", { name: "Data sources" })).toBeVisible();
+        await shoot(page, "about", { tab: true });
+      });
+
       test("stats: normal, loading, long, error", async ({ page, db }) => {
         await db.seed({ reviews: true });
         await page.goto("/");

@@ -1,0 +1,42 @@
+import { test, expect } from "./fixtures.ts";
+
+// The About screen (spec "Data sources"; AC27): the data's licences require credit in the app.
+
+test("About, from Settings, credits every data source with its licence, and Back returns to it (AC27)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "About" }).click();
+  await expect(page.getByRole("heading", { name: "About", level: 1 })).toBeFocused();
+
+  const sources = page.getByRole("list", { name: "Data sources" });
+  for (const [source, sourceUrl, licence, licenceUrl] of [
+    [
+      "CC-CEDICT",
+      "https://cc-cedict.org/wiki/",
+      "CC BY-SA 4.0",
+      /creativecommons\.org\/licenses\/by-sa\/4\.0/,
+    ],
+    [
+      "HSK-3.0",
+      "https://github.com/krmanik/HSK-3.0",
+      "CC BY-SA 4.0",
+      /creativecommons\.org\/licenses\/by-sa\/4\.0/,
+    ],
+    ["complete-hsk-vocabulary", /drkameleon\/complete-hsk-vocabulary$/, "MIT", /complete-hsk-vocabulary/],
+    ["Make Me a Hanzi", "https://github.com/skishore/makemeahanzi", "LGPL", /gnu\.org\/licenses\/lgpl/],
+    ["hanzi-writer-data", /chanind\/hanzi-writer-data$/, "Arphic Public License", "/strokes/ARPHICPL.TXT"],
+  ] as const) {
+    const row = sources.getByRole("listitem").filter({ hasText: source });
+    await expect(row).toHaveCount(1);
+    await expect(row.getByRole("link", { name: source })).toHaveAttribute("href", sourceUrl);
+    await expect(row.getByRole("link", { name: licence })).toHaveAttribute("href", licenceUrl);
+  }
+  // CC BY-SA asks for a note of changes.
+  await expect(page.getByText(/shortened and corrected/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "About" })).toBeFocused();
+});

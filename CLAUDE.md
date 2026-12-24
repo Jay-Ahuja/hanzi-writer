@@ -18,6 +18,8 @@ Template: https://github.com/Jay-Ahuja/jay-ahuja-framework v3.5.0+7f2c0a3
 - Lint: `npm run lint`
 - Typecheck: `npm run typecheck`
 - Build: `npm run build`
+- Deploy: push to `main` (with approval); Cloudflare Pages builds it. First-time setup: `bash scripts/deploy-wizard.sh`
+- Live smoke test: `E2E_BASE_URL=<url> npm run e2e -- --grep @live` (only tests tagged `@live`; throwaway browser, no seeding)
 - All checks: `npm run check` (format, lint, typecheck, unit tests)
 
 "Run checks" means lint, typecheck and unit tests with **zero errors and zero warnings**. Run e2e too when UI or routes changed. Fix failures before calling work done.

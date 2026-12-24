@@ -13,13 +13,13 @@ Example: Next.js (App Router) + TypeScript + Tailwind + shadcn/ui, Postgres via 
 - **Data:** IndexedDB through Dexie 4 (`src/db/db.ts`, schema v6). Hanzi Writer 3.7 (stroke quiz), ts-fsrs (scheduling).
 - **Tests:** Vitest 5 (Node, `fake-indexeddb`, TZ America/New_York) for unit tests; Playwright 1.66 (Chromium) for e2e.
 - **Tooling:** oxlint (the create-vite default, run with `--deny-warnings`), Prettier, a git pre-commit hook in `.githooks/`. Node 22 pinned in `.nvmrc`, `engines` and CI.
-- **Hosting:** free static HTTPS host (Cloudflare Pages or GitHub Pages), chosen at `/deploy`.
+- **Hosting:** Cloudflare Pages (free), built from GitHub on every push to `main` (`npm run build` → `dist/`, Node from `.nvmrc`, no variables or secrets). `public/_headers` and `public/404.html` are for the host.
 
 ## Structure
 
 - `src/main.tsx`: opens the database, installs test hooks in dev/e2e builds, renders `App`.
 - `src/App.tsx`: app shell (home for now).
-- `src/features/<flow>/`: screens and their hooks (writing, home, decks: `NewDeckScreen`, `DeckScreen`, `WordPaste` with `usePasteDrafts`; settings: `SettingsScreen` with `useSettings`, strictness and backup; weak: `WeakCharactersScreen` and `Practice`, which reuses `CharacterQuiz` and gets no database; stats: `StatsScreen`).
+- `src/features/<flow>/`: screens and their hooks (writing, home, decks: `NewDeckScreen`, `DeckScreen`, `WordPaste` with `usePasteDrafts`; settings: `SettingsScreen` with `useSettings`, strictness and backup; weak: `WeakCharactersScreen` and `Practice`, which reuses `CharacterQuiz` and gets no database; stats: `StatsScreen`; about: `AboutScreen`, data sources and licences, opened from settings).
 - `src/components/`: shared presentational pieces (`ConfirmRow`: takes focus, Escape cancels, focus back to its opener).
 - `src/domain/`: pure logic (grading, pinyin rules in `pinyin.ts`: `syllables`, `pinyinKey`, `toneless`, `fromNumbered`, `repairPinyin`; card key and new card in `card.ts`, the 04:00 study day in `studyDay.ts`, the queue with new-per-day limits in `queue.ts`, session bookkeeping in `session.ts`, prompt modes in `prompt.ts`, CC-CEDICT shards and readings in `dictionary.ts`, pasted words (parse, draft, validate) in `paste.ts`, HSK deck names and ids in `hsk.ts`, a new deck's defaults and its rules (`deckSettingsErrors`) in `deck.ts`, the backup file's format and checks in `backup.ts` (`parseBackup`), strictness and the export reminder in `settings.ts`, mistake and hint dates per character and the weak ranking in `charStats.ts`, streak, override and forecast maths in `stats.ts`), unit-tested without a browser.
 - `src/data/`: fetchers for the static data in `public/data/` (HSK word lists, the character table, `dictionary.ts`'s `lookUpWords` over the CC-CEDICT shards).
@@ -94,16 +94,18 @@ Framework or library behaviour that surprised us. Read before UI or framework wo
 - `e2e/polish.spec.ts` shoots the main screens' states at 375 and 1280 px, light and dark, into `test-results/polish/`, and fails on sideways overflow, low contrast, short, clipped or same-named controls, a missing focus ring, or more or less than one h1. Add new screens there.
 - Dexie runs `versionchange` listeners newest first, and its own (which closes the database but lets it reopen) last: return `false` to stop it, as `watchForUpgrade` does. Dexie 4 also opens a database newer than its own schema without an error, so check the version on a sticky `ready`.
 - Vite refuses a second `vite preview` of the same project (`vite:command-lock`). The e2e and screenshot servers pass `--bypass-lock`, since they have their own folder and port. Don't run `npm run build` while someone's `npm run preview` is up: it replaces the `dist/` being served.
+- The service worker answers page loads (not fetches) with the app, so a link to a shipped file opens the app instead, once installed. Files meant to be opened need `navigateFallbackDenylist` (`vite.config.ts`; `/strokes/` and `/data/` are in it).
+- Cloudflare Pages serves `index.html` with status 200 for any missing file unless there is a top-level `404.html`; `vite preview` does the same and ignores `404.html` and `_headers`. To test the host's behaviour locally: build to a scratch folder and serve it with `npx wrangler pages dev <folder>`, then run the live tests against it.
 
 ## Assumptions
 
 True today, will break later. /handoff raises these when the next step crosses one.
 <!-- e.g. "'Today' is the server's local date: fine locally, wrong on a UTC server. Breaks at: deploy." -->
 
-- All learner data lives only in the device's IndexedDB; no server copy. Breaks at: browser storage eviction (Safari, site not installed) or switching devices without export/import.
+- All learner data lives only in the device's IndexedDB, tied to the site's address; no server copy. Breaks at: changing the address (export first, import after), browser storage eviction (Safari, site not installed) or switching devices without export/import.
 - Study day is 04:00–04:00 in the device's current time zone. Breaks at: any future sync between devices in different zones.
 - Stroke data and dictionary are served same-origin as static files. Breaks at: moving them to a CDN without CORS.
-- Data licences (Make Me a Hanzi: Arphic/LGPL; CC-CEDICT: CC BY-SA) are fine for a free personal app with attribution. Breaks at: public or paid release.
+- Data licences (Make Me a Hanzi: Arphic/LGPL; CC-CEDICT and the HSK lists: CC BY-SA) are fine for a free app with attribution, which the About screen gives. Breaks at: a paid release, or a new data source not added to `AboutScreen` and `public/data/SOURCES.md`.
 - Context notes are written by hand-pasting prompts into Claude chats (spec decision #62); no API key anywhere. All 11,034 shipped HSK words have one (`shippedData.test.ts` checks every word). Breaks at: a new HSK word or a changed pinyin (it needs a new chat run, `npm run data:notes -- prompts`), or a deck activated before the notes ship: its cards keep no note (decision #64, no backfill).
 - Context notes are keyed by shipped pinyin (`simplified|pinyin`). Breaks at: an override or source update that changes a word's pinyin: its note is orphaned (`data:build` warns, `shippedData.test.ts` fails) until re-keyed.
 - A card's English and note are one per card, so an edit from a custom deck's word list also changes the card in every other deck that has it (an HSK deck included); the form doesn't say so. Breaks at: a learner who wants deck-specific wording.
@@ -162,6 +164,8 @@ True today, will break later. /handoff raises these when the next step crosses o
 ## Decisions
 
 One line each: date, decision, why. Only decisions worth remembering.
+
+- 2026-12-24: Hosted on Cloudflare Pages through its Git connection (spec #76): no deploy token to keep, and the root path the service worker's cache routes need. A push deploys even when CI fails, so checks and e2e run before pushing.
 
 - 2026-12-10: Vite + React + TS + Dexie + ts-fsrs + Hanzi Writer + vite-plugin-pwa (spec decision #20). Static offline PWA, no server.
 - 2026-12-10: Kept the scaffold's oxlint instead of adding ESLint: it's the official create-vite default, fast, and covers React hooks rules.

@@ -133,3 +133,15 @@ export const WRONG_STROKE: Point[] = [
   [120, -60],
   [200, -40],
 ];
+
+/**
+ * Wait until a service worker controls the page: it has installed (the precache is complete)
+ * and activated. A plain check, polled: an async check here (awaiting serviceWorker.ready) let the
+ * wait end before any worker controlled the page (seen 2026-12-14).
+ */
+export async function waitForOffline(page: Page) {
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, {
+    timeout: 120_000,
+    polling: 250,
+  });
+}

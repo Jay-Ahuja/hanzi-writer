@@ -1,0 +1,3 @@
+# Cloudflare Pages response headers. A personal app: keep it out of search engines.
+/*
+  X-Robots-Tag: noindex

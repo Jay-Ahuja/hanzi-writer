@@ -202,6 +202,7 @@ Deletion: deleting a deck deletes its DeckCards, then any card with no DeckCard 
 - [x] AC24: Light and dark themes follow the system setting. [e2e]
 - [x] AC25: HSK words have context notes (none containing a character of the word, decision #61), and editing a card's English or note persists and appears in its next prompt. [unit + e2e]
 - [x] AC26: When another tab upgrades the database, a tab running the older version can't save until it reloads, and says so. [e2e]
+- [x] AC27: An About screen, opened from Settings, lists the data sources and their licences with links. [e2e]
 
 ## Milestones
 
@@ -308,6 +309,7 @@ Tracer bullets: **milestone 1 is the thinnest end-to-end path** (UI â†’ logic â†
 | 73 | Practising weak characters | Weakest first, each once, prompted by the character's own meaning and pinyin; mistakes made while practising are not recorded. A character leaves the list when its marks are over 30 days old | user (milestone 8 plan) |
 | 74 | What the stats count | Streak: study days in a row with a review; it stands while today has none yet and ends after a whole missed day. Forecast: learned words of active decks, each once, overdue ones under today. Override rate: all reviews ever, shown as "Grades you changed". Words learned: every deck, turned off or on | user (milestone 8 plan) |
 | 75 | How an old tab is stopped | On another tab's upgrade, or on opening a database newer than itself, the tab closes its database for good, so every read and write fails, and a notice with Reload shows above the screen it was on (text there can still be copied) | user (milestone 8 plan) |
+| 76 | Hosting | Cloudflare Pages (free), built from GitHub on every push to main; served from the root of its own address. GitHub Pages may rate-limit the ~4,100-file first download and serves under a subpath. Asks search engines not to index it |
 
 ## Open questions
 

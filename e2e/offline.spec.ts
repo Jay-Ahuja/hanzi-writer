@@ -2,26 +2,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { test, expect } from "./fixtures.ts";
-import { writeCharacter } from "./strokes.ts";
+import { waitForOffline, writeCharacter } from "./strokes.ts";
 import { HSK_LEVELS, type HskWord } from "../src/domain/hsk.ts";
 import { hskStrokeFiles } from "../scripts/lib/precache.ts";
-import type { Page } from "@playwright/test";
 
 // Milestone 7: the app works offline after first load (AC19, spec decision #41). Service workers
 // are blocked in every other spec (playwright.config.ts), so only these tests install one.
 test.use({ serviceWorkers: "allow" });
-
-/**
- * Wait until a service worker controls the page: it has installed (the precache is complete)
- * and activated. A plain check, polled: an async check here (awaiting serviceWorker.ready) let the
- * wait end before any worker controlled the page (seen 2026-12-14).
- */
-async function waitForOffline(page: Page) {
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, {
-    timeout: 120_000,
-    polling: 250,
-  });
-}
 
 test("after the first load, a review session on an HSK deck completes with the network off (AC19)", async ({
   page,
@@ -92,4 +79,20 @@ test("stroke files of other characters and dictionary shards are kept once used,
   expect(await fetchOk("/data/cedict/1.json")).toBe(false);
   // The browser logs the deliberate offline failures.
   consoleErrors.length = 0;
+});
+
+test("with the app installed, the stroke licence opens as the licence, and the host's 404 page is not precached", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.goto("/");
+  await waitForOffline(page);
+  // 404.html is the host's page: how a host answers it must not be able to fail the precache.
+  const cached = (url: string) =>
+    page.evaluate(async (u) => (await caches.match(u, { ignoreSearch: true })) !== undefined, url);
+  expect(await cached("/index.html")).toBe(true);
+  expect(await cached("/404.html")).toBe(false);
+  // The service worker answers page loads with the app; a file under /strokes/ must be itself.
+  await page.goto("/strokes/ARPHICPL.TXT");
+  await expect(page.getByText("ARPHIC PUBLIC LICENSE").first()).toBeVisible();
 });

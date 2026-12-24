@@ -35,6 +35,9 @@ function message(e: unknown): string {
 
 interface Props {
   db: HanziDb;
+  /** Where focus starts: the heading, or About when coming back from it. */
+  focus?: "about";
+  onAbout(): void;
   /** Back to home; with a notice after an import replaced the data. */
   onDone(notice?: string): void;
 }
@@ -43,7 +46,7 @@ interface Props {
  * Settings (spec Flows 4 and 5): stroke strictness, saved as soon as it's chosen, and backup:
  * export everything to a dated file, or import one, which replaces all data after a confirm.
  */
-export function SettingsScreen({ db, onDone }: Props) {
+export function SettingsScreen({ db, focus, onAbout, onDone }: Props) {
   const { settings, loadError, retry, change, exportBackup, readFile, importBackup } = useSettings(db);
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -56,11 +59,13 @@ export function SettingsScreen({ db, onDone }: Props) {
   const [pending, setPending] = useState<{ backup: Backup; summary: BackupSummary } | null>(null);
   const [importing, setImporting] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const aboutRef = useRef<HTMLButtonElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   // Counts file choices; a read that finishes after a newer choice is dropped (spec: an action on
   // a derived result is derived again when its input changes).
   const fileChoice = useRef(0);
-  useEffect(() => headingRef.current?.focus(), []);
+  const openedOn = useRef(focus);
+  useEffect(() => (openedOn.current === "about" ? aboutRef : headingRef).current?.focus(), []);
 
   function start() {
     setStatus("");
@@ -212,6 +217,9 @@ export function SettingsScreen({ db, onDone }: Props) {
       <div className="actions">
         <button type="button" onClick={() => onDone()}>
           Back
+        </button>
+        <button type="button" ref={aboutRef} onClick={onAbout}>
+          About
         </button>
       </div>
     </main>
