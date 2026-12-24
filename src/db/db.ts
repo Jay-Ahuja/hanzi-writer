@@ -92,7 +92,11 @@ export type HanziDb = Dexie & {
   charStats: Table<CharStat, [Script, string]>;
 };
 
-/** Open (and, on first use, create) the database. Schema changes go in a new `version()`. */
+/**
+ * Open (and, on first use, create) the database. Schema changes go in a new `version()`, and only
+ * add tables and indexes: an older tab's Dexie puts a dropped or changed one back when it opens
+ * the database, before `watchForUpgrade` can refuse.
+ */
 export function createDb(name: string = DB_NAME): HanziDb {
   const db = new Dexie(name) as HanziDb;
   db.version(1).stores({

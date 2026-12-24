@@ -1,5 +1,11 @@
 import { SCHEMA_VERSION, type HanziDb } from "./db.ts";
 
+/**
+ * Whether a native database version belongs to a newer build. Native versions are Dexie's times
+ * ten; Dexie adds one when it patches a schema, which is not a new build.
+ */
+const isNewer = (nativeVersion: number) => Math.floor(nativeVersion / 10) > SCHEMA_VERSION;
+
 /** Whether another tab has moved the database on to a newer version of the app. */
 export interface UpgradeWatch {
   outdated(): boolean;
@@ -27,19 +33,19 @@ export function watchForUpgrade(db: HanziDb): UpgradeWatch {
   };
 
   db.on("versionchange", (e) => {
-    if (!e.newVersion) return; // the database is being deleted, not upgraded: Dexie's own handler
+    // Deleted (null), or patched within this version: Dexie's own handler closes, then reopens.
+    if (!e.newVersion || !isNewer(e.newVersion)) return;
     db.close({ disableAutoOpen: true });
     markOutdated();
     // Skips Dexie's own handler, which would close the database but let it reopen.
     return false;
   });
 
-  // Sticky: runs each time the database opens, before any waiting read or write. Native versions
-  // are Dexie's times ten.
+  // Sticky: runs each time the database opens, before any waiting read or write.
   db.on(
     "ready",
     () => {
-      if (Math.floor(db.backendDB().version / 10) <= SCHEMA_VERSION) return;
+      if (!isNewer(db.backendDB().version)) return;
       markOutdated();
       throw new Error("this tab runs an older version of Hanzi Writer");
     },

@@ -69,7 +69,7 @@ test("practice goes through the characters, prompted by meaning and pinyin, and 
 
   await expect(prompt).toContainText("2 / 2");
   await expect(prompt).toContainText("lǎo");
-  await expect(page.getByRole("status")).toHaveText("师: 1 mistake");
+  await expect(page.getByRole("status")).toHaveText("Last character: 1 mistake");
   await writeCharacter(page, grid, "老");
 
   await expect(heading(page, "Practice done")).toBeFocused();
@@ -124,7 +124,9 @@ test("a character whose strokes don't load is skipped with a message, and practi
   await page.route(/\/strokes\/(%E5%B8%88|师)\.json/, (route) => route.fulfill({ status: 503 }));
   await openWeak(page);
   await page.getByRole("button", { name: "Practise" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Couldn't load the strokes for 师. Skipped it.");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Couldn't load the strokes for the last character. Skipped it.",
+  );
   await writeCharacter(page, page.getByTestId("writing-grid"), "老");
   await expect(page.getByText("1 character practised, 1 without mistakes or hints.")).toBeVisible();
   // The deliberate 503, which Chromium logs.

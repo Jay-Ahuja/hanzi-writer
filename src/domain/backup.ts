@@ -225,7 +225,7 @@ function readReviewLog(v: unknown, path: string): ReviewLog {
     proposedGrade: oneOf(r.proposedGrade, `${path}.proposedGrade`, GRADES),
     finalGrade: oneOf(r.finalGrade, `${path}.finalGrade`, GRADES),
     overridden: bool(r.overridden, `${path}.overridden`),
-    mistakes: list(r.mistakes, `${path}.mistakes`, (m, p) => count(m, p)),
+    mistakes: list(r.mistakes, `${path}.mistakes`, mistakeCount),
     hinted: bool(r.hinted, `${path}.hinted`),
     before: readFsrs(r.before, `${path}.before`),
   };
@@ -297,6 +297,15 @@ function number(v: unknown, path: string): number {
 function count(v: unknown, path: string): number {
   const n = number(v, path);
   if (!Number.isInteger(n) || n < 0) throw new Invalid(`${path} is not a whole number, 0 or more`);
+  return n;
+}
+
+/** Far more than anyone makes on one character; character stats hold one date per mistake. */
+const MAX_MISTAKES = 10_000;
+
+function mistakeCount(v: unknown, path: string): number {
+  const n = count(v, path);
+  if (n > MAX_MISTAKES) throw new Invalid(`${path} is over ${MAX_MISTAKES}`);
   return n;
 }
 

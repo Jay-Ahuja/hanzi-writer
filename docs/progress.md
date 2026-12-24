@@ -27,7 +27,8 @@ Nothing; `main` is clean, no other worktrees.
   3. the breakdown offers no retry when the character table fails to load
   4. on a phone, a word row's Edit and Remove buttons wrap onto separate lines
   5. long CC-CEDICT English fills the paste review's inputs; Remove on the edit-deck screen can't be undone
-  6. the install reminder shows Safari's steps in every browser and can't be dismissed (spec #69)
+  6. practising a weak **traditional** character can be ambiguous: 31 groups share meaning and pinyin (後/后, 麵/面); decide whether to show a studied word with the character blanked out (spec #73)
+  7. the install reminder shows Safari's steps in every browser and can't be dismissed (spec #69)
 
 - **Data quality:** about 380 long HSK glosses, 36 fallback meanings, 224 toneless matches (fixes go in `scripts/lib/hskOverrides.ts`). 43 context notes say little; improving them needs a new chat run before decks are activated (decision #64).
 
@@ -48,4 +49,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-23 after milestone 8: `npm run check` passed (format, lint with no warnings, typecheck, 372/372 unit tests). `npm run e2e -- --repeat-each=2`: 198/198 passed (99 tests, each twice).
+2026-12-23 after milestone 8: `npm run check` passed (format, lint with no warnings, typecheck, 374/374 unit tests). `npm run e2e -- --repeat-each=2`: 198/198 passed (99 tests, each twice); after the review fixes, `npm run e2e`: 99/99.

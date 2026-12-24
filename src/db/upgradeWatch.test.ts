@@ -79,6 +79,23 @@ describe("watchForUpgrade (AC26)", () => {
     await expect(updateSettings(db, { strictness: "lenient" })).rejects.toThrow();
   });
 
+  it("Dexie patching the schema (native version 60 to 61) is not an upgrade: this tab keeps saving", async () => {
+    db = createDb(`test-${crypto.randomUUID()}`);
+    const watch = watchForUpgrade(db);
+    await updateSettings(db, { strictness: "strict" });
+    // What an older build's Dexie does when it misses an index: seen with Dexie 4.4.7, 2026-12-23.
+    await new Promise<void>((done, failed) => {
+      const open = indexedDB.open(db.name, SCHEMA_VERSION * 10 + 1);
+      open.onerror = () => failed(open.error);
+      open.onsuccess = () => {
+        open.result.close();
+        done();
+      };
+    });
+    expect(watch.outdated()).toBe(false);
+    expect((await updateSettings(db, { strictness: "lenient" })).strictness).toBe("lenient");
+  });
+
   it("deleting the database is not an upgrade: this tab isn't outdated and can start again", async () => {
     db = createDb(`test-${crypto.randomUUID()}`);
     const watch = watchForUpgrade(db);

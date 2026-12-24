@@ -28,16 +28,17 @@ export function Practice({ rows, leniency, onLeave }: Props) {
   // Focus the heading when practice starts, ends or starts again; not on every character.
   useEffect(() => headingRef.current?.focus(), [done]);
 
-  function written(char: string, result: CharacterResult) {
+  // Messages never name the character: the next one can be the same in the other script.
+  function written(result: CharacterResult) {
     setResults((r) => [...r, result]);
-    setStatus(`${char}: ${describeResult(result)}`);
+    setStatus(`Last character: ${describeResult(result)}`);
     setError(null);
     setIndex((i) => i + 1);
   }
 
-  function skip(char: string) {
+  function skip() {
     setStatus("");
-    setError(`Couldn't load the strokes for ${char}. Skipped it.`);
+    setError("Couldn't load the strokes for the last character. Skipped it.");
     setIndex((i) => i + 1);
   }
 
@@ -99,7 +100,7 @@ export function Practice({ rows, leniency, onLeave }: Props) {
             size={size}
             leniency={leniency}
             label={`Writing grid, character ${index + 1} of ${rows.length}`}
-            onComplete={(result) => written(row.char, result)}
+            onComplete={written}
             onLoadError={skip}
           />
           <div className="actions">

@@ -291,6 +291,12 @@ describe("parseBackup refuses a file that isn't a valid backup", () => {
     expect(parseBackup(JSON.stringify({ ...json, charStats: both })).ok).toBe(true);
   });
 
+  it("a mistake count no one could make, rather than running out of memory on it", async () => {
+    const json = await exportedJson();
+    json.reviewLogs[0].mistakes = [1e10, 0];
+    expect(rejection({ ...json, format: 1 })).toMatch(/reviewLogs\[0\]\.mistakes\[0\]/);
+  });
+
   it("a format older than the first", async () => {
     expect(rejection({ ...(await exportedJson()), format: 0 })).toMatch(/format 0/);
   });
