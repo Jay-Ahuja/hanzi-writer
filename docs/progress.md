@@ -4,7 +4,7 @@ Rewritten by /handoff and updated by /build. Keep it short.
 
 ## Working now
 
-All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC26):
+All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27):
 
 - **Writing and results:** stroke-by-stroke quiz with mistakes, auto hint after 3, Hint and Reveal; new words go through watch → trace → write from memory. Result screen with tone colours, replay, breakdown, grade override, one-level Undo; Again cards return in the session.
 - **Decks:** HSK 3.0 decks (1–6, 7–9, either script, from `npm run data:build`), custom decks from pasted words with CC-CEDICT auto-fill, linking of shared words, editing and deleting. 04:00 study day, reviews before new words, per-deck new-per-day.
@@ -33,10 +33,11 @@ Nothing; `main` is clean, no other worktrees.
 
 ## Next step
 
-The spec's milestones are all built. Before putting it online:
+Going live on Cloudflare Pages (free; spec #76). The code is ready and pushed; the site isn't created yet.
 
-1. On the real iPad or iPhone, check what writing didn't cover: install the app (the reminder on home should disappear), export a backup, import it again. It needs an HTTPS address (Gotchas: `crypto.randomUUID`). Run `npm run build` and restart `npm run preview` first, so the device gets milestone 8.
-2. Type: `/deploy`
+1. The user runs `bash scripts/deploy-wizard.sh` in their own terminal: Cloudflare account, connect the GitHub repo, then it checks the live site.
+2. Record the address here, and in docs/architecture.md (Hosting). Switch docs/guardrails.md to branches and pull requests.
+3. On the real iPad or iPhone, at that address: install the app (the reminder on home should disappear), wait for the first download, try it offline, export a backup and import it again.
 
 ## Maintenance
 
@@ -47,4 +48,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-23 after `/polish`: `npm run check` passed (format, lint with no warnings, typecheck, 375/375 unit tests). `npm run e2e`: 133/133 passed.
+2026-12-24 for `/deploy`: `npm run check` passed (383/383 unit tests, no warnings), `npm run e2e` 140 passed, 1 skipped (it needs the real host) and 1 flaky timing check in `writing.spec.ts` failed (its polling was too coarse; fixed, then 40/40), and the live tests passed against Cloudflare's local emulator (`wrangler pages dev`).

@@ -16,7 +16,7 @@ stop() { printf '  Stopped: %s\n  Re-run the wizard when ready; finished steps a
 confirm() {
   if [[ "$DRY_RUN" == true ]]; then return 0; fi
   local reply
-  read -r -p "  $1 [y/N] " reply
+  read -r -p "  $1 [y/N] " reply || stop "no answer."
   [[ "$reply" =~ ^[Yy]$ ]] || stop "not confirmed."
 }
 show() {
@@ -29,8 +29,10 @@ if [[ "$DRY_RUN" == false ]]; then
   git fetch --quiet origin main || stop "couldn't reach GitHub."
   [[ "$(git rev-parse main)" == "$(git rev-parse origin/main)" ]] ||
     stop "local main and GitHub's main differ. Push first (Claude does it with your approval)."
+  info "Local main matches GitHub."
+else
+  info "Checks that local main and GitHub's main match."
 fi
-info "Local main matches GitHub."
 
 bold "Step 2/4  Cloudflare account"
 info "Sign up (free) or sign in, and confirm your email address."
@@ -59,7 +61,7 @@ if [[ "$DRY_RUN" == true ]]; then
   info "Asks for the address, checks its files, then runs the live tests against it."
   exit 0
 fi
-read -r -p "  Address (https://<name>.pages.dev): " url
+read -r -p "  Address (https://<name>.pages.dev): " url || stop "no address."
 url="${url%/}"
 [[ "$url" =~ ^https://[A-Za-z0-9.-]+$ ]] || stop "that isn't an https:// address without a path."
 status() { curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$1" || true; }
@@ -67,7 +69,7 @@ status() { curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$1" || true; }
 [[ "$(status "$url/strokes/%E7%88%B1.json")" == 200 ]] || stop "stroke files are missing: is the build command 'npm run build'?"
 [[ "$(status "$url/strokes/missing.json")" == 404 ]] || stop "a missing file doesn't answer 404: is the output directory 'dist'?"
 info "Files are in place. Running the live tests (about a minute, in a throwaway browser)..."
-E2E_BASE_URL="$url" npm run e2e -- --grep @live
+E2E_BASE_URL="$url" npm run e2e -- --grep @live || stop "a live test failed. Show Claude the output above."
 
 bold "Done"
 info "Tell Claude the address: $url"

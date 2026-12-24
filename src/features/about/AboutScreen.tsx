@@ -5,9 +5,12 @@ interface Link {
   url: string;
 }
 
+/** Notices of the bundled libraries and MIT data; scripts/lib/licences.test.ts keeps it complete. */
+const LICENSES_URL = `${import.meta.env.BASE_URL}data/LICENSES.txt`;
+
 const CC_BY_SA: Link = { name: "CC BY-SA 4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/" };
 
-/** Everything the app ships that isn't its own (public/data/SOURCES.md has the details). */
+/** The data the app ships that isn't its own (details: public/data/SOURCES.md). Its code: LICENSES.txt. */
 const SOURCES: { what: string; source: Link; licence: Link }[] = [
   {
     what: "English meanings and the add-words dictionary",
@@ -25,15 +28,15 @@ const SOURCES: { what: string; source: Link; licence: Link }[] = [
       name: "complete-hsk-vocabulary",
       url: "https://github.com/drkameleon/complete-hsk-vocabulary",
     },
-    licence: { name: "MIT", url: "https://github.com/drkameleon/complete-hsk-vocabulary#license" },
+    licence: { name: "MIT", url: LICENSES_URL },
   },
   {
-    what: "Character meanings and radicals",
+    what: "Character pinyin, meanings and radicals",
     source: { name: "Make Me a Hanzi", url: "https://github.com/skishore/makemeahanzi" },
     licence: { name: "LGPL", url: "https://www.gnu.org/licenses/lgpl-3.0.html" },
   },
   {
-    what: "Stroke drawings",
+    what: "Stroke drawings, from Make Me a Hanzi and Arphic's fonts",
     source: { name: "hanzi-writer-data", url: "https://github.com/chanind/hanzi-writer-data" },
     licence: {
       name: "Arphic Public License",
@@ -84,7 +87,8 @@ export function AboutScreen({ onDone }: { onDone(): void }) {
       <p>
         Strokes are drawn and checked by{" "}
         <NewTabLink name="Hanzi Writer" url="https://github.com/chanind/hanzi-writer" /> (MIT), a library this
-        app is named after but not made by.
+        app is named after but not made by. <NewTabLink name="Software licences" url={LICENSES_URL} /> has the
+        notices of every library in it.
       </p>
       <div className="actions">
         <button type="button" onClick={onDone}>

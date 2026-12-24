@@ -24,15 +24,19 @@ test("About, from Settings, credits every data source with its licence, and Back
       "CC BY-SA 4.0",
       /creativecommons\.org\/licenses\/by-sa\/4\.0/,
     ],
-    ["complete-hsk-vocabulary", /drkameleon\/complete-hsk-vocabulary$/, "MIT", /complete-hsk-vocabulary/],
+    ["complete-hsk-vocabulary", /drkameleon\/complete-hsk-vocabulary$/, "MIT", "/data/LICENSES.txt"],
     ["Make Me a Hanzi", "https://github.com/skishore/makemeahanzi", "LGPL", /gnu\.org\/licenses\/lgpl/],
     ["hanzi-writer-data", /chanind\/hanzi-writer-data$/, "Arphic Public License", "/strokes/ARPHICPL.TXT"],
   ] as const) {
-    const row = sources.getByRole("listitem").filter({ hasText: source });
+    const row = sources.getByRole("listitem").filter({ has: page.getByRole("link", { name: source }) });
     await expect(row).toHaveCount(1);
     await expect(row.getByRole("link", { name: source })).toHaveAttribute("href", sourceUrl);
     await expect(row.getByRole("link", { name: licence })).toHaveAttribute("href", licenceUrl);
   }
+  await expect(page.getByRole("link", { name: "Software licences" })).toHaveAttribute(
+    "href",
+    "/data/LICENSES.txt",
+  );
   // CC BY-SA asks for a note of changes.
   await expect(page.getByText(/shortened and corrected/)).toBeVisible();
 

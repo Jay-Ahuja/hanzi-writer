@@ -40,12 +40,17 @@ export default defineConfig({
       workbox: {
         // Control the page on the first visit too, so what it fetches is cached from the start.
         clientsClaim: true,
-        globPatterns: ["**/*.{js,css,html,svg,png,webmanifest}", "data/hsk-*.json", "data/characters.json"],
+        globPatterns: [
+          "**/*.{js,css,html,svg,png,webmanifest}",
+          "data/hsk-*.json",
+          "data/characters.json",
+          "data/LICENSES.txt",
+        ],
         // 404.html is the host's, not the app's; it must not be able to fail the all-or-nothing precache.
         globIgnores: ["strokes/**", "data/cedict/**", "404.html"],
         // Page loads get the app, except files opened by themselves (About links the stroke licence).
         navigateFallbackDenylist: [/^\/strokes\//, /^\/data\//],
-        additionalManifestEntries: hskStrokeFiles(hskLevels).map((url) => ({
+        additionalManifestEntries: ["strokes/ARPHICPL.TXT", ...hskStrokeFiles(hskLevels)].map((url) => ({
           url,
           revision: strokesVersion,
         })),

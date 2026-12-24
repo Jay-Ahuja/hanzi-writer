@@ -81,8 +81,9 @@ test("stroke files of other characters and dictionary shards are kept once used,
   consoleErrors.length = 0;
 });
 
-test("with the app installed, the stroke licence opens as the licence, and the host's 404 page is not precached", async ({
+test("with the app installed, the licence files open offline as themselves, and the host's 404 page is not precached", async ({
   page,
+  context,
 }) => {
   test.setTimeout(180_000);
   await page.goto("/");
@@ -92,7 +93,11 @@ test("with the app installed, the stroke licence opens as the licence, and the h
     page.evaluate(async (u) => (await caches.match(u, { ignoreSearch: true })) !== undefined, url);
   expect(await cached("/index.html")).toBe(true);
   expect(await cached("/404.html")).toBe(false);
-  // The service worker answers page loads with the app; a file under /strokes/ must be itself.
+  // The service worker answers page loads with the app; the licence files must be themselves,
+  // offline too.
+  await context.setOffline(true);
   await page.goto("/strokes/ARPHICPL.TXT");
   await expect(page.getByText("ARPHIC PUBLIC LICENSE").first()).toBeVisible();
+  await page.goto("/data/LICENSES.txt");
+  await expect(page.getByText("Open Spaced Repetition").first()).toBeVisible();
 });

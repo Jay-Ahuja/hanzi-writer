@@ -35,7 +35,8 @@ test("writing 老师 cleanly fills each slot, saves Good, and reload keeps the n
 
   await writeCharacter(page, grid(page), "老");
   // The last stroke snaps into place too: the whole character shows before the grid moves on.
-  await expect.poll(() => visibleStrokes(grid(page))).toBe(medians("老").length);
+  // That lasts 400 ms, which the default polling (up to 500 ms apart) can step over.
+  await expect.poll(() => visibleStrokes(grid(page)), { intervals: [25] }).toBe(medians("老").length);
   await expect(slots(page)).toHaveText(["老", ""]);
   await writeCharacter(page, grid(page), "师");
   await grade(page, "Good");
