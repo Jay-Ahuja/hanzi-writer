@@ -1,0 +1,14 @@
+{
+  // Hosting: a Cloudflare Worker that only serves the built files in dist/ (no server code).
+  // Cloudflare builds it from GitHub on every push to main: `npm run build`, then `npx wrangler deploy`.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "hanzi-writer", // must match the Worker's name in the dashboard
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // A missing file is a real 404 (public/404.html), never the app.
+    "not_found_handling": "404-page",
+  },
+  "workers_dev": true, // the public address
+  "preview_urls": false,
+}

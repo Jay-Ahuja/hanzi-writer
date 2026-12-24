@@ -18,7 +18,7 @@ Template: https://github.com/Jay-Ahuja/jay-ahuja-framework v3.5.0+7f2c0a3
 - Lint: `npm run lint`
 - Typecheck: `npm run typecheck`
 - Build: `npm run build`
-- Deploy: push to `main` (with approval); Cloudflare Pages builds it. First-time setup: `bash scripts/deploy-wizard.sh`
+- Deploy: push to `main` (with approval); Cloudflare builds it (a static-files Worker, `wrangler.jsonc`). First-time setup: `bash scripts/deploy-wizard.sh`
 - Live smoke test: `E2E_BASE_URL=<url> npm run e2e -- --grep @live` (only tests tagged `@live`; throwaway browser, no seeding)
 - All checks: `npm run check` (format, lint, typecheck, unit tests)
 

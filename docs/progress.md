@@ -33,9 +33,9 @@ Nothing; `main` is clean, no other worktrees.
 
 ## Next step
 
-Going live on Cloudflare Pages (free; spec #76). The code is ready and pushed; the site isn't created yet.
+Going live on Cloudflare Workers static assets (free; spec #76, `wrangler.jsonc`). The user has made the `hanzi-writer` Worker, connected to GitHub; it isn't public yet.
 
-1. The user runs `bash scripts/deploy-wizard.sh` in their own terminal: Cloudflare account, connect the GitHub repo, then it checks the live site.
+1. The user sets the account's workers.dev subdomain and checks the build settings (`scripts/deploy-wizard.sh`, step 3); then push `main` (with approval), which builds and publishes it. Run the live tests on the address.
 2. Record the address here, and in docs/architecture.md (Hosting). Switch docs/guardrails.md to branches and pull requests.
 3. On the real iPad or iPhone, at that address: install the app (the reminder on home should disappear), wait for the first download, try it offline, export a backup and import it again.
 
@@ -48,4 +48,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-24 for `/deploy`: `npm run check` passed (383/383 unit tests, no warnings), `npm run e2e` 140 passed, 1 skipped (it needs the real host) and 1 flaky timing check in `writing.spec.ts` failed (its polling was too coarse; fixed, then 40/40), and the live tests passed against Cloudflare's local emulator (`wrangler pages dev`).
+2026-12-24 for `/deploy`: `npm run check` passed (383/383 unit tests, no warnings), `npm run e2e` 140 passed, 1 skipped (it needs the real host) and 1 flaky timing check in `writing.spec.ts` failed (its polling was too coarse; fixed, then 40/40), and the live tests passed against Cloudflare's local emulator (`wrangler dev`, with `wrangler.jsonc`).

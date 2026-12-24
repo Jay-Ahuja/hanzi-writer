@@ -13,7 +13,7 @@ Example: Next.js (App Router) + TypeScript + Tailwind + shadcn/ui, Postgres via 
 - **Data:** IndexedDB through Dexie 4 (`src/db/db.ts`, schema v6). Hanzi Writer 3.7 (stroke quiz), ts-fsrs (scheduling).
 - **Tests:** Vitest 5 (Node, `fake-indexeddb`, TZ America/New_York) for unit tests; Playwright 1.66 (Chromium) for e2e.
 - **Tooling:** oxlint (the create-vite default, run with `--deny-warnings`), Prettier, a git pre-commit hook in `.githooks/`. Node 22 pinned in `.nvmrc`, `engines` and CI.
-- **Hosting:** Cloudflare Pages (free), built from GitHub on every push to `main` (`npm run build` → `dist/`, Node from `.nvmrc`, no variables or secrets). `public/_headers` and `public/404.html` are for the host.
+- **Hosting:** a Cloudflare Worker that only serves static files (free, `wrangler.jsonc`), built from GitHub on every push to `main` (`npm run build` → `dist/`, Node from `.nvmrc`, no variables or secrets). `public/_headers` and `public/404.html` are for the host.
 
 ## Structure
 
@@ -95,7 +95,7 @@ Framework or library behaviour that surprised us. Read before UI or framework wo
 - Dexie runs `versionchange` listeners newest first, and its own (which closes the database but lets it reopen) last: return `false` to stop it, as `watchForUpgrade` does. Dexie 4 also opens a database newer than its own schema without an error, so check the version on a sticky `ready`.
 - Vite refuses a second `vite preview` of the same project (`vite:command-lock`). The e2e and screenshot servers pass `--bypass-lock`, since they have their own folder and port. Don't run `npm run build` while someone's `npm run preview` is up: it replaces the `dist/` being served.
 - The service worker answers page loads (not fetches) with the app, so a link to a shipped file opens the app instead, once installed. Files meant to be opened need `navigateFallbackDenylist` (`vite.config.ts`; `/strokes/` and `/data/` are in it).
-- Cloudflare Pages serves `index.html` with status 200 for any missing file unless there is a top-level `404.html`; `vite preview` does the same and ignores `404.html` and `_headers`. To test the host's behaviour locally: build to a scratch folder and serve it with `npx wrangler pages dev <folder>`, then run the live tests against it.
+- Missing files must answer 404, not the app: `not_found_handling: "404-page"` in `wrangler.jsonc` with `public/404.html`. `vite preview` answers with the app and ignores `404.html` and `_headers`. To test the host's behaviour locally: build to a scratch folder and serve it with `npx wrangler dev -c <a copy of wrangler.jsonc next to it, as dist/>`, then run the live tests against it.
 
 ## Assumptions
 
@@ -166,7 +166,7 @@ True today, will break later. /handoff raises these when the next step crosses o
 
 One line each: date, decision, why. Only decisions worth remembering.
 
-- 2026-12-24: Hosted on Cloudflare Pages through its Git connection (spec #76): no deploy token to keep, and the root path the service worker's cache routes need. A push deploys even when CI fails, so checks and e2e run before pushing.
+- 2026-12-24: Hosted on Cloudflare Workers static assets through its Git connection (spec #76; first planned as Pages, but the dashboard no longer offers it for new projects): no deploy token to keep, and the root path the service worker's cache routes need. A push deploys even when CI fails, so checks and e2e run before pushing.
 
 - 2026-12-10: Vite + React + TS + Dexie + ts-fsrs + Hanzi Writer + vite-plugin-pwa (spec decision #20). Static offline PWA, no server.
 - 2026-12-10: Kept the scaffold's oxlint instead of adding ESLint: it's the official create-vite default, fast, and covers React hooks rules.
