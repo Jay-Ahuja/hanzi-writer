@@ -1,24 +1,29 @@
 import react from "@vitejs/plugin-react";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
-import { HSK_LEVELS, type HskWord } from "./src/domain/hsk.ts";
-import { hskStrokeFiles } from "./scripts/lib/precache.ts";
+import { STROKE_PACKS, strokeFromPack } from "./scripts/lib/precache.ts";
 
-// Stroke files change only with the hanzi-writer-data package, so its version is their revision.
-const require = createRequire(import.meta.url);
-const strokesVersion = (require("hanzi-writer-data/package.json") as { version: string }).version;
-const hskLevels = HSK_LEVELS.map(
-  (n) => JSON.parse(readFileSync(`public/data/hsk-${n}.json`, "utf8")) as HskWord[],
-);
+// Precached under a revision, so an update downloads only what changed. The packs are written by
+// scripts/copy-strokes.mts, which runs before dev and build.
+const revisioned = (url: string) => ({
+  url,
+  revision: createHash("md5")
+    .update(readFileSync(`public/${url}`))
+    .digest("hex"),
+});
+const strokeFiles = [
+  "strokes/ARPHICPL.TXT",
+  ...Array.from({ length: STROKE_PACKS }, (_, n) => `strokes/packs/${n}.json`),
+];
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
     // Offline PWA (spec: offline, decision #41; AC19). Precache: the app shell, HSK lists, the
-    // character table and the stroke files of every HSK character. Cached on first use: CC-CEDICT
+    // character table and the strokes of every HSK character, in packs. Cached on first use: CC-CEDICT
     // shards and other characters' stroke files. Not active on the dev server.
     VitePWA({
       registerType: "autoUpdate",
@@ -50,15 +55,17 @@ export default defineConfig({
         globIgnores: ["strokes/**", "data/cedict/**", "404.html"],
         // Page loads get the app, except files opened by themselves (About links the stroke licence).
         navigateFallbackDenylist: [/^\/strokes\//, /^\/data\//],
-        additionalManifestEntries: ["strokes/ARPHICPL.TXT", ...hskStrokeFiles(hskLevels)].map((url) => ({
-          url,
-          revision: strokesVersion,
-        })),
+        additionalManifestEntries: strokeFiles.map(revisioned),
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.startsWith("/strokes/"),
             handler: "CacheFirst",
-            options: { cacheName: "strokes", expiration: { maxEntries: 2000 } },
+            options: {
+              cacheName: "strokes",
+              expiration: { maxEntries: 2000 },
+              // HSK characters come from the precached packs.
+              plugins: [{ cachedResponseWillBeUsed: strokeFromPack }],
+            },
           },
           {
             urlPattern: ({ url }) => url.pathname.startsWith("/data/cedict/"),

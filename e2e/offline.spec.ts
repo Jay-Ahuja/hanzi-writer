@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { test, expect } from "./fixtures.ts";
 import { waitForOffline, writeCharacter } from "./strokes.ts";
 import { HSK_LEVELS, type HskWord } from "../src/domain/hsk.ts";
-import { hskStrokeFiles } from "../scripts/lib/precache.ts";
+import { hskCharacters } from "../scripts/lib/precache.ts";
 
 // Milestone 7: the app works offline after first load (AC19, spec decision #41). Service workers
 // are blocked in every other spec (playwright.config.ts), so only these tests install one.
@@ -39,14 +39,15 @@ test("after the first load, a review session on an HSK deck completes with the n
 const strokeDir = dirname(createRequire(import.meta.url).resolve("hanzi-writer-data/package.json"));
 const data = resolve(import.meta.dirname, "../public/data");
 const precached = new Set(
-  hskStrokeFiles(
+  hskCharacters(
     HSK_LEVELS.map((n) => JSON.parse(readFileSync(join(data, `hsk-${n}.json`), "utf8")) as HskWord[]),
   ),
 );
 const [usedOnline, neverUsed] = readdirSync(strokeDir)
   .filter((f) => f.endsWith(".json") && f !== "package.json")
-  .map((f) => `strokes/${encodeURIComponent(f.slice(0, -".json".length))}.json`)
-  .filter((f) => !precached.has(f));
+  .map((f) => f.slice(0, -".json".length))
+  .filter((c) => !precached.has(c))
+  .map((c) => `strokes/${encodeURIComponent(c)}.json`);
 
 test("stroke files of other characters and dictionary shards are kept once used, and only then", async ({
   page,
@@ -92,6 +93,13 @@ test("with the app installed, the licence files open offline as themselves, and 
   const cached = (url: string) =>
     page.evaluate(async (u) => (await caches.match(u, { ignoreSearch: true })) !== undefined, url);
   expect(await cached("/index.html")).toBe(true);
+  // Workbox downloads them one at a time: 4,100 files took about 7 minutes on the real host.
+  const files = await page.evaluate(async () => {
+    const names = (await caches.keys()).filter((k) => k.includes("precache"));
+    return (await Promise.all(names.map(async (k) => (await caches.open(k)).keys()))).flat().length;
+  });
+  expect(files).toBeGreaterThan(128);
+  expect(files).toBeLessThan(200);
   expect(await cached("/404.html")).toBe(false);
   // The service worker answers page loads with the app; the licence files must be themselves,
   // offline too.

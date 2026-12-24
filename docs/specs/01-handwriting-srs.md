@@ -310,6 +310,7 @@ Tracer bullets: **milestone 1 is the thinnest end-to-end path** (UI â†’ logic â†
 | 74 | What the stats count | Streak: study days in a row with a review; it stands while today has none yet and ends after a whole missed day. Forecast: learned words of active decks, each once, overdue ones under today. Override rate: all reviews ever, shown as "Grades you changed". Words learned: every deck, turned off or on | user (milestone 8 plan) |
 | 75 | How an old tab is stopped | On another tab's upgrade, or on opening a database newer than itself, the tab closes its database for good, so every read and write fails, and a notice with Reload shows above the screen it was on (text there can still be copied) | user (milestone 8 plan) |
 | 76 | Hosting | Cloudflare Workers static assets (free; Pages was the first choice, but its dashboard no longer offers it), built from GitHub on every push to main; served from the root of its own address. GitHub Pages may rate-limit the ~4,100-file first download and serves under a subpath. Asks search engines not to index it | user (approved at /deploy) |
+| 77 | Offline stroke files | The HSK characters' 4,081 stroke files are precached as 128 packs (refines #70), because 4,103 single files took about 7 minutes from the real host; other characters are still cached one by one on first use | Claude (live test at /deploy) |
 
 ## Open questions
 

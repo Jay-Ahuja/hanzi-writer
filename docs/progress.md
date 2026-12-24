@@ -9,7 +9,7 @@ All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27):
 - **Writing and results:** stroke-by-stroke quiz with mistakes, auto hint after 3, Hint and Reveal; new words go through watch → trace → write from memory. Result screen with tone colours, replay, breakdown, grade override, one-level Undo; Again cards return in the session.
 - **Decks:** HSK 3.0 decks (1–6, 7–9, either script, from `npm run data:build`), custom decks from pasted words with CC-CEDICT auto-fill, linking of shared words, editing and deleting. 04:00 study day, reviews before new words, per-deck new-per-day.
 - **Prompts:** English (with a context note for every HSK word, written in Claude chats via `npm run data:notes`) and/or pinyin; English and note editable on the result screen and a deck's word list.
-- **Milestone 7:** **Settings** (stroke strictness → Hanzi Writer leniency 0.7 / 1 / 1.5; **Export backup**; **Import a backup**, checked by `parseBackup`, confirmed, then every table replaced in one transaction). Home reminds to install the app and to back up. Dark theme follows the system. Offline PWA: app, HSK lists, character table and the 4,081 HSK characters' strokes precached; CC-CEDICT and other strokes cached on first use.
+- **Milestone 7:** **Settings** (stroke strictness → Hanzi Writer leniency 0.7 / 1 / 1.5; **Export backup**; **Import a backup**, checked by `parseBackup`, confirmed, then every table replaced in one transaction). Home reminds to install the app and to back up. Dark theme follows the system. Offline PWA: app, HSK lists, character table and the 4,081 HSK characters' strokes (in 128 packs, spec #77) precached; CC-CEDICT and other strokes cached on first use.
 - **Milestone 8:** **Weak characters** (mistakes and hints per character in the last 30 days, with ungraded **Practise**) and **Stats** (reviews today, streak, grades you changed, words learned per deck, 7 days of due reviews), both opened from the bottom of home. Schema v6 (character stats, filled from existing reviews) and backup format 2 (format 1 still imports). A tab running an older version stops saving once another tab upgrades the database, and offers Reload.
 - **Try it:** `npm run dev`, open `/?seed`, reload `/`, press **Study**. Offline: `npm run build && npm run preview`, load once, turn the network off in DevTools, reload.
 
@@ -33,11 +33,11 @@ Nothing; `main` is clean, no other worktrees.
 
 ## Next step
 
-Going live on Cloudflare Workers static assets (free; spec #76, `wrangler.jsonc`). The user has made the `hanzi-writer` Worker, connected to GitHub; it isn't public yet.
+**Live:** https://hanzi-writer.jay-ahuja-apps.workers.dev (Cloudflare Workers static assets; every push to `main` deploys; spec #76).
 
-1. The user sets the account's workers.dev subdomain and checks the build settings (`scripts/deploy-wizard.sh`, step 3); then push `main` (with approval), which builds and publishes it. Run the live tests on the address.
-2. Record the address here, and in docs/architecture.md (Hosting). Switch docs/guardrails.md to branches and pull requests.
-3. On the real iPad or iPhone, at that address: install the app (the reminder on home should disappear), wait for the first download, try it offline, export a backup and import it again.
+1. Push the stroke packs (spec #77), with approval, then run the live tests: before them, the offline test failed live because the download took about 7 minutes.
+2. On the real iPad or iPhone, at that address: install the app (the reminder on home should disappear), wait a minute, try it offline, export a backup and import it again.
+3. Switch docs/guardrails.md to branches and pull requests, if the user agrees.
 
 ## Maintenance
 
