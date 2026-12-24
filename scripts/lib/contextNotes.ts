@@ -96,7 +96,7 @@ function lookalikes(words: readonly Word[]): Map<string, Word[]> {
 const INSTRUCTIONS = `I'm building a Chinese handwriting flashcard app. A card shows English plus a short context note, and the learner writes the Chinese word from memory. Many words share an English meaning, so the note says which word is wanted, e.g. 会 "learned skill", 能 "physically able", 可以 "permission".
 
 For each word below (key — English · look-alikes), write one note:
-- 2 to 5 plain English words, lowercase, at most 35 characters, no brackets.
+- 2 to 5 plain English words, lowercase except proper nouns and abbreviations ("Chinese", "TV"), at most 35 characters, no brackets.
 - It must point to this word rather than its look-alikes (shown with their English).
 - With no look-alikes, give a usage hint instead: register (formal, spoken, written), part of speech, or typical use (e.g. "measure word for books").
 - Never write Chinese characters or pinyin, and don't repeat the English.
