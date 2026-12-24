@@ -8,6 +8,9 @@ export type { FsrsCard };
 /** Name of the app's IndexedDB database. */
 export const DB_NAME = "hanzi-writer";
 
+/** The schema version this build opens: the last `version()` in createDb. */
+export const SCHEMA_VERSION = 5;
+
 export type Script = "simplified" | "traditional";
 export type PromptMode = "english+pinyin" | "english" | "pinyin";
 /** How closely a stroke must follow the target to be accepted (spec decision #31). */
@@ -119,7 +122,7 @@ export function createDb(name: string = DB_NAME): HanziDb {
         }),
     );
   // Version 5 (milestone 7): one settings row. A missing row reads as the defaults, so no data moves.
-  db.version(5).stores({ settings: "id" });
+  db.version(SCHEMA_VERSION).stores({ settings: "id" });
   return db;
 }
 

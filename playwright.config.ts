@@ -38,7 +38,8 @@ export default defineConfig({
   webServer: LIVE_URL
     ? undefined
     : {
-        command: `node scripts/copy-strokes.mts && vite build --outDir ${OUT_DIR} && vite preview --outDir ${OUT_DIR} --port ${PORT} --strictPort`,
+        // --bypass-lock: Vite refuses a second preview of one project; this one has its own folder and port.
+        command: `node scripts/copy-strokes.mts && vite build --outDir ${OUT_DIR} && vite preview --outDir ${OUT_DIR} --port ${PORT} --strictPort --bypass-lock`,
         url: `http://localhost:${PORT}`,
         reuseExistingServer: false, // never test against a stale server
         timeout: 180_000,

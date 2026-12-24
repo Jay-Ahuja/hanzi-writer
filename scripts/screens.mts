@@ -56,7 +56,7 @@ const base = `http://localhost:${port}`;
 // Own process group, so stopping it also stops whatever npx started.
 const server = spawn(
   "npx",
-  ["vite", "preview", "--outDir", OUT_DIR, "--port", String(port), "--strictPort"],
+  ["vite", "preview", "--outDir", OUT_DIR, "--port", String(port), "--strictPort", "--bypass-lock"],
   { detached: true, stdio: "ignore" },
 );
 

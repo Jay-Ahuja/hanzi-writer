@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { HanziDb } from "./db/db.ts";
+import { OutdatedNotice } from "./components/OutdatedNotice.tsx";
+import type { UpgradeWatch } from "./db/upgradeWatch.ts";
 import { DeckScreen } from "./features/decks/DeckScreen.tsx";
 import { NewDeckScreen } from "./features/decks/NewDeckScreen.tsx";
 import { HomeScreen } from "./features/home/HomeScreen.tsx";
@@ -14,7 +16,18 @@ type Screen =
   | { kind: "deck"; deckId: string }
   | { kind: "settings" };
 
-export default function App({ db }: { db: HanziDb }) {
+/** The current screen, under a notice once another tab has upgraded the database (AC26). */
+export default function App({ db, upgradeWatch }: { db: HanziDb; upgradeWatch: UpgradeWatch }) {
+  const outdated = useSyncExternalStore(upgradeWatch.subscribe, upgradeWatch.outdated);
+  return (
+    <>
+      {outdated && <OutdatedNotice />}
+      <CurrentScreen db={db} />
+    </>
+  );
+}
+
+function CurrentScreen({ db }: { db: HanziDb }) {
   const [screen, setScreen] = useState<Screen>({ kind: "home" });
   const home = (notice?: string, focus?: string) => setScreen({ kind: "home", notice, focus });
   switch (screen.kind) {
