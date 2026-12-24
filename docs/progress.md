@@ -32,7 +32,7 @@ Nothing; `main` is clean, no other worktrees.
 
 ## Next step
 
-1. **On a real iPad or iPhone, first** (the spec's core action, never tried): write a few words with a finger and Pencil (no scrolling or zoom over the grid), install the app, export a backup and import it. It needs an HTTPS address (Gotchas: `crypto.randomUUID`): a private tunnel to `npm run preview` (Vite refuses unknown hosts until they're in `preview.allowedHosts`), or an early `/deploy`. If deploying before milestone 8, build AC26 first (decision #71).
+1. **On a real iPad or iPhone, first** (the spec's core action, never tried): write a few words with a finger and Pencil (no scrolling or zoom over the grid), install the app, export a backup and import it. It needs an HTTPS address (Gotchas: `crypto.randomUUID`): a private tunnel to `npm run preview` (commands in the same Gotcha), or an early `/deploy`. If deploying before milestone 8, build AC26 first (decision #71).
 2. Type: `/build docs/specs/01-handwriting-srs.md milestone 8`
 
 Milestone 8: weak characters and minimal stats (AC22, AC23), and an old tab must reload before saving (AC26). Adds the CharStat table (schema v6) and backup format 2, which must still import format-1 files (spec #66; `src/db/fixtures/backup-format-1.json` is a saved one). Assumptions this crosses: `skipWaiting` + `clientsClaim` with a Dexie version bump (an old tab keeps saving without character stats, with no error), and `readFsrs`'s reliance on ts-fsrs's `elapsed_days` if the backup format changes.

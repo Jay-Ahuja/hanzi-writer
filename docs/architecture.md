@@ -88,7 +88,7 @@ Framework or library behaviour that surprised us. Read before UI or framework wo
 - Service workers are blocked in `playwright.config.ts` (`serviceWorkers: "block"`); only `e2e/offline.spec.ts` allows them, or every test would download the ~12 MB precache.
 - Playwright's `getByRole(..., { name })` matches a substring, case-insensitive: "Back" also finds "Export backup". Use `exact: true` for short names.
 - A radio whose `checked` comes from saved state flicks back until an async save resolves, and Playwright's `check()` fails ("did not change its state"). Hold the choice locally while it saves (`SettingsScreen`'s `choosing`).
-- `crypto.randomUUID` (every new card, deck and review id) and service workers exist only on HTTPS or `localhost`. Opening the dev server from an iPad at `http://<LAN address>` can't add decks or save reviews: test a real device over HTTPS (a tunnel, or a deployed build).
+- `crypto.randomUUID` (every new card, deck and review id) and service workers exist only on HTTPS or `localhost`. Opening the dev server from an iPad at `http://<LAN address>` can't add decks or save reviews: test a real device over HTTPS (a tunnel such as `tailscale serve 4173`, or a deployed build). `vite preview` answers 403 to the tunnel's host unless started with `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=.ts.net npm run preview -- --host 127.0.0.1`.
 - CSS colours live in tokens in `src/index.css` (`:root`, with a `prefers-color-scheme: dark` block). Hanzi Writer gets its colours from the `--writer-*` tokens through `writerColors()`, which resolves them to `rgb()` through a probe element.
 
 ## Assumptions

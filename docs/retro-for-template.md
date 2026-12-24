@@ -14,10 +14,14 @@ Fixes found by `/retro` in this app that every app built from the template would
 
 ## 2026-12-11: after milestone 3 (template v3.4.3)
 
+Applied: https://github.com/Jay-Ahuja/jay-ahuja-framework/pull/10
+
 1. **`.claude/rules/testing.md`: generated or imported data is code.** A build script's output (word lists from three open sources) shipped 7 entries with an empty English field and one with the wrong reading; the builder read only the script's summary counts, and the reviewer caught it as a blocker (in "English only" mode those cards were unanswerable). Add: _"**Generated or imported data is code.** Test its invariants on the committed output (required fields non-empty, keys unique, references resolve), and spot-check a sample of entries against a trusted source before shipping. A build report's counts are not a check."_ (This app: `scripts/lib/shippedData.test.ts`.)
 2. **`/build` step 4: an inventory of guards.** Two builds running, the reviewer found a guard whose test passed without it (an undo guard, then an "already exists" check whose double-tap test used `Promise.allSettled`, so a rolled-back duplicate still left the right counts). The rule "a guard needs a test that fails without it" was already in `testing.md`; nothing made the builder apply it to every guard in the diff. Add to step 4: _"List every guard the diff adds (early return, in-flight flag, existence check, dedupe) and, for each, break it once and name the test that went red. Put the list in the reviewer brief."_
 
 ## 2026-12-11: after milestone 5 (template v3.4.3)
+
+Applied: https://github.com/Jay-Ahuja/jay-ahuja-framework/pull/10
 
 1. **`.claude/rules/testing.md`: a data fix applies to every output of the same source.** A review fixed "the English shows the answer" for the dictionary build only; the HSK build reads the same CC-CEDICT senses through a different file, kept the leak (30 words showed the whole word, 81 one of its characters), and it reached main. Extend the milestone 3 "generated data is code" rule with: _"A data fix or check added for one output applies to every output built from the same source: put the rule where all of them pass through, and the invariant on each file."_ Also add "nothing that gives the answer away" to its list of invariants as an example of a domain invariant.
 2. **`.claude/rules/frontend.md`: focus after a screen change.** The rule covered things that open (dialogs, confirm rows) but not screens: after Save, Delete or opening the New deck screen focus stayed on `<body>`, and the reviewer flagged each. Add: _"A screen change (opening a screen, or a save or delete that leaves it) moves focus to the new screen's heading, or back to the control that started it on return, tested the same way."_
@@ -26,6 +30,8 @@ Fixes found by `/retro` in this app that every app built from the template would
 5. **`docs/specs/TEMPLATE.md`: keep Prettier from realigning the Decision log.** Changing one cell padded every row, so a one-line decision showed as a 124-line diff (9cf5ac9, 05e3dac). Put `<!-- prettier-ignore -->` on the line above the Decision log table. (Not applied in this app.)
 
 ## 2026-12-23: after milestone 7 (template v3.5.0+7f2c0a3, same rules as v3.6.0)
+
+Applied: https://github.com/Jay-Ahuja/jay-ahuja-framework/pull/10
 
 1. **Send the backlog.** The milestone 3 and milestone 5 sections above (seven fixes) were never applied to the template: only milestone 1's were (PR #5). Checked on template main (015779d): no "Generated or imported data is code", inventory of guards, focus after a screen change, stale derived results, `globalTimeout` or Decision log `prettier-ignore`. Root cause: they were written before `/retro` could open a pull request itself. Apply all seven with this section. This app now has the last two as well (`playwright.config.ts`, `docs/specs/TEMPLATE.md`).
 2. **`.claude/rules/frontend.md`: late results in the UI.** A slow result overwrote a newer one three times: a word load after Undo (bb10deb, a known bug on main), a backup file read after a newer file was chosen, and a strictness save after a newer choice (47bcc6b, both caught in review). Existing rule checked: `backend.md`'s "a timer, callback or late reply… must check it still belongs to the current one", which has the right content but loads only for backend paths, so UI hooks never see it. Extend the "derived result" rule (backlog, milestone 5 #3) with: _"A load, save or file read that finishes after a newer choice, or after the screen moved on, is dropped (a generation counter or identity check); test it by letting the older one finish last."_
