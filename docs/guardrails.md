@@ -16,11 +16,20 @@ Permission rules only match how a command _starts_. The hook reads the whole com
 - **Needs your approval:** push, remote branch delete, `reset --hard`, `clean -f`, `branch -D`, `rebase`, `checkout -- .`, recursive force deletes.
 - Tested against 44 commands. It isn't a sandbox: a determined script could still get around it, which is why reviews and CI exist too.
 
+## Branches and pull requests (the app is live)
+
+Every push to `main` deploys to the live site, even when CI fails. So, since 2026-12-24 (the user's decision):
+
+- Never commit to or push `main` directly. Start each piece of work on a branch from an up-to-date `main` (`feat/…`, `fix/…`, `docs/…`).
+- Pushing that branch and opening its pull request is part of the work. CI runs the checks, build and e2e on it.
+- **Merging is a deploy:** ask first, and only when CI is green. Then run the live smoke test and update local `main`.
+- This is an instruction, not enforced: GitHub has no branch protection on `main` yet.
+
 ## Merging into local main
 
 <!-- Pick one. /review-integrate reads this. -->
 
-- [x] Ask me before merging (default).
+- [x] Ask me before merging (default). Local `main` only follows GitHub's: finished work gets there through a merged pull request.
 - [ ] Merge task branches into **local** main without asking when every review says ship and all checks, build and e2e pass. Never push. _(To stop the permission prompt as well, move `Bash(git merge:*)` from `ask` to `allow` in .claude/settings.json.)_
 
 You can also approve a single run with `/review-integrate merge`.
