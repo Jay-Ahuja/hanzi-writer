@@ -29,6 +29,7 @@ interface HomeProps {
   onNewDeck(): void;
   onEditDeck(deckId: string): void;
   onWeakCharacters(): void;
+  onStats(): void;
   onSettings(): void;
 }
 
@@ -41,6 +42,7 @@ export function HomeScreen({
   onNewDeck,
   onEditDeck,
   onWeakCharacters,
+  onStats,
   onSettings,
 }: HomeProps) {
   const home = useHome(db);
@@ -230,9 +232,14 @@ export function HomeScreen({
       )}
       <div className="actions home-footer">
         {summary.decks.length > 0 && (
-          <button type="button" data-focus="weak" onClick={onWeakCharacters}>
-            Weak characters
-          </button>
+          <>
+            <button type="button" data-focus="weak" onClick={onWeakCharacters}>
+              Weak characters
+            </button>
+            <button type="button" data-focus="stats" onClick={onStats}>
+              Stats
+            </button>
+          </>
         )}
         <button type="button" data-focus="settings" onClick={onSettings}>
           Settings

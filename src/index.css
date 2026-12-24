@@ -653,3 +653,31 @@ button.danger {
 .home-footer {
   flex-wrap: wrap;
 }
+
+/* Stats: a label and its number on each line. */
+.stat-rows {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+
+.stat-rows > * {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.stat-rows dd {
+  margin: 0;
+}
+
+.stat-rows > * > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stat-rows > * > :last-child {
+  text-align: right;
+}
