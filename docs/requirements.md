@@ -38,3 +38,4 @@ Status: from docs/specs/01-handwriting-srs.md (approved 2026-12-10). The spec ho
 - [ ] AC23: Stats show reviews today, streak, words learned per deck, 7-day forecast and override rate, computed from ReviewLogs. [unit]
 - [x] AC24: Light and dark themes follow the system setting. [e2e]
 - [x] AC25 (milestone 6; HSK notes from Claude chats, decision #62): HSK words have context notes, and editing a card's English or note persists and appears in its next prompt. [unit + e2e]
+- [ ] AC26: When another tab upgrades the database, a tab running the older version can't save until it reloads, and says so. [e2e]

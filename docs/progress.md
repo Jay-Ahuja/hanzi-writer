@@ -28,23 +28,22 @@ Nothing; `main` is clean, no other worktrees.
   5. long CC-CEDICT English fills the paste review's inputs; Remove on the edit-deck screen can't be undone
   6. the install reminder shows Safari's steps in every browser and can't be dismissed (spec #69)
 
-- **Data quality:** about 380 long HSK glosses, 36 fallback meanings, 224 toneless matches (fixes go in `scripts/lib/hskOverrides.ts`). About 23 notes lowercase proper nouns and 43 say little; fixing them needs a new chat run before decks are activated (decision #64).
+- **Data quality:** about 380 long HSK glosses, 36 fallback meanings, 224 toneless matches (fixes go in `scripts/lib/hskOverrides.ts`). 43 context notes say little; improving them needs a new chat run before decks are activated (decision #64).
 
 ## Next step
 
-`/retro` is due first (last run after milestone 5, per Maintenance). Then:
+1. **On a real iPad or iPhone, first** (the spec's core action, never tried): write a few words with a finger and Pencil (no scrolling or zoom over the grid), install the app, export a backup and import it. It needs an HTTPS address (Gotchas: `crypto.randomUUID`): a private tunnel to `npm run preview` (Vite refuses unknown hosts until they're in `preview.allowedHosts`), or an early `/deploy`. If deploying before milestone 8, build AC26 first (decision #71).
+2. Type: `/build docs/specs/01-handwriting-srs.md milestone 8`
 
-Type: `/build docs/specs/01-handwriting-srs.md milestone 8`
-
-Weak characters and minimal stats (AC22, AC23): adds the CharStat table (schema v6) and backup format 2, which must still import format-1 files (spec #66). Assumptions this crosses: the service worker's `skipWaiting` + `clientsClaim` with a Dexie version bump (an open old tab loses its database connection), and `readFsrs`'s reliance on ts-fsrs's `elapsed_days` if the backup format changes.
+Milestone 8: weak characters and minimal stats (AC22, AC23), and an old tab must reload before saving (AC26). Adds the CharStat table (schema v6) and backup format 2, which must still import format-1 files (spec #66; `src/db/fixtures/backup-format-1.json` is a saved one). Assumptions this crosses: `skipWaiting` + `clientsClaim` with a Dexie version bump (an old tab keeps saving without character stats, with no error), and `readFsrs`'s reliance on ts-fsrs's `elapsed_days` if the backup format changes.
 
 ## Maintenance
 
 Written by /retro and /architecture-review when they run. Copied unchanged by /handoff.
 
-- `/retro`: 2026-12-11 after milestone 5 (eab08e8 fix; HSK English no longer shows the answer)
+- `/retro`: 2026-12-23 after milestone 7 (0bbd9a2)
 - `/architecture-review`: 2026-12-13 after milestone 6 (c7344f4), [report](reviews/architecture-2026-12-13-m6.md)
 
 ## Last checked
 
-2026-12-16 at 47bcc6b: `npm run check` passed (format, lint with no warnings, typecheck, 336/336 unit tests). `npm run e2e`: 86/86 passed.
+2026-12-23 after the milestone 7 retro: `npm run check` passed (format, lint with no warnings, typecheck, 337/337 unit tests). `npm run e2e`: 86/86 passed.

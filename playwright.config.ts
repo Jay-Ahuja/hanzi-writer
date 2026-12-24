@@ -19,6 +19,8 @@ export default defineConfig({
   grep: LIVE_URL ? /@live/ : undefined,
   globalTeardown: "./e2e/teardown.ts",
   fullyParallel: true, // each test has its own browser context, so its own IndexedDB
+  // Stops a run that hangs or crawls. If it trips, check the machine's load first (Gotchas).
+  globalTimeout: Number(process.env.E2E_GLOBAL_TIMEOUT ?? 15 * 60_000),
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
