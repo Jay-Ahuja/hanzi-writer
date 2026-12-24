@@ -18,7 +18,7 @@ Template: https://github.com/Jay-Ahuja/jay-ahuja-framework v3.5.0+7f2c0a3
 - Lint: `npm run lint`
 - Typecheck: `npm run typecheck`
 - Build: `npm run build`
-- Deploy: push to `main` (with approval); Cloudflare builds it (a static-files Worker, `wrangler.jsonc`). First-time setup: `bash scripts/deploy-wizard.sh`
+- Deploy: merge a pull request into `main` (with approval, CI green); Cloudflare builds it (a static-files Worker, `wrangler.jsonc`). First-time setup: `bash scripts/deploy-wizard.sh`
 - Live smoke test: `E2E_BASE_URL=<url> npm run e2e -- --grep @live` (only tests tagged `@live`; throwaway browser, no seeding)
 - All checks: `npm run check` (format, lint, typecheck, unit tests)
 
@@ -40,7 +40,7 @@ Template: https://github.com/Jay-Ahuja/jay-ahuja-framework v3.5.0+7f2c0a3
 - Read docs/progress.md first, then the **Gotchas** and **Assumptions** sections of docs/architecture.md, then only the code the task needs. Inspect code and tests before making claims.
 - **Framework versions:** before using an API from a framework major version you don't know well, read the docs that ship with the project (e.g. `node_modules/<pkg>/dist/docs`, or the AGENTS.md a scaffolder generates). When something surprises you, add one line to Gotchas.
 - Prefer simple solutions that follow existing conventions. No unrelated refactors or speculative abstractions.
-- Keep changes small. Local commits are fine and encouraged; never push, force-push or deploy without approval. Merging into local main follows docs/guardrails.md.
+- Keep changes small. Work on a branch, never on `main`; local commits are fine and encouraged. Pushing the branch and opening its pull request is fine; never merge, push `main`, force-push or deploy without approval (docs/guardrails.md).
 - Ask before major architecture changes, new dependencies with real weight, destructive operations or anything public.
 - Run real checks and report real results. Never invent test output or weaken tests to make them pass.
 - **When a test fails, prove whether the app or the test is wrong before changing either.** Look at the evidence (screenshot, DOM, logs, computed style), not just the error.

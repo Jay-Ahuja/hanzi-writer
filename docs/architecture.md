@@ -85,6 +85,7 @@ Framework or library behaviour that surprised us. Read before UI or framework wo
 - vite-plugin-pwa 2's `registerType: "autoUpdate"` sets Workbox `skipWaiting` but not `clientsClaim`: without `clientsClaim: true` a first visit isn't controlled, so nothing it fetches is cached at runtime until the next load.
 - Workbox's CacheFirst answers before its cache write finishes: a test that goes offline right after a fetch must first wait for `caches.match(url)`.
 - In e2e, `page.waitForFunction` with an async check (awaiting `navigator.serviceWorker.ready`) ended before any worker controlled the page; poll a plain `navigator.serviceWorker.controller !== null` instead (`e2e/offline.spec.ts`).
+- Cloudflare builds pull request branches with `npx wrangler preview`, which fails unless `wrangler.jsonc` has a `previews` block (empty is fine). A production deploy doesn't need it, so only the PR's check fails.
 - Workbox precaches one file at a time, so the number of files matters more than their size: 4,103 files took about 7 minutes from Cloudflare (measured 2026-12-24: 45 files/s, then 8), and seconds locally. Keep the precache to a few hundred files.
 - Workbox-build copies functions in `runtimeCaching` into `sw.js` as source text: they can't use imports or outer variables.
 - Service workers are blocked in `playwright.config.ts` (`serviceWorkers: "block"`); only `e2e/offline.spec.ts` allows them, or every test would download the ~12 MB precache.

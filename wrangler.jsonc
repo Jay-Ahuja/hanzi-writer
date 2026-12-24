@@ -11,4 +11,7 @@
   },
   "workers_dev": true, // the public address
   "preview_urls": false,
+  // Pull requests: Cloudflare builds and uploads the branch with `npx wrangler preview`, which needs
+  // this block even when empty. With preview_urls off, that build gets no public address.
+  "previews": {},
 }

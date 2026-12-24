@@ -33,11 +33,12 @@ Nothing; `main` is clean, no other worktrees.
 
 ## Next step
 
-**Live:** https://hanzi-writer.jay-ahuja-apps.workers.dev (Cloudflare Workers static assets; every push to `main` deploys; spec #76).
+**Live:** https://hanzi-writer.jay-ahuja-apps.workers.dev (Cloudflare Workers static assets; every merge into `main` deploys; spec #76).
 
-1. Push the stroke packs (spec #77), with approval, then run the live tests: before them, the offline test failed live because the download took about 7 minutes.
-2. On the real iPad or iPhone, at that address: install the app (the reminder on home should disappear), wait a minute, try it offline, export a backup and import it again.
-3. Switch docs/guardrails.md to branches and pull requests, if the user agrees.
+Live tests passed on 2026-12-24 (4/4); offline was ready in 4 to 24 s on a desktop connection.
+
+1. On the real iPad or iPhone, at that address: install the app (the reminder on home should disappear), wait a minute, try it offline, export a backup and import it again.
+2. New work goes on a branch and through a pull request (docs/guardrails.md).
 
 ## Maintenance
 
