@@ -619,3 +619,37 @@ button.danger {
 .outdated p {
   margin: 0;
 }
+
+/* Weak characters: one row each, the count at the end. */
+.weak {
+  list-style: none;
+  padding: 0;
+}
+
+.weak li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.weak-char {
+  font-size: 2rem;
+}
+
+.weak-info {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.weak-count {
+  max-width: 6.5rem;
+  text-align: right;
+  opacity: 0.75;
+}
+
+.home-footer {
+  flex-wrap: wrap;
+}

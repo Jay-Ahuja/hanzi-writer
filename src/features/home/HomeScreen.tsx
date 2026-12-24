@@ -28,11 +28,21 @@ interface HomeProps {
   onStudy(deckId?: string): void;
   onNewDeck(): void;
   onEditDeck(deckId: string): void;
+  onWeakCharacters(): void;
   onSettings(): void;
 }
 
 /** Study one deck or all, turn decks on and off, pick each deck's prompt, add HSK and custom decks. */
-export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, onSettings }: HomeProps) {
+export function HomeScreen({
+  db,
+  notice,
+  focus,
+  onStudy,
+  onNewDeck,
+  onEditDeck,
+  onWeakCharacters,
+  onSettings,
+}: HomeProps) {
   const home = useHome(db);
   const { summary, exportReminder, loadError, actionError, busy, acted } = home;
   const [installed] = useState(isInstalled);
@@ -219,6 +229,11 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
         </section>
       )}
       <div className="actions home-footer">
+        {summary.decks.length > 0 && (
+          <button type="button" data-focus="weak" onClick={onWeakCharacters}>
+            Weak characters
+          </button>
+        )}
         <button type="button" data-focus="settings" onClick={onSettings}>
           Settings
         </button>

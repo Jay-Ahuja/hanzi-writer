@@ -5,7 +5,7 @@ import { charactersOf, type CardText } from "../../domain/card.ts";
 import type { CharacterResult, Grade } from "../../domain/grade.ts";
 import { syllables, toneOf } from "../../domain/pinyin.ts";
 import type { Card } from "../../db/db.ts";
-import { GRADE_LABEL, GRADES } from "./grades.ts";
+import { describeResult, GRADE_LABEL, GRADES } from "./grades.ts";
 import { StrokeReplay } from "./StrokeReplay.tsx";
 import { useCharacterTable } from "./useCharacterTable.ts";
 
@@ -17,14 +17,6 @@ interface Props {
   onGrade(grade: Grade): void;
   /** Save edited English and note; resolves null once saved, or why not. */
   onEditText(text: CardText): Promise<string | null>;
-}
-
-/** What happened to one character, in words: "no mistakes", "2 mistakes", "1 mistake, hint". */
-function describe(result: CharacterResult): string {
-  const parts: string[] = [];
-  if (result.mistakes > 0) parts.push(`${result.mistakes} ${result.mistakes === 1 ? "mistake" : "mistakes"}`);
-  if (result.hinted) parts.push("hint");
-  return parts.length ? parts.join(", ") : "no mistakes";
 }
 
 /**
@@ -139,7 +131,7 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
                   <p>No details for this character.</p>
                 )}
                 <p className="breakdown-result">
-                  <span lang="zh">{c}</span>: {describe(characters[i])}
+                  <span lang="zh">{c}</span>: {describeResult(characters[i])}
                 </p>
               </div>
             </li>

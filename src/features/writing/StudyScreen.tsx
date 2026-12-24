@@ -6,21 +6,11 @@ import { charactersOf } from "../../domain/card.ts";
 import { promptParts } from "../../domain/prompt.ts";
 import { firstStep, nextStep, type IntroStep } from "../../domain/intro.ts";
 import { CharacterQuiz } from "./CharacterQuiz.tsx";
+import { gridSize } from "./gridSize.ts";
 import { StrokeAnimation } from "./StrokeAnimation.tsx";
 import { ResultScreen } from "./ResultScreen.tsx";
 import type { Summary } from "../../domain/session.ts";
 import { useStudySession, type Notice } from "./useStudySession.ts";
-
-/**
- * Room the writing screen needs outside the grid: prompt card (with a new word's intro line),
- * slots, Hint/Reveal and Undo/Leave. Measured at 1280×720; checked by e2e/screenshots.spec.ts.
- */
-const CHROME_HEIGHT = 380;
-
-/** Grid side: as large as the screen allows, leaving room for the prompt and slots. */
-function gridSize(): number {
-  return Math.round(Math.max(200, Math.min(480, window.innerWidth - 32, window.innerHeight - CHROME_HEIGHT)));
-}
 
 export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: string; onExit(): void }) {
   const { state, notice, canUndo, leniency, finishWord, confirmGrade, undo, skipWord, editCardText } =

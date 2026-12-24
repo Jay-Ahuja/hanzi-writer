@@ -1,4 +1,6 @@
-import { newCard } from "../domain/card.ts";
+import { charactersOf, newCard } from "../domain/card.ts";
+import { charStatsFromReviews } from "../domain/charStats.ts";
+import { proposeGrade } from "../domain/grade.ts";
 import { newDeck } from "../domain/deck.ts";
 import { createEmptyCard, fsrs, Rating } from "ts-fsrs";
 import { newId, type Card, type HanziDb, type ReviewLog } from "./db.ts";
@@ -26,23 +28,26 @@ export interface SeedOptions {
    * new word, still due now in list order. Review-flow tests use this to skip the new-word intro.
    */
   reviews?: boolean;
+  /** With `reviews`: mistakes per character in that week-old review, by word (e.g. { 老师: [1, 0] }). */
+  slips?: Record<string, number[]>;
 }
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** The card as if added and learned a week ago (one Easy review), and due again at `due`. */
-function learned(card: Card, now: Date, due: Date): { card: Card; log: ReviewLog } {
+function learned(card: Card, now: Date, due: Date, slips?: number[]): { card: Card; log: ReviewLog } {
   const at = new Date(now.getTime() - WEEK_MS);
   const before = createEmptyCard(at);
+  const mistakes = slips ?? charactersOf(card.hanzi).map(() => 0);
   const fsrsCard = { ...fsrs().next(before, at, Rating.Easy).card, due };
   const log: ReviewLog = {
     id: newId(),
     cardId: card.id,
     reviewedAt: at,
-    proposedGrade: "good",
+    proposedGrade: proposeGrade(mistakes.map((n) => ({ mistakes: n, hinted: false }))),
     finalGrade: "easy",
     overridden: true,
-    mistakes: Array.from(card.hanzi, () => 0),
+    mistakes,
     hinted: false,
     before,
   };
@@ -60,7 +65,7 @@ export async function seed(db: HanziDb, now: Date = new Date(), options: SeedOpt
   let cards: Card[] = SAMPLE_WORDS.map((w, i) => newCard({ ...w, script: deck.script }, now, due(i)));
   let logs: ReviewLog[] = [];
   if (options.reviews) {
-    const done = cards.map((c, i) => learned(c, now, due(i)));
+    const done = cards.map((c, i) => learned(c, now, due(i), options.slips?.[c.hanzi]));
     cards = done.map((d) => d.card);
     logs = done.map((d) => d.log);
   }
@@ -70,5 +75,6 @@ export async function seed(db: HanziDb, now: Date = new Date(), options: SeedOpt
     await db.cards.bulkAdd(cards);
     await db.deckCards.bulkAdd(cards.map((c) => ({ deckId: deck.id, cardId: c.id })));
     await db.reviewLogs.bulkAdd(logs);
+    await db.charStats.bulkAdd(charStatsFromReviews(cards, logs, now));
   });
 }

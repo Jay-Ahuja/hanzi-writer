@@ -131,3 +131,22 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await page.screenshot({ path: `test-results/screenshots/edit-deck-${name}.png`, fullPage: true });
   });
 }
+
+for (const [name, viewport] of Object.entries(VIEWPORTS)) {
+  test(`weak characters and practice fit a ${name} viewport`, async ({ page, db }) => {
+    await page.setViewportSize(viewport);
+    await db.seed({ reviews: true, slips: { 老师: [1, 2], 学生: [4, 0], 谢谢: [1, 0] } });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Weak characters" }).click();
+    await expect(page.getByRole("list", { name: "Weak characters" }).getByRole("listitem")).toHaveCount(4);
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width).toBeLessThanOrEqual(viewport.width);
+    await page.screenshot({ path: `test-results/screenshots/weak-${name}.png`, fullPage: true });
+
+    await page.getByRole("button", { name: "Practise" }).click();
+    await expect(page.getByTestId("writing-grid")).toHaveAttribute("data-ready", "true");
+    await expect(page.getByTestId("writing-grid")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Leave practice" })).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: `test-results/screenshots/practice-${name}.png` });
+  });
+}
