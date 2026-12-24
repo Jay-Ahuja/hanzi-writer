@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { backupToJson, parseBackup, type Backup } from "../domain/backup.ts";
 import { newDeck } from "../domain/deck.ts";
+import { readFileSync } from "node:fs";
 import { createDb, type HanziDb } from "./db.ts";
 import { addWords, createDeck } from "./decks.ts";
 import { loadDueQueue } from "./queue.ts";
@@ -133,6 +134,30 @@ describe("export then import (AC17)", () => {
   it("summarises the backup: decks, cards, reviews and the last review", async () => {
     const result = parseBackup(await exported());
     expect(result.ok && result.summary).toEqual({ decks: 2, cards: 5, reviews: 6, lastReviewAt: NOW });
+  });
+
+  // A file written by the format-1 app (2026-12-13). Never regenerate or edit it: learners' old
+  // backups look like this, whatever format the app writes now (spec decision #66).
+  it("imports a saved format-1 file: decks, cards, reviews and settings", async () => {
+    const text = readFileSync(new URL("fixtures/backup-format-1.json", import.meta.url), "utf8");
+    expect(JSON.parse(text).format).toBe(1);
+    const target = freshDb();
+    await replaceAll(target, parsed(text));
+
+    expect((await target.decks.toArray()).map((d) => d.name).sort()).toEqual([
+      "HSK 1 (traditional)",
+      "HSK 1 sample",
+    ]);
+    const cards = await target.cards.toArray();
+    expect(cards.map((c) => c.hanzi).sort()).toEqual(["中国", "你好", "学生", "學生", "老师", "谢谢"].sort());
+    expect(cards.find((c) => c.hanzi === "學生")!.contextNote).toBe("(at school)");
+    expect(await target.deckCards.count()).toBe(6);
+    const logs = await target.reviewLogs.orderBy("reviewedAt").toArray();
+    expect(logs).toHaveLength(6);
+    expect(logs[5]).toMatchObject({ reviewedAt: NOW, mistakes: [1, 0], hinted: true });
+    expect(await getSettings(target)).toEqual({ strictness: "lenient", lastExportAt: NOW });
+    // Due dates came back as dates: the queue finds the four words not reviewed today, and the new one.
+    expect(await loadDueQueue(target, NOW)).toHaveLength(5);
   });
 
   it("an import that fails part-way changes nothing", async () => {

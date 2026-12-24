@@ -10,3 +10,4 @@ public/strokes
 public/data/*.json
 public/data/cedict
 .data-cache
+src/db/fixtures
