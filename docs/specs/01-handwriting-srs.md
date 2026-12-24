@@ -93,18 +93,18 @@ Unhappy paths: the learner leaves mid-word (progress on that word is discarded, 
 
 ### Flow 5: Export and import
 
-1. **Export** downloads `hanzi-writer-backup-YYYY-MM-DD.json` with all decks, cards, review history and settings, plus a format version (character stats join in milestone 8 as format 2, #66).
+1. **Export** downloads `hanzi-writer-backup-YYYY-MM-DD.json` with all decks, cards, review history, character stats and settings, plus a format version (now 2; format-1 files, without character stats, still import, #66).
 2. **Import** reads a file, validates it (format version, shape), shows a summary (decks, cards, last review date) and, after confirmation, replaces all current data.
 3. Invalid or newer-version files are rejected with a clear message and nothing changes.
 
-### Flow 6 (later milestone): Weak characters
+### Flow 6: Weak characters
 
 - A list of characters with mistakes or hints in the last 30 days, ranked by count.
-- Practice drills them one at a time (prompt: the character's own meaning + pinyin). Practice is not graded into FSRS and does not change any schedule.
+- Practice drills them one at a time (prompt: the character's own meaning + pinyin). Practice saves nothing: no grade, no schedule change, no mistakes counted (#73).
 
-### Flow 7 (later milestone): Stats
+### Flow 7: Stats
 
-- Reviews today, current streak (study days with at least one review), words learned per deck (cards past their first review), 7-day due forecast, and override rate.
+- Reviews today, current streak (study days with at least one review), words learned per deck (cards past their first review), 7-day due forecast, and override rate (exact meanings: #74).
 
 ## Data
 
@@ -119,10 +119,10 @@ Stored in IndexedDB via Dexie. IDs are generated strings.
 - **Card**: id, key = `script|hanzi|pinyin` (unique), script, hanzi, pinyin, english, contextNote, FSRS state as one `fsrs` object, exactly ts-fsrs's Card (due, stability, difficulty, reps, lapses, state, last_review, …; see Decision log #43), introducedAt (null until learned), createdAt.
 - **DeckCard**: deckId, cardId (unique pair). A card exists while at least one DeckCard points to it.
 - **ReviewLog**: id, cardId, reviewedAt, proposedGrade, finalGrade, overridden (bool), mistakes per character, hinted (bool), FSRS state before the review (for undo).
-- **CharStat** (milestone 8): script + char (unique), list of mistake/hint event dates (pruned to 90 days).
+- **CharStat**: script + char (unique), list of mistake/hint event dates: one per mistake and one per hinted writing (pruned to 90 days; #72).
 - **Settings**: strictness, lastExportAt (one row; defaults when missing). The study day's 04:00 start is fixed (#27), not a setting (#68).
 
-Deletion: deleting a deck deletes its DeckCards, then any card with no DeckCard left, together with its ReviewLogs. Import replaces every table. No existing data to migrate.
+Deletion: deleting a deck deletes its DeckCards, then any card with no DeckCard left, together with its ReviewLogs; character stats stay (#72). Import replaces every table. No existing data to migrate.
 
 ## Rules and edge cases
 
@@ -197,11 +197,11 @@ Deletion: deleting a deck deletes its DeckCards, then any card with no DeckCard 
 - [x] AC19: The app works offline after first load: with the network off, a review session on an HSK deck completes. [e2e]
 - [x] AC20: The strictness setting changes the stroke-matching tolerance passed to Hanzi Writer. [unit]
 - [x] AC21: Simplified and traditional decks of the same HSK level create separate cards and expect the matching script's strokes. [e2e]
-- [ ] AC22: The weak-characters list ranks characters by mistakes + hints in the last 30 days; practising them doesn't change any card's FSRS state. [unit + e2e]
-- [ ] AC23: Stats show reviews today, streak, words learned per deck, 7-day forecast and override rate, computed from ReviewLogs. [unit]
+- [x] AC22: The weak-characters list ranks characters by mistakes + hints in the last 30 days; practising them doesn't change any card's FSRS state. [unit + e2e]
+- [x] AC23: Stats show reviews today, streak, words learned per deck, 7-day forecast and override rate, computed from ReviewLogs. [unit]
 - [x] AC24: Light and dark themes follow the system setting. [e2e]
 - [x] AC25: HSK words have context notes (none containing a character of the word, decision #61), and editing a card's English or note persists and appears in its next prompt. [unit + e2e]
-- [ ] AC26: When another tab upgrades the database, a tab running the older version can't save until it reloads, and says so. [e2e]
+- [x] AC26: When another tab upgrades the database, a tab running the older version can't save until it reloads, and says so. [e2e]
 
 ## Milestones
 
@@ -304,6 +304,10 @@ Tracer bullets: **milestone 1 is the thinnest end-to-end path** (UI → logic �
 | 69  | Reminders on home                 | Install reminder whenever the app runs in a browser tab (not standalone) and decks exist; export reminder when reviews exist and there has been no export, or the last was over 7 days ago, with "Back up now" to Settings. Neither on a first run                                                                                                                                                                                | Claude (milestone 7)           |
 | 70  | What is precached                 | App shell, HSK word lists, the character table and the stroke files of every character of every HSK word in both scripts (4,081 files, ~12.8 MB uncompressed); CC-CEDICT shards and other stroke files are cached on first use (cache-first). The service worker claims the page on the first visit                                                                                                                               | Claude (milestone 7)           |
 | 71 | A tab running an older version | Before it can save, it must reload: when another tab upgrades the database (`versionchange`), the old tab blocks saving and offers Reload, because Dexie would otherwise reopen and save in the old shape without an error. The handler only protects tabs already running it, so it must ship before the first deploy that is later upgraded | user (retro 2026-12-23) |
+| 72 | Character stats | Kept by saving a review and taken back by Undo, in the review's own transaction. Data from before milestone 8 (the upgrade, format-1 backups) gets them from the review logs: mistakes exactly, but a log's hint is for the whole word, so old hints count only for one-character words. Deleting a deck keeps them: they describe the learner's handwriting, not the deck | user (milestone 8 plan) |
+| 73 | Practising weak characters | Weakest first, each once, prompted by the character's own meaning and pinyin; mistakes made while practising are not recorded. A character leaves the list when its marks are over 30 days old | user (milestone 8 plan) |
+| 74 | What the stats count | Streak: study days in a row with a review; it stands while today has none yet and ends after a whole missed day. Forecast: learned words of active decks, each once, overdue ones under today. Override rate: all reviews ever, shown as "Grades you changed". Words learned: every deck, turned off or on | user (milestone 8 plan) |
+| 75 | How an old tab is stopped | On another tab's upgrade, or on opening a database newer than itself, the tab closes its database for good, so every read and write fails, and a notice with Reload shows above the screen it was on (text there can still be copied) | user (milestone 8 plan) |
 
 ## Open questions
 
