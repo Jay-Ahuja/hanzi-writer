@@ -85,6 +85,8 @@ for (const scheme of ["dark", "light"] as const) {
     await writeCharacter(page, grid(page), "师");
     const result = page.getByRole("region", { name: "Result" });
     await expect(result).toBeVisible();
+    // The breakdown's pinyin comes with the character table, which can load after the result shows.
+    await expect(result.locator(".breakdown [class^='tone-']")).toHaveCount(2);
     const tones = await result.locator("[class^='tone-']").evaluateAll((els) =>
       els.map((e) => [
         getComputedStyle(e).color,
