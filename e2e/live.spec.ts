@@ -47,10 +47,10 @@ test(
   { tag: "@live" },
   async ({ page, context, consoleErrors }) => {
     test.setTimeout(240_000);
-    const checkMissing = onlyRecordingsMissing(page, consoleErrors);
     await startHsk1(page);
     await waitForOffline(page);
     await context.setOffline(true);
+    const checkMissing = onlyRecordingsMissing(page, consoleErrors);
     await page.reload();
     await expectToday(page, 0, 10);
     await writeFirstWord(page);

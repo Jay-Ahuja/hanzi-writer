@@ -18,12 +18,12 @@ test("after the first load, a review session on an HSK deck completes with the n
   consoleErrors,
 }) => {
   test.setTimeout(180_000);
-  const checkMissing = onlyRecordingsMissing(page, consoleErrors);
   await db.seed({ reviews: true }); // HSK 1 words: their stroke files are precached
   await page.goto("/");
   await waitForOffline(page);
 
   await context.setOffline(true);
+  const checkMissing = onlyRecordingsMissing(page, consoleErrors);
   await page.reload();
   await expectToday(page, 5, 0);
   await page.getByRole("button", { name: "Start writing" }).click();

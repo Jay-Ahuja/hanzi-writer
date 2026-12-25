@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { hasRecording } from "../../data/recordings.ts";
 import type { Card } from "../../db/db.ts";
 import { recordingKey } from "../../domain/recording.ts";
@@ -28,22 +28,30 @@ export function useWordAudio(card: Pick<Card, "hanzi" | "pinyin"> | undefined): 
   /** The latest word found to have a recording. */
   const [recorded, setRecorded] = useState<string>();
 
+  // The word on screen now. Set when a word appears, cleared when it goes; an answer about any other
+  // word is late and dropped.
+  const onScreen = useRef<string>(undefined);
+
+  const lookUp = useCallback((word: string) => {
+    hasRecording(word).then(
+      (has) => {
+        if (!has || onScreen.current !== word) return;
+        setRecorded(word);
+        speaker.prepare(word);
+      },
+      () => {}, // no list of recordings: asked again when the word is finished, and by the next word
+    );
+  }, []);
+
   useEffect(() => {
     if (!key) return;
-    let current = true; // false once another word is on screen: a late answer is about the old one
-    hasRecording(key).then(
-      (has) => {
-        if (!current || !has) return;
-        setRecorded(key);
-        speaker.prepare(key);
-      },
-      () => {}, // no list of recordings: no audio for this word, and the next word asks again
-    );
+    onScreen.current = key;
+    lookUp(key);
     return () => {
-      current = false;
+      onScreen.current = undefined;
       speaker.stop();
     };
-  }, [key]);
+  }, [key, lookUp]);
 
   useEffect(() => {
     const hidden = () => {
@@ -68,7 +76,9 @@ export function useWordAudio(card: Pick<Card, "hanzi" | "pinyin"> | undefined): 
     // Asked even before the lookup has answered: a recording that arrives while its word is still on
     // screen is played, and a word without one fails silently.
     autoplay: () => {
-      if (key) speaker.say(key);
+      if (!key) return;
+      speaker.say(key);
+      if (!available) lookUp(key); // the first try failed: what can be said gets its button too
     },
     play: () => {
       if (available) speaker.say(key, { tapped: true });

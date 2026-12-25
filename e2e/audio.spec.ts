@@ -80,7 +80,11 @@ test("the speaker button is big enough to tap, and a tap on its icon after the w
   expect(await db.sessionLogs()).toEqual([]);
 });
 
-for (const mode of ["English and pinyin", "English only", "Pinyin only"]) {
+for (const { mode, value, shows, hides } of [
+  { mode: "English and pinyin", value: "english+pinyin", shows: ["teacher", "lǎoshī"], hides: [] },
+  { mode: "English only", value: "english", shows: ["teacher"], hides: ["lǎoshī"] },
+  { mode: "Pinyin only", value: "pinyin", shows: ["lǎoshī"], hides: ["teacher"] },
+]) {
   test(`a review prompted with ${mode} gives nothing away before the result screen (AC35)`, async ({
     page,
     db,
@@ -90,9 +94,12 @@ for (const mode of ["English and pinyin", "English only", "Pinyin only"]) {
     await page.goto("/");
     await openDeck(page, "HSK 1 sample");
     await page.getByLabel("Prompt for HSK 1 sample").selectOption({ label: mode });
-    await expect(page.getByLabel("Prompt for HSK 1 sample")).toHaveValue(/./);
+    await expect(page.getByLabel("Prompt for HSK 1 sample")).toHaveValue(value); // saved
     const loaded = page.waitForResponse(packUrl("老师", "lǎoshī")); // in the background, while writing
     await page.getByRole("button", { name: "Start writing" }).click();
+    const prompt = page.getByRole("region", { name: "Prompt" });
+    for (const text of shows) await expect(prompt.getByText(text)).toBeVisible();
+    for (const text of hides) await expect(prompt.getByText(text)).toHaveCount(0);
     await loaded;
     await writeCharacter(page, grid(page), "老");
     await expect(grid(page)).toHaveAttribute("data-char", "师");
@@ -288,6 +295,47 @@ test("a recording that won't load is silent, says so after a tap, and plays once
   // Chromium logs the deliberate 503s itself.
   expect(consoleErrors.filter((e) => !e.includes("503"))).toEqual([]);
   consoleErrors.length = 0;
+});
+
+test("saving an edit after a tap that failed shows that it was saved", async ({ page, db }) => {
+  await page.route(packUrl("老师", "lǎoshī"), (route) => route.fulfill({ body: Buffer.alloc(100_000) }));
+  await startReviews(page, db);
+  await write(page, "老师");
+  await speaker(page).click();
+  await expect(page.getByRole("status")).toHaveText("Couldn't play the word. Tap the speaker to try again.");
+  await result(page).getByRole("button", { name: "Edit English and note" }).click();
+  await page.getByLabel("English").fill("schoolteacher");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved the English and note of 老师");
+});
+
+test("a list of recordings that fails once and then loads gives the word its sound and its button", async ({
+  page,
+  db,
+  consoleErrors,
+}) => {
+  await listen(page);
+  await page.route("**/data/audio/index.json", (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await startReviews(page, db);
+  await write(page, "老师");
+  await expect.poll(async () => (await heard(page)).at(0)).toBe("老师 starts");
+  await expect(speaker(page)).toBeVisible();
+  expect(consoleErrors.filter((e) => !e.includes("503"))).toEqual([]);
+  consoleErrors.length = 0;
+});
+
+test("a browser that can't make sound at all still lets the learner study", async ({ page, db }) => {
+  await page.addInitScript(() => {
+    window.AudioContext = class {
+      constructor() {
+        throw new Error("no sound here");
+      }
+    } as unknown as typeof AudioContext;
+  });
+  await startReviews(page, db);
+  await write(page, "老师");
+  await good(page).click();
+  await expect(page.getByRole("status")).toHaveText("老师: Good");
 });
 
 test("a damaged recording is silent, and the word can still be graded", async ({ page, db }) => {

@@ -170,9 +170,9 @@ After milestone 1 is live, try it on the iPad before building milestone 2: wheth
 | 13 | Undo | Returning to a result screen doesn't autoplay | Claude |
 | 14 | Slow recording | Device voice after 1.5 s | Claude |
 | 15 | Silent switch | Respected | Claude |
-| 16 | One reading written two ways | 140 recorded HSK words differ between the HSK list and CC-CEDICT. Where they differ only by a neutral tone (小心 xiǎoxin / xiǎoxīn) it is one reading and both get the recording; where full tones differ (高涨) the word counts as ambiguous | Claude (building milestone 1) |
+| 16 | One reading written two ways | 140 recorded HSK words differ between the HSK list and CC-CEDICT. Where they differ only by a neutral tone (小心 xiǎoxin / xiǎoxīn) it is one reading and both get the recording; where full tones differ (高涨), or the neutral tone makes another word (用人 yòngren / yòngrén; 20 such words, listed by Claude in `scripts/lib/recordings.ts`), the word counts as ambiguous. This relaxes "never play that recording" for spelling differences | Claude (building milestone 1); **to be confirmed by the user** |
 | 17 | A recording that won't load, before the device voice exists | Autoplay is silent; after a tap the status line says "Couldn't play the word. Tap the speaker to try again." Milestone 2 replaces it with the device voice | Claude (building milestone 1) |
-| 18 | A slow recording, before the device voice exists | It plays when it arrives, if the word is still on its result screen; the 1.5 s limit comes with milestone 2 | Claude (building milestone 1) |
+| 18 | A slow recording, before the device voice exists | It plays when it arrives, if the word is still on its result screen; the 1.5 s limit comes with milestone 2, and must cover waiting for the device to allow sound (`ready` in `speaker.ts`), or a tap could show the playing icon forever | Claude (building milestone 1) |
 
 ## Open questions
 

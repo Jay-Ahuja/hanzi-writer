@@ -75,7 +75,7 @@ export async function heard(page: Page): Promise<string[]> {
 /**
  * For a test that goes offline: recordings aren't kept on the device yet (spec 02 milestone 2), so
  * fetching one fails there and Chromium logs it. The function returned checks that nothing but
- * recordings failed to load, then clears those logs; any other console error stays and fails the test.
+ * recordings failed to load since the call (make it once offline), then clears those logs; any other console error stays and fails the test.
  */
 export function onlyRecordingsMissing(page: Page, consoleErrors: string[]): () => void {
   const failed: string[] = [];

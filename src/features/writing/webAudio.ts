@@ -8,9 +8,16 @@ import { createSpeaker, type Sound } from "./speaker.ts";
  */
 let context: AudioContext | undefined;
 
-/** Let words play without a tap from now on. iOS allows it only when called while a tap is handled. */
+/**
+ * Let words play without a tap from now on. iOS allows it only when called while a tap is handled.
+ * Never throws: a browser without sound still lets the learner study, in silence.
+ */
 export function unlockSound(): void {
-  context ??= new AudioContext();
+  try {
+    context ??= new AudioContext();
+  } catch {
+    return;
+  }
   // Not running before the first unlock, and after iOS interrupts it (a call, the background).
   if (context.state !== "running") context.resume().catch(() => {});
 }

@@ -98,7 +98,10 @@ export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: stri
             audio.stop();
             void confirmGrade(state, grade);
           }}
-          onEditText={(text) => editCardText(state, text)}
+          onEditText={(text) => {
+            if (audio.failed) audio.stop(); // drops its message, so the status line shows this save
+            return editCardText(state, text);
+          }}
         />
       ) : (
         <WordWriting
