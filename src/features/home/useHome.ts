@@ -7,7 +7,7 @@ import { homeSummary, type HomeSummary } from "../../db/queue.ts";
 import { exportStatus } from "../../db/settings.ts";
 import { loadStats, type Stats } from "../../db/stats.ts";
 import { exportReminderDue } from "../../domain/settings.ts";
-import { hskLevelName } from "../../domain/hsk.ts";
+import { hskDeckId, hskLevelName } from "../../domain/hsk.ts";
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -29,6 +29,8 @@ export function useHome(db: HanziDb) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  /** The id of the HSK deck being added, while it is. */
+  const [adding, setAdding] = useState<string | null>(null);
   /** Set by the first action, so the notice the screen opened with stops showing. */
   const [acted, setActed] = useState(false);
   const running = useRef(false);
@@ -61,13 +63,19 @@ export function useHome(db: HanziDb) {
     };
   }, [reload]);
 
-  /** Run one deck action; resolves true when it succeeded. */
+  /** Run one deck action (`addingId`: the deck it adds); resolves true when it succeeded. */
   const run = useCallback(
-    async (label: string, failure: string, action: () => Promise<unknown>): Promise<boolean> => {
+    async (
+      label: string,
+      failure: string,
+      action: () => Promise<unknown>,
+      addingId: string | null = null,
+    ): Promise<boolean> => {
       if (running.current) return false;
       running.current = true;
       setActed(true);
       setBusy(label);
+      setAdding(addingId);
       setActionError(null);
       let ok = true;
       try {
@@ -77,7 +85,10 @@ export function useHome(db: HanziDb) {
         if (mounted.current) setActionError(`${failure} (${message(e)})`);
       } finally {
         running.current = false;
-        if (mounted.current) setBusy(null);
+        if (mounted.current) {
+          setBusy(null);
+          setAdding(null);
+        }
       }
       await reload();
       return ok;
@@ -87,8 +98,11 @@ export function useHome(db: HanziDb) {
 
   const addHskDeck = useCallback(
     (level: number, script: Script) =>
-      run(`Adding ${hskLevelName(level)}…`, `Couldn't add ${hskLevelName(level)}. Try again.`, async () =>
-        activateHskDeck(db, level, script, await loadHskWords(level)),
+      run(
+        `Adding ${hskLevelName(level)}…`,
+        `Couldn't add ${hskLevelName(level)}. Try again.`,
+        async () => activateHskDeck(db, level, script, await loadHskWords(level)),
+        hskDeckId(level, script),
       ),
     [db, run],
   );
@@ -112,6 +126,7 @@ export function useHome(db: HanziDb) {
     loadError,
     actionError,
     busy,
+    adding,
     acted,
     retry: reload,
     addHskDeck,

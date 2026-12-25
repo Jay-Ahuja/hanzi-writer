@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LEARN_AHEAD_MS } from "../domain/queue.ts";
 import { studyDay } from "../domain/studyDay.ts";
 import { createDb, newId, type HanziDb } from "./db.ts";
+import { addWords, deckWords } from "./decks.ts";
+import { activateHskDeck } from "./hsk.ts";
 import { homeSummary, loadDueQueue } from "./queue.ts";
 import { saveReview } from "./reviews.ts";
 import { SAMPLE_DECK_NAME, SAMPLE_WORDS, seed } from "./seed.ts";
@@ -126,6 +128,25 @@ describe("homeSummary", () => {
       ["Empty", 0],
       [SAMPLE_DECK_NAME, SAMPLE_WORDS.length],
     ]);
+  });
+
+  it("gives each custom deck's first word as its word list shows it, and none for an empty or HSK deck", async () => {
+    await seeded();
+    const sample = (await db.decks.toArray())[0];
+    await db.decks.add({ ...sample, id: "empty", name: "Empty" });
+    await activateHskDeck(db, 1, "simplified", [{ s: "爱", t: "愛", p: "ài", e: "to love" }], T0);
+    // Off, and with an older word added to it last: the list is oldest first.
+    await db.decks.add({ ...sample, id: "off", name: "Off", active: false });
+    const old = { script: "simplified" as const, pinyin: "chá", english: "tea", contextNote: "" };
+    await addWords(db, "off", [{ ...old, hanzi: "水", pinyin: "shuǐ", english: "water" }], T0);
+    await addWords(db, "off", [{ ...old, hanzi: "茶" }], new Date(T0.getTime() - 1000));
+    const first = Object.fromEntries((await homeSummary(db, LATER)).decks.map((d) => [d.id, d.firstWord]));
+    expect(first).toEqual({
+      [sample.id]: (await deckWords(db, sample.id))[0].card.hanzi,
+      empty: null,
+      off: "茶",
+      "hsk-1-simplified": null,
+    });
   });
 
   it("doesn't count a learning card that isn't due yet (no learn-ahead on home)", async () => {

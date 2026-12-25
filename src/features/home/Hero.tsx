@@ -7,7 +7,7 @@ import { useStrokes } from "../writing/useStrokes.ts";
 /**
  * The navy top of home: the app's name, the streak, and what to write now. The grid holds the
  * next new word, or nothing (`hanzi` null) when there is none to show. `action` is the one big
- * button.
+ * button and what goes with it, beside the word on a wide screen.
  */
 export function Hero({
   streak,
@@ -30,15 +30,17 @@ export function Hero({
         </h1>
         {streak > 0 && <span className="streak">{streak}-day streak</span>}
       </div>
-      <div className="hero-word">
-        <div className="hero-boxes" data-count={Math.min(chars.length, 4)}>
-          {chars.map((c, i) => (
-            <CharacterBox key={i} char={c} />
-          ))}
+      <div className="hero-main">
+        <div className="hero-word">
+          <div className="hero-boxes" data-count={Math.min(chars.length, 4)}>
+            {chars.map((c, i) => (
+              <CharacterBox key={i} char={c} />
+            ))}
+          </div>
+          <div className="hero-text">{children}</div>
         </div>
-        <div className="hero-text">{children}</div>
+        {action && <div className="hero-action">{action}</div>}
       </div>
-      {action}
     </header>
   );
 }

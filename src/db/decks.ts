@@ -84,7 +84,12 @@ export interface DeckWord {
   shared: boolean;
 }
 
-/** A deck's cards, oldest first (ties by hanzi), each saying whether another deck has it too. */
+/** A deck's word order: oldest first, ties by hanzi. */
+export function byAge(a: Card, b: Card): number {
+  return a.createdAt.getTime() - b.createdAt.getTime() || (a.hanzi < b.hanzi ? -1 : 1);
+}
+
+/** A deck's cards in order (`byAge`), each saying whether another deck has it too. */
 export async function deckWords(db: HanziDb, deckId: string): Promise<DeckWord[]> {
   return db.transaction("r", DECK_TABLES, async () => {
     await existingDeck(db, deckId);
@@ -95,9 +100,7 @@ export async function deckWords(db: HanziDb, deckId: string): Promise<DeckWord[]
         .filter((dc) => dc.deckId !== deckId)
         .map((dc) => dc.cardId),
     );
-    return cards
-      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.hanzi < b.hanzi ? -1 : 1))
-      .map((card) => ({ card, shared: shared.has(card.id) }));
+    return cards.sort(byAge).map((card) => ({ card, shared: shared.has(card.id) }));
   });
 }
 
