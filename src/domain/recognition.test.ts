@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
+import { hskCharacters } from "../../scripts/lib/precache.ts";
+import { HSK_LEVELS, type HskWord } from "./hsk.ts";
 import { createRecognizer, inkFromMedians, type Ink, type Point, type Recognizer } from "./recognition.ts";
 import { toleranceFor } from "./settings.ts";
 
@@ -14,6 +16,14 @@ const template = (char: string): Ink =>
   );
 
 const CHARS = "老师学生你好中国谢大太天夫犬人入八土士未末己已日目木本反友板极爱我们是不了在有这一二三十口田";
+const HSK = hskCharacters(
+  HSK_LEVELS.map(
+    (n) =>
+      JSON.parse(
+        readFileSync(resolve(import.meta.dirname, `../../public/data/hsk-${n}.json`), "utf8"),
+      ) as HskWord[],
+  ),
+);
 let recognizer: Recognizer;
 beforeAll(() => {
   recognizer = createRecognizer();
@@ -40,7 +50,7 @@ describe("inkFromMedians", () => {
 });
 
 describe("matches", () => {
-  it("accepts every character written with a wobbly hand, and not as the next character in the list", () => {
+  it("accepts every character written with a wobbly hand, and not as another character of the list", () => {
     const chars = [...CHARS];
     const refused = chars.filter((c, i) => !matches(written(c, 40, i + 1), c));
     const mistaken = chars.filter((c, i) => matches(written(c, 40, i + 1), chars[(i + 5) % chars.length]));
@@ -78,6 +88,26 @@ describe("matches", () => {
     expect(matches(written(wrote, 20), wanted)).toBe(false);
   });
 
+  it("among every HSK character, as in the app: refuses one with any one stroke missing, and accepts it whole", () => {
+    const everyHsk = createRecognizer();
+    for (const c of HSK) everyHsk.add(c, template(c));
+    const chars = [...CHARS].filter((c) => template(c).length > 2);
+    const ink = (c: string, i: number) => written(c, 20, i + 1);
+    const passed = chars.flatMap((c, i) =>
+      ink(c, i).flatMap((_, k) =>
+        everyHsk.matches(
+          ink(c, i).filter((_, j) => j !== k),
+          c,
+          normal,
+        )
+          ? [`${c} without ${k}`]
+          : [],
+      ),
+    );
+    expect(chars.filter((c, i) => !everyHsk.matches(ink(c, i), c, normal))).toEqual([]);
+    expect(passed).toEqual([]);
+  }, 30_000); // about 300 checks among 4,081 characters: a few seconds
+
   it("refuses a character with a whole part missing", () => {
     expect(matches(written("好").slice(0, 3), "好")).toBe(false); // only 女
     expect(matches(written("国").slice(0, 2), "国")).toBe(false);
@@ -90,7 +120,7 @@ describe("matches", () => {
   ])("refuses %s with stroke %i missing, though nothing else fits better", (char, missing) => {
     const ink = template(char).filter((_, i) => i !== missing);
     const { cost, bestOther } = recognizer.measure(ink, char);
-    expect(cost).toBeLessThan(Math.min(bestOther, normal.maxCost)); // only the gap refuses it
+    expect(cost).toBeLessThan(Math.min(bestOther, normal.maxCost)); // only the missing stroke refuses it
     expect(matches(ink, char)).toBe(false);
     expect(matches(template(char), char)).toBe(true);
   });
@@ -120,7 +150,7 @@ describe("matches", () => {
 
   it("a lenient match can be refused on strict", () => {
     const rough = CHARS.split("").flatMap((c, i) =>
-      [1, 2, 3].map((n) => [c, written(c, 230, i * 3 + n)] as const),
+      [1, 2, 3].map((n) => [c, written(c, 320, i * 3 + n)] as const),
     );
     const accepted = (s: "strict" | "normal" | "lenient") =>
       rough.filter(([c, ink]) => matches(ink, c, toleranceFor(s))).length;

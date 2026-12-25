@@ -373,6 +373,7 @@ test("a double tap on a clean result saves one review", async ({ page, db }) => 
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
+  await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
   await result(page).getByText("teacher", { exact: true }).dblclick();
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
   expect(await db.sessionLogs()).toHaveLength(1);

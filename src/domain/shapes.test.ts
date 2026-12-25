@@ -34,5 +34,5 @@ describe("toShape and fromShape", () => {
     });
     expect(sample.length).toBeGreaterThan(30);
     expect(wrong).toEqual([]);
-  });
+  }, 30_000); // it learns every HSK character: about 1 s, more on a busy machine
 });

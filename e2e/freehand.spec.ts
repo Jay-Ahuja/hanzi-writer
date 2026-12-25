@@ -165,6 +165,79 @@ test("only Reveal needs the character's own strokes: without them freehand writi
   consoleErrors.length = 0; // the browser logs the deliberate 503
 });
 
+test("a stroke still being drawn: Check and 'I wrote it right' wait for it, Reveal drops it, and the next grid can be written on", async ({
+  page,
+  db,
+}) => {
+  await db.seed({ reviews: true });
+  await startStudy(page);
+  await draw(page, medians("学"));
+  await expect(grid(page)).toHaveAttribute("data-ready", "true");
+  const hold = () => drawStroke(page, grid(page), medians("一")[0], { release: false });
+  await hold();
+  await button(page, "Check").press("Enter");
+  await expect(ink(page)).toHaveCount(medians("学").length + 1);
+  await expect(grid(page)).toHaveAttribute("data-mistakes", "0");
+  await page.mouse.up();
+  await button(page, "Check").press("Enter");
+  await expect(grid(page)).toHaveAttribute("data-mistakes", "1"); // the same key, once the pen is up
+  await hold();
+  await button(page, "I wrote it right").press("Enter");
+  await expect(grid(page)).toHaveAttribute("data-mistakes", "1");
+  await expect(slots(page)).toHaveText(["", ""]);
+
+  await button(page, "Reveal").press("Enter");
+  await expect(grid(page)).toHaveAttribute("data-step", "watch");
+  await expect(grid(page)).toHaveAttribute("data-mode", "freehand", { timeout: 15_000 });
+  await expect(ink(page)).toHaveCount(0);
+  await page.mouse.up();
+  await writeCharacter(page, grid(page), "老");
+  await expect(slots(page)).toHaveText(["老", ""]);
+});
+
+test("a touch the system takes away leaves no ink, and the next stroke draws", async ({ page, db }) => {
+  await db.seed({ reviews: true });
+  await startStudy(page);
+  const box = (await grid(page).boundingBox())!;
+  const at = (x: number) => [{ x: box.x + box.width * x, y: box.y + box.height / 2 }];
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (
+    type: "touchStart" | "touchMove" | "touchCancel" | "touchEnd",
+    touchPoints: { x: number; y: number }[],
+  ) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await touch("touchStart", at(0.2));
+  await touch("touchMove", at(0.5));
+  await expect(ink(page)).toHaveCount(1);
+  await touch("touchCancel", []);
+  await expect(ink(page)).toHaveCount(0);
+  await touch("touchStart", at(0.2));
+  await touch("touchMove", at(0.5));
+  await touch("touchEnd", []);
+  await expect(grid(page)).toHaveAttribute("data-strokes-done", "1");
+});
+
+test("with the keyboard, Check keeps the focus from one character to the next; a second tap on it doesn't grade the word", async ({
+  page,
+  db,
+}) => {
+  await db.seed({ reviews: true });
+  await startStudy(page);
+  await draw(page, medians("老"));
+  await button(page, "Check").press("Enter");
+  await expect(slots(page)).toHaveText(["老", ""]);
+  await expect(button(page, "Check")).toBeFocused();
+  await draw(page, medians("师"));
+  await button(page, "Check").click();
+  const result = page.getByRole("region", { name: "Result" });
+  await expect(result).toBeVisible();
+  await page.mouse.click(5, 5); // too soon to be meant for this screen
+  await expect(page.getByText("Tap anywhere to continue")).toBeVisible();
+  await expect(result).toBeVisible();
+  expect(await db.sessionLogs()).toEqual([]);
+  await page.mouse.click(5, 5);
+  await expect(page.getByRole("status")).toHaveText("老师: Good");
+});
+
 test("a new word is still watched and traced first, then written freehand", async ({ page, db }) => {
   await db.seed();
   await page.goto("/");

@@ -25,9 +25,9 @@ export function leniencyFor(strictness: Strictness): number {
  */
 export function toleranceFor(strictness: Strictness): Tolerance {
   return {
-    strict: { margin: 1, maxCost: 0.62, maxGap: 0.17 },
-    normal: { margin: 1.1, maxCost: 0.65, maxGap: 0.2 },
-    lenient: { margin: 1.2, maxCost: 0.66, maxGap: 0.25 },
+    strict: { margin: 1, maxCost: 0.62, maxGapRatio: 2 },
+    normal: { margin: 1.1, maxCost: 0.65, maxGapRatio: 2.5 },
+    lenient: { margin: 1.2, maxCost: 0.66, maxGapRatio: 3 },
   }[strictness];
 }
 

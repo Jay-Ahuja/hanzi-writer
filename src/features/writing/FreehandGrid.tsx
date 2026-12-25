@@ -52,6 +52,10 @@ export function FreehandGrid({ char, size, tolerance, label, onComplete, onLoadE
     latestOnComplete.current = onComplete;
   });
   useEffect(() => () => clearTimeout(finished.current), []);
+  // The last character's Check, or the last word's grade, took the focus with it when it went.
+  useEffect(() => {
+    if (document.activeElement === document.body) checkRef.current?.focus({ preventScroll: true });
+  }, []);
 
   /** Resolves true once loaded. A load that finishes after this character is gone changes nothing. */
   const load = useCallback(
@@ -107,6 +111,7 @@ export function FreehandGrid({ char, size, tolerance, label, onComplete, onLoadE
 
   function reveal() {
     if (!writing) return;
+    pen.cancel(); // the grid goes, and with it the end of a stroke still being drawn
     change([]);
     setHinted(true);
     setPhase("revealing");

@@ -57,5 +57,12 @@ export function usePen(enabled: boolean, onStroke: (stroke: Point[]) => void) {
     },
   };
 
-  return { handlers, /** The stroke being drawn, or null. */ stroke, isDown: () => active.current !== null };
+  return {
+    handlers,
+    /** The stroke being drawn, or null. */
+    stroke,
+    isDown: () => active.current !== null,
+    /** Drop the stroke being drawn. Call it before the element goes, since its pointer up won't arrive. */
+    cancel: drop,
+  };
 }

@@ -32,7 +32,7 @@ export default defineConfig({
       manifest: {
         name: "Hanzi Writer",
         short_name: "Hanzi Writer",
-        description: "Write Chinese words stroke by stroke, with spaced repetition.",
+        description: "Write Chinese words by hand, with spaced repetition.",
         display: "standalone",
         start_url: "/",
         background_color: "#ffffff",

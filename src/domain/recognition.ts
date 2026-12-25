@@ -9,15 +9,22 @@ export interface Tolerance {
   margin: number;
   /** The highest cost accepted at all: a scribble is nearest to something, but not near it. */
   maxCost: number;
-  /** How far any one of the character's strokes may be from the ink, on average (a missing stroke). */
-  maxGap: number;
+  /**
+   * With fewer strokes than the character has: how many times further from the ink its
+   * worst-covered stroke may be than a typical one. Joined strokes are covered; a missing one isn't.
+   */
+  maxGapRatio: number;
 }
 
 /** What `matches` decides on, for tuning. Costs are 0 for a perfect match. */
 export interface Measure {
   cost: number;
   bestOther: number;
+  /** Average distance from the ink of the character's worst-covered stroke, and of its middling one. */
   gap: number;
+  typicalGap: number;
+  /** The ink has fewer strokes than the character: some are joined, or missing. */
+  fewerStrokes: boolean;
 }
 
 export interface Recognizer {
@@ -37,7 +44,7 @@ export interface Recognizer {
 // 3. point cloud: how far each point is from the nearest one running the same way, both ways round.
 //    Stroke order doesn't matter to it.
 // A character's cost is 3 plus PATH_WEIGHT × 2. The ink is accepted if no other character fits
-// clearly better, and it is close enough in itself.
+// clearly better, it is close enough in itself, and none of the character's strokes is missing.
 
 const CELLS = 8;
 const DIRECTIONS = 8;
@@ -54,6 +61,8 @@ const PEN_COST = 0.08;
 /** What running the opposite way costs, as a squared distance (half of it at right angles). */
 const TURN_COST = 0.06;
 const CLOUD_STEP = 0.06;
+/** A gap this small never means a missing stroke, however well the rest is covered. */
+const SMALL_GAP = 0.07;
 
 /** Make Me a Hanzi medians (y up, 900 at the top) as ink. */
 export function inkFromMedians(medians: Ink): Ink {
@@ -95,7 +104,15 @@ export function createRecognizer(): Recognizer {
     const target = templates.get(char);
     if (!target) throw new Error(`The recognizer doesn't know ${char}`);
     const strokes = raw.filter((s) => s.length > 0);
-    if (strokes.length === 0) return { cost: Infinity, bestOther: Infinity, gap: Infinity };
+    if (strokes.length === 0) {
+      return {
+        cost: Infinity,
+        bestOther: Infinity,
+        gap: Infinity,
+        typicalGap: Infinity,
+        fewerStrokes: true,
+      };
+    }
 
     const ink = toUnitSquare(strokes);
     const map = directionMap(ink);
@@ -116,7 +133,12 @@ export function createRecognizer(): Recognizer {
     ]);
     let bestOther = Infinity;
     for (const { t, pathCost } of finalists) bestOther = Math.min(bestOther, cost(t, pathCost));
-    return { cost: cost(target), bestOther, gap: widestGap(cloudOf(target), cloud) };
+    return {
+      cost: cost(target),
+      bestOther,
+      ...strokeGaps(cloudOf(target), cloud),
+      fewerStrokes: strokes.length < target.ink.length,
+    };
   }
 
   return {
@@ -126,9 +148,10 @@ export function createRecognizer(): Recognizer {
     },
     has: (char) => templates.has(char),
     measure,
-    matches(ink, char, { margin, maxCost, maxGap }) {
+    matches(ink, char, { margin, maxCost, maxGapRatio }) {
       const m = measure(ink, char);
-      return m.cost <= maxCost && m.cost <= m.bestOther * margin && m.gap <= maxGap;
+      if (m.cost > maxCost || m.cost > m.bestOther * margin) return false;
+      return !m.fewerStrokes || m.gap <= Math.max(SMALL_GAP, m.typicalGap * maxGapRatio);
     },
   };
 }
@@ -345,19 +368,27 @@ function nearest(from: Cloud, to: Cloud): Nearest {
   return { average: total / weights, worst, index };
 }
 
-/** Distance between ink and a character both ways, after nudging the ink's place and size onto it. */
-function matchClouds(ink: Cloud, target: Cloud): number {
-  let sx = 1;
-  let ox = 0;
-  let sy = 1;
-  let oy = 0;
+/** The ink nudged in place and size onto a character. */
+function moveOnto(ink: Cloud, target: Cloud): Cloud {
   let moved = ink;
   for (let round = 0; round < 2; round++) {
     const { index } = nearest(moved, target);
-    [sx, ox] = fit(ink.x, index.map((j) => target.x[j])); // prettier-ignore
-    [sy, oy] = fit(ink.y, index.map((j) => target.y[j])); // prettier-ignore
+    const [sx, ox] = fit(
+      ink.x,
+      index.map((j) => target.x[j]),
+    );
+    const [sy, oy] = fit(
+      ink.y,
+      index.map((j) => target.y[j]),
+    );
     moved = { ...ink, x: ink.x.map((x) => x * sx + ox), y: ink.y.map((y) => y * sy + oy) };
   }
+  return moved;
+}
+
+/** Distance between ink and a character both ways, once moved onto it. */
+function matchClouds(ink: Cloud, target: Cloud): number {
+  const moved = moveOnto(ink, target);
   const there = nearest(moved, target);
   const back = nearest(target, moved);
   return there.average + back.average + 0.1 * there.worst + 0.2 * back.worst;
@@ -380,10 +411,12 @@ function fit(from: number[], to: number[]): [number, number] {
 }
 
 /**
- * The average distance from the ink of the character's worst-covered stroke. Which way the ink runs
- * counts half as much as elsewhere, and not which end it started from.
+ * How far the character's strokes are from the ink, once moved onto it: the worst-covered stroke
+ * and the middling one. Which way the ink runs counts half as much as elsewhere, and not which end
+ * it started from.
  */
-function widestGap(target: Cloud, ink: Cloud): number {
+function strokeGaps(target: Cloud, raw: Cloud): { gap: number; typicalGap: number } {
+  const ink = moveOnto(raw, target);
   const sums = new Float64Array(target.strokes);
   const counts = new Float64Array(target.strokes);
   for (let i = 0; i < target.x.length; i++) {
@@ -397,7 +430,6 @@ function widestGap(target: Cloud, ink: Cloud): number {
     sums[target.stroke[i]] += Math.sqrt(best);
     counts[target.stroke[i]]++;
   }
-  let widest = 0;
-  for (let k = 0; k < target.strokes; k++) widest = Math.max(widest, sums[k] / counts[k]);
-  return widest;
+  const gaps = [...sums].map((sum, k) => sum / counts[k]).sort((a, b) => a - b);
+  return { gap: gaps[gaps.length - 1], typicalGap: gaps[Math.floor((gaps.length - 1) / 2)] };
 }
