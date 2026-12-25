@@ -230,6 +230,12 @@ button.primary {
   -webkit-touch-callout: none;
 }
 
+/* While writing (the prompt is on screen), a stroke that misses the grid selects no text around it. */
+.study:has(> .prompt) {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .grid-lines,
 .grid-writer {
   position: absolute;

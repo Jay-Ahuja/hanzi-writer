@@ -22,7 +22,7 @@ All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27), live. On th
 ## Blockers / known bugs
 
 - **Waiting on the user, on the real iPad or iPhone at the live address:** install the app (home's reminder should disappear), try it offline after a minute or two, export a backup and import it again. Writing with a finger or Pencil already works (2026-12-23); the rest is **unverified** in Safari.
-- **Freehand on a real iPad is unverified:** how often correct writing is refused, and whether a resting palm is ignored with the Pencil. Limits: `toleranceFor` in `src/domain/settings.ts`. Known: in quick writing a missing stroke passes about one time in four, about 5% of look-alikes pass (己/已, 未/末), and stroke order isn't checked.
+- **Freehand on a real iPad is unverified:** how often correct writing is refused, and whether a resting palm is ignored with the Pencil. Limits: `toleranceFor` in `src/domain/settings.ts`. Known: in quick writing a missing stroke passes about one time in four, about 5% of look-alikes pass (己/已, 未/末), and stroke order isn't checked. Quick strokes selecting text on the iPad (reported 2026-12-24) is fixed in the code; check it there again.
 - **Decisions waiting on the user:**
 
   1. practising a weak **traditional** character can be ambiguous: 31 groups share meaning and pinyin (後/后, 麵/面). Show a studied word with the character blanked out? (spec #73)
@@ -52,4 +52,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-24, `feat/freehand-writing` (not deployed): `npm run check` passed (417/417 unit tests, no warnings); `npm run e2e -- --repeat-each=2` 328 passed, 2 skipped (one test, twice; it needs the real host). `main` (7d96d20) is live and unchanged.
+2026-12-24, `feat/freehand-writing` (not deployed): `npm run check` passed (417/417 unit tests, no warnings); `npm run e2e -- --repeat-each=2` 332 passed, 2 skipped (one test, twice; it needs the real host). `main` (7d96d20) is live and unchanged.

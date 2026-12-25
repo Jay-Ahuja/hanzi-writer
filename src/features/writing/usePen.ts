@@ -7,6 +7,24 @@ interface Active {
   points: Point[];
 }
 
+const prevent = (e: Event) => e.preventDefault();
+
+/**
+ * Keeps touches on the element from the browser's own gestures; pointer events still arrive. In
+ * Safari on an iPad two quick strokes are otherwise a double tap, which selects the nearest text on
+ * the page and takes the stroke away; `touch-action` and `user-select` on the element don't stop
+ * that. Added by hand because React's touch listeners are passive and can't cancel.
+ */
+function keepTouches(element: Element | null) {
+  if (!element) return;
+  element.addEventListener("touchstart", prevent, { passive: false });
+  element.addEventListener("touchmove", prevent, { passive: false });
+  return () => {
+    element.removeEventListener("touchstart", prevent);
+    element.removeEventListener("touchmove", prevent);
+  };
+}
+
 /**
  * Strokes drawn on an element with a pen, finger or mouse: one at a time, from pointer down to up.
  * A pen beats a resting palm: it takes over from a touch already drawing, and once a pen has been
@@ -58,6 +76,8 @@ export function usePen(enabled: boolean, onStroke: (stroke: Point[]) => void) {
   };
 
   return {
+    /** Put both on the element that is drawn on. */
+    ref: keepTouches,
     handlers,
     /** The stroke being drawn, or null. */
     stroke,

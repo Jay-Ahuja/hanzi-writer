@@ -150,6 +150,7 @@ export function FreehandGrid({ char, size, tolerance, label, onComplete, onLoadE
           data-hinted={hinted}
           role="img"
           aria-label={label}
+          ref={pen.ref}
           {...pen.handlers}
         >
           <GridLines />

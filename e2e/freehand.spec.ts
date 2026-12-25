@@ -216,6 +216,83 @@ test("a touch the system takes away leaves no ink, and the next stroke draws", a
   await expect(grid(page)).toHaveAttribute("data-strokes-done", "1");
 });
 
+// Reported on a real iPad: quick strokes one after the other counted as a double tap, and Safari
+// selected text on the page instead of drawing. Chromium has no such gesture, so this checks what
+// turns it off in Safari: the page cancelling the touch.
+test("touches on the grid are kept from the browser's own gestures, touches on the buttons are not", async ({
+  page,
+  db,
+}) => {
+  await db.seed({ reviews: true });
+  await startStudy(page);
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seen });
+    for (const type of ["touchstart", "touchmove"]) {
+      window.addEventListener(type, (e) => seen.push(`${type} ${e.defaultPrevented ? "kept" : "browser"}`));
+    }
+  });
+  const seen = () => page.evaluate(() => (window as unknown as { seen: string[] }).seen.splice(0));
+  const cdp = await page.context().newCDPSession(page);
+  const swipeDown = async (target: ReturnType<typeof grid>) => {
+    const box = (await target.boundingBox())!;
+    const at = (y: number) => [{ x: box.x + box.width / 2, y: box.y + box.height * y }];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0.2) });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(0.8) });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  for (const strokes of ["1", "2", "3"]) {
+    await swipeDown(grid(page));
+    await expect(grid(page)).toHaveAttribute("data-strokes-done", strokes);
+    const events = await seen();
+    expect(events).toContain("touchstart kept");
+    expect(events.filter((e) => e.endsWith("browser"))).toEqual([]);
+  }
+  // A cancelled touch never becomes a click, so the buttons' touches must stay the browser's.
+  await swipeDown(button(page, "Erase last"));
+  expect(await seen()).toContain("touchstart browser");
+  // The grid that comes after Reveal is a new element.
+  await button(page, "Reveal").click();
+  await expect(grid(page)).toHaveAttribute("data-step", "watch");
+  await expect(grid(page)).toHaveAttribute("data-mode", "freehand", { timeout: 15_000 });
+  await swipeDown(grid(page));
+  await expect(grid(page)).toHaveAttribute("data-strokes-done", "1");
+  expect(await seen()).toContain("touchstart kept");
+});
+
+test("a stroke that starts above the grid selects no text while writing, in Study and practice; the result's text can be selected", async ({
+  page,
+  db,
+}) => {
+  await db.seed({ reviews: true, slips: { 老师: [1, 0] } });
+  const selected = () => page.evaluate(() => window.getSelection()!.toString().trim());
+  /** Drag down from the start of the heading, as a stroke that misses the grid does. */
+  const dragFromHeading = async () => {
+    const box = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+    await page.mouse.move(box.x + 1, box.y + 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width - 2, box.y + box.height + 30, { steps: 5 });
+    await page.mouse.up();
+  };
+  await page.goto("/");
+  await button(page, "Weak characters").click();
+  await button(page, "Practise").click();
+  await expect(grid(page)).toHaveAttribute("data-mode", "freehand");
+  await dragFromHeading();
+  expect(await selected()).toBe("");
+  await button(page, "Leave practice").click();
+
+  await startStudy(page);
+  await dragFromHeading();
+  expect(await selected()).toBe("");
+  await writeCharacter(page, grid(page), "老");
+  await writeCharacter(page, grid(page), "师");
+  const result = page.getByRole("region", { name: "Result" });
+  await expect(result).toBeVisible();
+  await result.getByText("老师", { exact: true }).first().selectText();
+  expect(await selected()).toBe("老师");
+});
+
 test("with the keyboard, Check keeps the focus from one character to the next; a second tap on it doesn't grade the word", async ({
   page,
   db,
