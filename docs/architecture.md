@@ -179,6 +179,9 @@ True today, will break later. /handoff raises these when the next step crosses o
 - Saving pasted words requires the text on screen to equal the text last looked up (`usePasteDrafts`), so the words saved are always the words shown.
 - New-deck and edit-deck screens hold their state in memory; leaving them (or a reload) drops pasted words and unsaved edits. Breaks at: long paste sessions on a phone that evicts the page.
 - Session progress (`src/domain/session.ts`: position, summary, Undo's bookkeeping) is in memory only and restarts from zero on remount or reload. Breaks at: the spec's "device sleeps mid-session, resumes from the current word" if iOS evicts the page.
+- **Unverified (audio, spec 02, not built yet):** iOS keeps sound unlocked for a whole session after the tap that starts it, for recordings and the device voice, in the installed app. Breaks at: the first try on a real iPad after milestone 1; autoplay may then need a tap.
+- **Unverified (audio, spec 02, not built yet):** the device voice on the owner's iPad speaks Mandarin; the app can't detect one that reads Mandarin as Cantonese. Breaks at: milestone 2 on a real device.
+- The static site has about 9,700 files and Cloudflare's free plan allows 20,000 per version, so audio clips go in packs (spec 02 #11). Breaks at: shipping many thousands of files one by one.
 
 ## Decisions
 

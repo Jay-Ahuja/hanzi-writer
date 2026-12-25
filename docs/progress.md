@@ -12,13 +12,13 @@ All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27), and freehan
 - **Prompts:** English (with a context note for every HSK word, written in Claude chats via `npm run data:notes`) and/or pinyin; English and note editable on the result screen and a deck's word list.
 - **Milestone 7:** **Settings** (stroke strictness → Hanzi Writer leniency 0.7 / 1 / 1.5; **Export backup**; **Import a backup**, checked by `parseBackup`, confirmed, then every table replaced in one transaction). Home reminds to install the app and to back up. Dark theme follows the system. Offline PWA: app, HSK lists, character table and the 4,081 HSK characters' strokes (in 128 packs, spec #77) precached; CC-CEDICT and other strokes cached on first use.
 - **Milestone 8:** **Weak characters** (mistakes and hints per character in the last 30 days, with ungraded **Practise**) and **Stats** (reviews today, streak, grades you changed, words learned per deck, 7 days of due reviews), both opened from the bottom of home. Schema v6 (character stats, filled from existing reviews) and backup format 2 (format 1 still imports). A tab running an older version stops saving once another tab upgrades the database, and offers Reload.
-- **New look (2026-12-24, on branch `t3/redesign-writing-practice-ui`, pull request #3, not merged):** made for Columbia students (spec #83): navy and light blue, home opens on the next new word, white writing paper under a navy header, a session ends on the characters written. It replaced a Duolingo-style version on the same branch (#82).
+- **New look (2026-12-24, pull request #3, merged):** made for Columbia students (spec #83): navy and light blue, home opens on the next new word, white writing paper under a navy header, a session ends on the characters written. It replaced a Duolingo-style version on the same branch (#82).
 - **Live** since 2026-12-24 at https://hanzi-writer.jay-ahuja-apps.workers.dev: Cloudflare Workers static assets (`wrangler.jsonc`, spec #76). Every merge into `main` deploys. HSK strokes download as 128 packs (spec #77), so offline is ready in 4–24 s on a desktop connection. **About** (from Settings) credits data and libraries (AC27).
 - **Try it:** `npm run dev`, open `/?seed`, reload `/`, press **Start writing**. Offline: `npm run build && npm run preview`, load once, turn the network off in DevTools, reload.
 
 ## In progress
 
-The new look, with freehand writing built in, waits for the user's review and OK to merge (merging deploys). Work goes on a branch and through a pull request; merging needs the user's OK (docs/guardrails.md).
+Nothing half-built. Audio pronunciation is specified, not started (Next step). Work goes on a branch and through a pull request; merging needs the user's OK (docs/guardrails.md).
 
 ## Blockers / known bugs
 
@@ -36,9 +36,15 @@ The new look, with freehand writing built in, waits for the user's review and OK
 
 ## Next step
 
-Merge pull request #3, the new look (merging deploys: needs approval and green CI). If freehand writing refuses correct writing or accepts wrong characters: `/debug <what you wrote and what happened>`.
+Audio pronunciation is specified and approved (`docs/specs/02-audio.md`, AC33–AC45), nothing built yet. Type:
 
-After it is merged, type: `/retro`
+`/build docs/specs/02-audio.md milestone 1`
+
+After milestone 1 is live, try it on the iPad before milestone 2: whether iOS lets sound start by itself is the biggest unknown.
+
+If freehand writing refuses correct writing or accepts wrong characters: `/debug <what you wrote and what happened>`.
+
+Also due: `/retro`
 
 It covers milestone 8, `/polish`, `/deploy`, freehand writing and the new look, all since the last one. Then `/architecture-review` is due (last one after milestone 6).
 

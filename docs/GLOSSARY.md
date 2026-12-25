@@ -39,3 +39,6 @@ One meaning per term. Code, UI copy, tests and docs all use these words. The gri
 | Script         | Simplified or traditional                                                                                                                        | "variant"                            |
 | Strictness     | How closely writing must match the character to be accepted: strict, normal or lenient (a setting)                                               | "tolerance", "difficulty" in UI      |
 | Backup         | One file with all decks, cards, reviews, character stats and settings; exporting writes it, importing replaces all data with it                  | "sync", "save file"                  |
+| Recording      | A native speaker's clip of a word or syllable, from audio-cmn                                                                                    | "sound file", "audio" alone          |
+| Device voice   | The device's own computer voice, used for a word without a recording                                                                             | "TTS", "robot voice" in UI copy      |
+| Autoplay       | Saying a word without a tap; "Say words automatically" in Settings                                                                               | —                                    |

@@ -35,7 +35,7 @@ A personal, offline-first web app (PWA) for practising handwritten Chinese with 
 **Non-goals / later**
 
 - Accounts, cloud sync, merging progress between devices.
-- Audio pronunciation.
+- Audio pronunciation (now specified in docs/specs/02-audio.md, approved 2026-12-25).
 - Reading/listening/tone cards; anything other than writing.
 - HSK 2.0 lists; dictionary search by English/pinyin when adding words.
 - Scheduling individual characters; rich statistics (graphs, heatmaps).

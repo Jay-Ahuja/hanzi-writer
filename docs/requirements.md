@@ -1,15 +1,16 @@
 # Requirements
 
-Status: from docs/specs/01-handwriting-srs.md (approved 2026-12-10). The spec holds the detail.
+Status: from docs/specs/01-handwriting-srs.md (approved 2026-12-10) and docs/specs/02-audio.md (approved 2026-12-25, AC33–AC45). The specs hold the detail.
 
 ## Goals
 
 - Daily handwriting practice for one learner: write words by hand (freehand, or stroke by stroke) from an English/pinyin prompt, graded automatically, scheduled with FSRS.
 - Success: used most days for 3 weeks; a 50-word session under 10 minutes; under 1 in 20 grades overridden.
+- Hear each studied word, without extra taps or slower sessions (spec 02).
 
 ## Non-goals
 
-- Accounts, cloud sync, audio, non-writing card types, HSK 2.0, rich stats, native apps, multiple users.
+- Accounts, cloud sync, audio beyond spec 02 (the result screen and new-word intro), non-writing card types, HSK 2.0, rich stats, native apps, multiple users.
 
 ## Acceptance criteria
 
@@ -45,3 +46,16 @@ Status: from docs/specs/01-handwriting-srs.md (approved 2026-12-10). The spec ho
 - [x] AC30: "I wrote it right" accepts refused ink and takes back the mistake it counted. [e2e]
 - [x] AC31: In freehand mode Reveal plays the strokes, then a blank grid follows, and the word proposes Again. [e2e]
 - [x] AC32: The writing mode setting is saved, exported and imported, and applies to Study and practice; freehand is the default. [unit + e2e]
+- [ ] AC33: Finishing a word that has a recording plays that recording once on the result screen, with no tap. [e2e]
+- [ ] AC34: The speaker button on the result screen plays the word again, and tapping it doesn't grade or continue. [e2e]
+- [ ] AC35: In a review, nothing plays and no speaker button shows before the result screen, in every prompt mode. [e2e]
+- [ ] AC36: Grading, tapping to continue or leaving stops the sound; a recording that loads late is never played over another word. [unit + e2e]
+- [ ] AC37: A card gets a recording only for its own reading: 长 cháng and 长 zhǎng get different clips, a traditional card gets its simplified form's clip, and an unchecked ambiguous word gets none. [unit]
+- [ ] AC38: With no recording, a failed load, or one not ready in 1.5 s, the device voice says the word, using a Mandarin voice and never a Cantonese one. [unit + e2e]
+- [ ] AC39: With no recording and no Mandarin voice, autoplay is silent, the speaker button explains why, and the word can still be graded. [e2e]
+- [ ] AC40: A recording heard once plays again with the network off; one never fetched uses the device voice. [e2e]
+- [ ] AC41: A new word is said once when it appears, not again for later steps or characters, and its speaker button works in every step. [e2e]
+- [ ] AC42: With "Say words automatically" off, nothing plays by itself in the intro or on the result screen, and speaker buttons still work; the choice survives a reload. [e2e]
+- [ ] AC43: Autoplay is exported and imported; a backup without it imports as On. [unit]
+- [ ] AC44: About credits audio-cmn and its speakers, with its licence and links. [e2e]
+- [ ] AC45: The speaker button doesn't shrink the writing grid or push it off a 375×667 screen. [e2e]
