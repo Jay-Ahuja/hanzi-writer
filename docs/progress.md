@@ -19,7 +19,7 @@ All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27), and freehan
 
 ## In progress
 
-Audio pronunciation (`docs/specs/02-audio.md`): milestone 1 is built on `t3/research-prioritize-app-features`, waiting for its pull request; milestones 2 and 3 are not started. Work goes on a branch and through a pull request; merging needs the user's OK (docs/guardrails.md).
+Audio pronunciation (`docs/specs/02-audio.md`): milestone 1 is in pull request #6 (`t3/research-prioritize-app-features`), waiting for the user to merge; milestones 2 and 3 are not started. Work goes on a branch and through a pull request; merging needs the user's OK (docs/guardrails.md).
 
 ## Blockers / known bugs
 
@@ -38,7 +38,7 @@ Audio pronunciation (`docs/specs/02-audio.md`): milestone 1 is built on `t3/rese
 
 ## Next step
 
-1. Push the branch, open its pull request and merge it with the user's OK (it adds 36 MB to the repository, for good).
+1. Merge pull request #6 with the user's OK, once its `check` job passes (it adds 36 MB to the repository, for good).
 2. On the iPad, at the live address: study a few words. Is each one said on its result screen without a tap? Does the silent switch mute it? Does it still work after switching apps and coming back?
 3. If sound works there, type `/build docs/specs/02-audio.md milestone 2` (device voice, characters with several readings, offline). If not, `/debug <what happened>` first: milestone 2 builds on it.
 
