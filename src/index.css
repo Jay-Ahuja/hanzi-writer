@@ -63,6 +63,10 @@
   --danger-fill: #b3201f;
   --right: #228848;
   --grid-line: #8ebfe8;
+  --picked: #ffffff; /* the pressed half of a two-way switch */
+  --picked-fg: #003087;
+  --plank: #b9d9eb;
+  --plank-edge: #8ebfe8;
   /* Tone colours (spec): 1 red, 2 green, 3 blue, 4 purple, neutral grey. */
   --tone-1: #c62828;
   --tone-2: #2e7d32;
@@ -102,6 +106,10 @@
     --danger: #ff8a8a;
     --right: #5cc66a;
     --grid-line: #35537a;
+    --picked: #3b5a82;
+    --picked-fg: #ffffff;
+    --plank: #35537a;
+    --plank-edge: #25364f;
     --tone-1: #ff7a7a;
     --tone-2: #5cc66a;
     --tone-3: #6aa9ff;
@@ -372,7 +380,8 @@ button.row-button,
   color: var(--muted);
 }
 
-.app > .notice {
+.app > .notice,
+.errors {
   margin-top: 0.75rem;
 }
 
@@ -564,6 +573,14 @@ button.tab[aria-current="page"] {
 
 /* ---- Home ---- */
 
+/* The library's band runs down to the end of the page. */
+.app.home {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding-bottom: 0;
+}
+
 .hero {
   padding-block: 1.25rem;
 }
@@ -594,6 +611,19 @@ button.tab[aria-current="page"] {
   margin: 1.1rem 0 1.25rem;
 }
 
+/* With no button below it, the band's own padding is enough. */
+.hero-word:last-child {
+  margin-bottom: 0;
+}
+
+.app.home > button {
+  align-self: flex-start;
+}
+
+.hero-action:has(.today) {
+  margin-bottom: -0.35rem;
+}
+
 .hero-boxes {
   --box: 10.5rem;
   display: flex;
@@ -601,7 +631,7 @@ button.tab[aria-current="page"] {
   max-width: 100%;
 }
 .hero-boxes[data-count="2"] {
-  --box: 8.5rem;
+  --box: 6.5rem;
 }
 .hero-boxes[data-count="3"] {
   --box: 6.75rem;
@@ -621,7 +651,7 @@ button.tab[aria-current="page"] {
 }
 
 .hero-text {
-  flex: 1 1 8.5rem;
+  flex: 1 1 6rem;
   min-width: 0;
 }
 
@@ -664,24 +694,14 @@ button.tab[aria-current="page"] {
 
 .today {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.5rem;
   list-style: none;
-  margin: 0;
+  margin: 0.9rem 0 0;
   padding: 0;
-  border-bottom: 1px solid var(--line);
 }
 
-.today > li {
-  flex: 1;
-  padding: 0.85rem 0;
-  color: var(--muted);
-}
-
-.today > li + li {
-  padding-left: 1.25rem;
-  border-left: 1px solid var(--line);
-}
-
-.today strong,
 .weak-count strong {
   font-family: var(--serif);
   font-size: 2rem;
@@ -701,21 +721,469 @@ button.tab[aria-current="page"] {
   margin: 0;
 }
 
-.add-hsk p,
-.add-own p {
-  margin: 0 0 0.75rem;
+/* ---- Books: a deck is a cover, on home's grid or on the library's shelf ---- */
+
+/* Two to a row on a phone. The items of .decks are laid out on this grid, not on their own, so
+   "New deck" follows the last deck, and a deck's options open across the page below its row while
+   the deck beside it keeps its place (dense). */
+.deck-grid {
+  --cover-height: 12.9rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  gap: 1.5rem 1.1rem;
+  margin-top: 0.6rem;
+}
+
+.deck-grid > .decks,
+.deck-grid > .decks > li {
+  display: contents;
+}
+
+.deck-grid .deck {
+  min-width: 0;
+}
+
+button.book {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 4px 10px 10px 4px;
+  color: inherit;
+  text-align: left;
+}
+
+.cover {
+  /* A custom deck's book; the HSK levels below go from light to dark blue. */
+  --cover: #ffffff;
+  --ink: var(--navy);
+  --mark: var(--columbia);
+  --rim: #8ebfe8;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  min-height: var(--cover-height);
+  padding: 0.85rem 0.6rem 0.7rem 1.35rem;
+  border: 1.5px solid var(--rim);
+  border-radius: 4px 10px 10px 4px;
+  background: var(--cover);
+  color: var(--ink);
+}
+
+/* The spine. */
+.cover::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0.55rem;
+  border-radius: 2.5px 0 0 2.5px;
+  background: rgb(0 20 70 / 0.15);
+}
+
+.cover[data-level] {
+  --ink: #ffffff;
+  --rim: var(--cover);
+}
+.cover[data-level="1"] {
+  --cover: #b9d9eb;
+  --ink: var(--navy);
+  --mark: #8fc0e2;
+}
+.cover[data-level="2"] {
+  --cover: #6cace4;
+  --ink: var(--navy);
+  --mark: #3f86c6;
+}
+.cover[data-level="3"] {
+  --cover: #3874b4;
+  --mark: #8dbbe6;
+}
+.cover[data-level="4"] {
+  --cover: #1d4f91;
+  --mark: #5f95d3;
+}
+.cover[data-level="5"] {
+  --cover: #10408c;
+  --mark: #4a7fc6;
+}
+.cover[data-level="6"] {
+  --cover: #003087;
+  --mark: #3c6cba;
+}
+.cover[data-level="7"] {
+  --cover: #001f5c;
+  --mark: #3a62a8;
+}
+
+/* The character runs off the corner of the book. */
+.cover-glyph {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 2.5px 8.5px 8.5px 2.5px;
+  color: var(--mark);
+}
+
+.cover-glyph .glyph {
+  position: absolute;
+  right: -0.9rem;
+  bottom: -0.9rem;
+  width: auto;
+  height: 76%;
+  aspect-ratio: 1;
+}
+
+.cover-title {
+  position: relative;
+  max-width: 100%;
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+
+.cover-title > strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-family: var(--serif);
+  font-size: 1.7rem;
+  line-height: 1.1;
+}
+
+.cover-badge,
+.cover-add {
+  position: relative;
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--navy);
+}
+
+.cover-badge {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.95rem;
+  outline: 1px solid var(--mark);
+}
+
+.book[aria-disabled="true"] .cover-badge {
+  background: var(--navy);
+  color: #ffffff;
+}
+
+.cover-add {
+  display: grid;
+  place-items: center;
+  align-self: flex-end;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+}
+
+.cover-add .icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  stroke-width: 2.4;
+}
+
+@media (hover: hover) {
+  button.book:not([aria-disabled="true"]):hover {
+    background: none;
+    box-shadow: 0 3px 10px rgb(0 20 70 / 0.3);
+  }
+}
+
+.deck-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  font-size: 0.95rem;
   color: var(--muted);
 }
 
-.add-hsk-row {
+.deck-line > .icon-button {
+  margin-right: -0.7rem;
+}
+
+.deck-line > .icon-button[aria-expanded="true"] {
+  background: var(--line);
+}
+
+.deck-options {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 0.75rem;
+  gap: 0.75rem 1rem;
+  padding: 1rem;
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
-.add-hsk-row .field {
+.deck-options > h3 {
+  flex-basis: 100%;
   margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.deck-options > .field {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+
+.deck-options > .deck-actions {
+  flex: 1 1 14rem;
+}
+
+.deck-options button {
+  flex: 1;
+}
+
+button.new-deck {
+  flex-direction: column;
+  align-self: start;
+  min-height: var(--cover-height);
+  padding: 0.75rem;
+  border-style: dashed;
+  font-size: 1.1rem;
+}
+
+.new-deck > .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.new-deck > span {
+  font-size: 0.95rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.decks-off,
+.shelf {
+  --cover-height: 8rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.decks-off {
+  gap: 1.25rem 0.9rem;
+  margin: 0.6rem 0 1.75rem;
+}
+
+.decks-off > li {
+  display: flex;
+  flex-direction: column;
+}
+
+.decks-off > li > button {
+  width: 100%;
+  padding-inline: 0.25rem;
+}
+
+/* An off deck shares its line between the count and Edit, in a third of a phone's width. */
+.decks-off .deck-line {
+  flex-wrap: wrap;
+  column-gap: 0.5rem;
+}
+
+.decks-off .link-button {
+  margin-right: -0.5rem;
+}
+
+.decks-off .cover {
+  --cover: #f4f7f9;
+  --ink: #53565a;
+  --mark: #dbe4ea;
+  --rim: #c3d0da;
+}
+
+:is(.decks-off, .shelf) .cover {
+  gap: 0.35rem;
+  padding: 0.6rem 0.4rem 0.45rem 1rem;
+}
+
+:is(.decks-off, .shelf) .cover::before {
+  width: 0.4rem;
+}
+
+:is(.decks-off, .shelf) .cover-title {
+  font-size: 0.85rem;
+}
+
+:is(.decks-off, .shelf) .cover-title > strong {
+  font-size: 1.25rem;
+}
+
+/* "HSK 7–9" on one line of a third of a phone's width. */
+.cover[data-level] .cover-title > strong {
+  display: block;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+:is(.decks-off, .shelf) .cover[data-level] .cover-title > strong {
+  font-size: clamp(0.9rem, 4.6vw, 1.25rem);
+}
+
+/* The library: a full-width band to the end of the page, clear of the tabs. */
+.library {
+  flex: 1;
+  margin: 1.75rem -1.25rem 0;
+  padding: 1.25rem 1.25rem calc(var(--tab-height) + 2rem + env(safe-area-inset-bottom));
+  background: var(--surface);
+  box-shadow: 0 0 0 100vmax var(--surface);
+  clip-path: inset(0 -100vmax);
+}
+
+/* Straight after the hero there is no gap to leave. */
+.hero + :is(.notice:empty, .visually-hidden) + .library {
+  margin-top: 0;
+}
+
+.decks-off + .library {
+  margin-top: 0;
+}
+
+.library-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.9rem;
+}
+
+.library-head > h2 {
+  margin: 0;
+}
+
+.segments {
+  display: flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--track);
+}
+
+.segments > button {
+  padding-inline: 0.75rem;
+  border: none;
+  border-radius: 9px;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.segments > button[aria-pressed="true"] {
+  background: var(--picked);
+  color: var(--picked-fg);
+}
+
+/* Each book stands on its own length of plank; the last one's runs on to the end of the shelf. */
+.shelf {
+  row-gap: 1.1rem;
+  overflow-x: clip;
+}
+
+.shelf > li {
+  position: relative;
+  padding: 0 0.45rem 0.8rem;
+}
+
+.shelf > li::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.8rem;
+  box-sizing: border-box;
+  background: var(--plank);
+  border-bottom: 3px solid var(--plank-edge);
+}
+
+.shelf > li:last-child::after {
+  right: -100vmax;
+}
+
+.shelf-words {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.9rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+@media (prefers-color-scheme: dark) {
+  .cover {
+    --cover: #14233a;
+    --ink: #eef4fa;
+    --mark: #35537a;
+    --rim: #4d83c4;
+  }
+
+  .cover[data-level] {
+    --rim: #4d83c4;
+  }
+
+  .decks-off .cover {
+    --cover: #14233a;
+    --ink: #a9bac9;
+    --mark: #25364f;
+    --rim: #35537a;
+  }
+}
+
+@media (min-width: 700px) {
+  .app.home {
+    max-width: 55rem;
+  }
+
+  .hero-main {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+  }
+
+  .hero-word {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
+  }
+
+  .hero-action {
+    flex: 0 0 15rem;
+  }
+
+  .hero-boxes[data-count="2"] {
+    --box: 8.5rem;
+  }
+
+  .deck-grid {
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  }
+
+  .decks-off,
+  .shelf {
+    --cover-height: 10.75rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1000px) {
+  .app.home {
+    /* Centred in the room beside the tabs, which are 15rem wide. */
+    margin-left: max(15rem, calc(50vw - 20rem));
+  }
+
+  .library {
+    padding-bottom: 2rem;
+  }
 }
 
 /* ---- Lists ---- */
@@ -737,53 +1205,15 @@ button.tab[aria-current="page"] {
   border-bottom: 1px solid var(--line);
 }
 
-.deck {
+.word-list > .deck {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 0.5rem;
 }
 
-.deck > .row-button {
-  flex: 1;
-  width: auto;
-}
-
-.deck > .icon-button {
-  margin-right: -0.75rem;
-}
-
 .deck > .row-text {
   padding: 0.65rem 0;
-}
-
-.deck-today {
-  flex-shrink: 0;
-  font-size: 0.95rem;
-  color: var(--link);
-}
-
-.row-button[aria-disabled="true"] {
-  color: var(--fg);
-}
-
-.row-button[aria-disabled="true"] .deck-today {
-  font-weight: 400;
-  color: var(--muted);
-}
-
-.deck-options {
-  flex-basis: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0 0 1rem;
-}
-
-.deck-options .field {
-  margin: 0;
 }
 
 /* A row's buttons stay together, at the end of the row. */

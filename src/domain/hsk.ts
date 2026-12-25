@@ -37,3 +37,23 @@ export function hskDeckId(level: number, script: Script): string {
 export function hskNewWordDue(level: number, index: number): Date {
   return new Date(Date.UTC(2000, 0, level, 0, 0, 0, 0) + index);
 }
+
+/** Per level: words in its simplified and traditional deck, and the character on each one's cover (a word of that level). */
+const HSK_DECKS: Record<number, Record<Script, readonly [words: number, cover: string]>> = {
+  1: { simplified: [497, "书"], traditional: [495, "書"] },
+  2: { simplified: [763, "船"], traditional: [763, "船"] },
+  3: { simplified: [965, "城"], traditional: [963, "城"] },
+  4: { simplified: [993, "梦"], traditional: [993, "夢"] },
+  5: { simplified: [1067, "舞"], traditional: [1067, "舞"] },
+  6: { simplified: [1134, "塔"], traditional: [1134, "塔"] },
+  7: { simplified: [5615, "鹿"], traditional: [5614, "鹿"] },
+};
+
+/** How many words a level's deck has, known before its word list is downloaded. */
+export function hskWordCount(level: number, script: Script): number {
+  return HSK_DECKS[level][script][0];
+}
+
+export function hskCover(level: number, script: Script): string {
+  return HSK_DECKS[level][script][1];
+}

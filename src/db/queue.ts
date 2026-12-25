@@ -3,6 +3,7 @@ import { State } from "ts-fsrs";
 import { chooseNewWords, dueQueue, type DueCard, type QueueInput } from "../domain/queue.ts";
 import { studyDay } from "../domain/studyDay.ts";
 import type { Card, Deck, HanziDb } from "./db.ts";
+import { byAge } from "./decks.ts";
 
 export interface QueueOptions {
   /** Cards the session has set aside. */
@@ -15,6 +16,8 @@ export interface QueueOptions {
 
 export type DeckRow = Deck & {
   wordCount: number;
+  /** The first word of a custom deck's word list, for its cover; null for an empty or HSK deck. */
+  firstWord: string | null;
   /** Reviews due today (no learn-ahead); 0 for an inactive deck. */
   due: number;
   /** New words this deck can still introduce today; 0 for an inactive deck. */
@@ -98,6 +101,7 @@ export async function homeSummary(db: HanziDb, now: Date): Promise<HomeSummary> 
         .map(async (d) => ({
           ...d,
           wordCount: await db.deckCards.where("deckId").equals(d.id).count(),
+          firstWord: d.kind === "custom" ? await firstWord(db, d.id) : null,
           ...(d.active ? { due: dueCount(d.id), new: newWords(d.id).length } : { due: 0, new: 0 }),
         })),
     );
@@ -110,6 +114,12 @@ export async function homeSummary(db: HanziDb, now: Date): Promise<HomeSummary> 
       nextDue: await nextDue(db, now, input),
     };
   });
+}
+
+async function firstWord(db: HanziDb, deckId: string): Promise<string | null> {
+  const links = await db.deckCards.where("deckId").equals(deckId).toArray();
+  const cards = await db.cards.bulkGet(links.map((l) => l.cardId));
+  return cards.filter((c) => c !== undefined).sort(byAge)[0]?.hanzi ?? null;
 }
 
 /** The earliest due time after `now` of a learned card in an active deck. */

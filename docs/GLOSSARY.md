@@ -22,6 +22,8 @@ One meaning per term. Code, UI copy, tests and docs all use these words. The gri
 | Deck           | A named collection of cards with a script, prompt mode and new-per-day limit; HSK or custom                                                      | "list", "set"                        |
 | Custom deck    | A deck the learner makes from pasted words; can be edited and deleted (HSK decks only turned off)                                                | "my list", "user deck"               |
 | Reading        | One pronunciation of a word with its English (from CC-CEDICT, or typed); each reading chosen becomes its own card                                | "sense", "definition"                |
+| Cover          | A deck or HSK level drawn as a book with one large character; pressing it studies the deck, or adds the level                                    | "tile", "card" (a card is a word)    |
+| HSK library    | Home's shelf of the HSK levels with no deck yet, in one script (first run: "Or pick a level")                                                    | "catalogue", "store"                 |
 | Active deck    | A deck included in Study and due counts; in UI copy, a deck that is "turned on" (inactive: "turned off")                                         | "enabled", "archived"                |
 | Grade          | Again, Hard, Good or Easy, saved for a review                                                                                                    | "score", "rating"                    |
 | Proposed grade | The grade the app suggests from mistakes and hints                                                                                               | —                                    |
