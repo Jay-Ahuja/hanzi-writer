@@ -924,13 +924,13 @@ input[type="radio"] {
 }
 
 .settings fieldset {
-  margin: 0;
+  margin: 1.25rem 0 0;
   padding: 0;
   border: none;
 }
 
 .settings legend {
-  margin: 1.5rem 0 0.25rem;
+  margin: 0 0 0.25rem;
   padding: 0;
   font-family: var(--serif);
   font-size: 1.35rem;
@@ -1268,6 +1268,12 @@ input[type="radio"] {
   -webkit-touch-callout: none;
 }
 
+/* While writing (the prompt is on screen), a stroke that misses the grid selects no text around it. */
+.study:has(> .prompt) {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .grid-lines,
 .grid-writer {
   position: absolute;
@@ -1342,6 +1348,51 @@ input[type="radio"] {
 
 .quiz-actions button {
   flex: 1;
+}
+
+/* ---- Freehand writing: the learner's ink, what Check said, and four buttons ---- */
+
+.ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--writer-drawing);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Always there, so the grid stays put when a message comes. */
+.ink-feedback {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 46px;
+}
+
+.ink-feedback p {
+  flex: 1;
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  color: var(--danger);
+}
+
+.ink-feedback button {
+  flex-shrink: 0;
+  padding-inline: 0.75rem;
+}
+
+.ink-actions {
+  gap: 0.5rem;
+}
+
+/* As wide as their words need, so "Erase last" stays on one line on a small phone. */
+.ink-actions button {
+  flex: 1 1 auto;
+  padding-inline: 0.25rem;
+  white-space: nowrap;
 }
 
 /* ---- Tone colours ---- */

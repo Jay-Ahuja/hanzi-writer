@@ -9,6 +9,9 @@ import { describeResult, GRADE_LABEL, GRADES, whyProposed } from "./grades.ts";
 import { StrokeReplay } from "./StrokeReplay.tsx";
 import { useCharacterTable } from "./useCharacterTable.ts";
 
+/** Before a tap anywhere counts: a second tap on Check, or a late stroke, mustn't save a grade. */
+const TAP_AFTER_MS = 600;
+
 interface Props {
   card: Card;
   characters: CharacterResult[];
@@ -33,6 +36,11 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
   const proposedButton = useRef<HTMLButtonElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState(false);
+  const [tappable, setTappable] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setTappable(true), TAP_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   const latestOnGrade = useRef(onGrade);
   useLayoutEffect(() => {
@@ -47,14 +55,14 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
   // A clean word continues as Good on a tap anywhere on the page outside a button. A pointer
   // shortcut; keyboard users have the focused Good button.
   useEffect(() => {
-    if (!clean || saving || editing) return;
+    if (!clean || !tappable || saving || editing) return;
     const tapAnywhere = (e: MouseEvent) => {
       if (e.target instanceof Element && e.target.closest("button")) return;
       latestOnGrade.current("good");
     };
     document.addEventListener("click", tapAnywhere);
     return () => document.removeEventListener("click", tapAnywhere);
-  }, [clean, saving, editing]);
+  }, [clean, tappable, saving, editing]);
 
   // While English and note are being edited the grades wait, so a stray tap can't drop the edit.
   function grade(g: Grade) {
@@ -169,7 +177,11 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
             </button>
           ))}
         </div>
-        {clean && !editing && <p className="result-continue">Tap anywhere to continue</p>}
+        {clean && !editing && (
+          <p className="result-continue" style={{ visibility: tappable ? "visible" : "hidden" }}>
+            Tap anywhere to continue
+          </p>
+        )}
       </div>
     </section>
   );

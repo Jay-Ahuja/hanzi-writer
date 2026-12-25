@@ -23,7 +23,7 @@ test("writing 老师 cleanly fills each slot, saves Good, and reload keeps the n
   page,
   db,
 }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await page.goto("/");
   await expectToday(page, 5, 0);
   await startStudy(page);
@@ -74,7 +74,7 @@ test("a wrong stroke is rejected, not kept on the grid, and counted as a mistake
   page,
   db,
 }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await startStudy(page);
   const g = grid(page);
   await expect(g).toHaveAttribute("data-ready", "true");
@@ -108,7 +108,7 @@ test("stroke data that fails to load shows a message, skips the word and grades 
   db,
   consoleErrors,
 }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await page.route("**/strokes/%E5%B8%88.json", (route) => route.fulfill({ status: 404, body: "not found" })); // 师
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
@@ -123,7 +123,7 @@ test("stroke data that fails to load shows a message, skips the word and grades 
 });
 
 test("the session ends with a done message when nothing is left", async ({ page, db }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await page.goto("/");
   await expectToday(page, 5, 0);
   // Leave only 老师 due, so one word ends the session.
@@ -145,7 +145,7 @@ test("a word in a relearning step comes back later in the same session, with a n
   page,
   db,
 }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   for (const w of ["你好", "中国", "谢谢"]) await db.deleteCard(w);
   await startStudy(page);
   await expect(page.getByText("1 / 2")).toBeVisible();

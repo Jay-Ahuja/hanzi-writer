@@ -4,7 +4,7 @@ import { charStatKey, charStatsFromReviews } from "./charStats.ts";
 import { deckSettingsErrors } from "./deck.ts";
 import { HSK_LEVELS, hskDeckId } from "./hsk.ts";
 import { PROMPT_MODES } from "./prompt.ts";
-import { STRICTNESS_LEVELS } from "./settings.ts";
+import { DEFAULT_SETTINGS, STRICTNESS_LEVELS, WRITING_MODES } from "./settings.ts";
 
 /**
  * The backup file's format (spec Flow 5). Bump it when the file's shape changes, and keep reading
@@ -264,6 +264,11 @@ function readSettings(v: unknown, path: string): Settings {
   const r = record(v, path);
   return {
     strictness: oneOf(r.strictness, `${path}.strictness`, STRICTNESS_LEVELS),
+    // Added without a new format: a file from before has none, and an app from before ignores it.
+    writingMode:
+      r.writingMode === undefined
+        ? DEFAULT_SETTINGS.writingMode
+        : oneOf(r.writingMode, `${path}.writingMode`, WRITING_MODES),
     lastExportAt: r.lastExportAt === null ? null : date(r.lastExportAt, `${path}.lastExportAt`),
   };
 }

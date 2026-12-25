@@ -62,8 +62,12 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await add.getByLabel("Level").selectOption({ label: "HSK 2" });
     await add.getByLabel("Script").selectOption({ label: "Simplified" });
     await add.getByRole("button", { name: "Add" }).click();
+    // Wait until HSK 2 is added: Playwright's retries on a disabled button scroll it to the top of
+    // the page, which pushes Start writing off screen.
     await openDeck(page, "HSK 1 · traditional");
-    await page.getByRole("button", { name: "Turn off HSK 1 · traditional" }).click();
+    const turnOff = page.getByRole("button", { name: "Turn off HSK 1 · traditional" });
+    await expect(turnOff).toBeEnabled();
+    await turnOff.click();
     await expect(page.getByRole("list", { name: "Turned-off decks" })).toContainText("HSK 1 · traditional");
     await expect(page.getByRole("button", { name: "Start writing" })).toBeInViewport();
     // Nothing wider than the screen.

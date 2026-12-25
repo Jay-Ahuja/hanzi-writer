@@ -47,7 +47,8 @@ export async function drawStroke(
 
 /**
  * Write a character correctly, stroke by stroke from stroke `from` (default 0) up to, not
- * including, stroke `to` (default: the end), waiting for each stroke to be accepted.
+ * including, stroke `to` (default: the end), waiting for each stroke to be taken. On a freehand
+ * grid the finished character is then checked with Check.
  */
 export async function writeCharacter(
   page: Page,
@@ -62,6 +63,9 @@ export async function writeCharacter(
     if (i < from || i >= to) continue;
     await drawStroke(page, grid, stroke);
     if (i < strokes.length - 1) await expect(grid).toHaveAttribute("data-strokes-done", String(i + 1));
+  }
+  if (to >= strokes.length && (await grid.getAttribute("data-mode")) === "freehand") {
+    await page.getByRole("button", { name: "Check" }).click();
   }
 }
 

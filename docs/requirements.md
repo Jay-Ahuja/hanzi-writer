@@ -4,12 +4,12 @@ Status: from docs/specs/01-handwriting-srs.md (approved 2026-12-10). The spec ho
 
 ## Goals
 
-- Daily handwriting practice for one learner: write words stroke by stroke from an English/pinyin prompt, graded automatically, scheduled with FSRS.
+- Daily handwriting practice for one learner: write words by hand (freehand, or stroke by stroke) from an English/pinyin prompt, graded automatically, scheduled with FSRS.
 - Success: used most days for 3 weeks; a 50-word session under 10 minutes; under 1 in 20 grades overridden.
 
 ## Non-goals
 
-- Accounts, cloud sync, audio, free-write recognition, non-writing card types, HSK 2.0, rich stats, native apps, multiple users.
+- Accounts, cloud sync, audio, non-writing card types, HSK 2.0, rich stats, native apps, multiple users.
 
 ## Acceptance criteria
 
@@ -40,3 +40,8 @@ Status: from docs/specs/01-handwriting-srs.md (approved 2026-12-10). The spec ho
 - [x] AC25 (milestone 6; HSK notes from Claude chats, decision #62): HSK words have context notes, and editing a card's English or note persists and appears in its next prompt. [unit + e2e]
 - [x] AC26: When another tab upgrades the database, a tab running the older version can't save until it reloads, and says so. [e2e]
 - [x] AC27: An About screen, opened from Settings, lists the data sources and their licences with links. [e2e]
+- [x] AC28: In freehand mode nothing is judged until Check; the right character, in any stroke order, then fills its slot, and a word with no mistakes proposes Good. [unit + e2e]
+- [x] AC29: Ink that is another character is refused: it stays on the grid, counts one mistake, and can't be checked again until it changes. [unit + e2e]
+- [x] AC30: "I wrote it right" accepts refused ink and takes back the mistake it counted. [e2e]
+- [x] AC31: In freehand mode Reveal plays the strokes, then a blank grid follows, and the word proposes Again. [e2e]
+- [x] AC32: The writing mode setting is saved, exported and imported, and applies to Study and practice; freehand is the default. [unit + e2e]

@@ -4,24 +4,26 @@ Rewritten by /handoff and updated by /build. Keep it short.
 
 ## Working now
 
-All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27):
+All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27), and freehand writing (AC28–AC32), live.
 
-- **Writing and results:** stroke-by-stroke quiz with mistakes, auto hint after 3, Hint and Reveal; new words go through watch → trace → write from memory. Result screen with tone colours, replay, breakdown, grade override, one-level Undo; Again cards return in the session.
+- **Freehand writing (new default):** write the whole character on a blank grid in any stroke order, then **Check**. Erase last, Clear, Reveal; a refusal keeps the ink and counts a mistake, and **I wrote it right** takes it back. In Study and practice. **Settings → Writing** switches back to stroke by stroke. New words are still watched and traced first. Recognition runs in the browser, offline (`src/domain/recognition.ts`, spec #78–#81).
+- **Stroke by stroke and results:** stroke-by-stroke quiz with mistakes, auto hint after 3, Hint and Reveal; new words go through watch → trace → write from memory. Result screen with tone colours, replay, breakdown, grade override, one-level Undo; Again cards return in the session.
 - **Decks:** HSK 3.0 decks (1–6, 7–9, either script, from `npm run data:build`), custom decks from pasted words with CC-CEDICT auto-fill, linking of shared words, editing and deleting. 04:00 study day, reviews before new words, per-deck new-per-day.
 - **Prompts:** English (with a context note for every HSK word, written in Claude chats via `npm run data:notes`) and/or pinyin; English and note editable on the result screen and a deck's word list.
 - **Milestone 7:** **Settings** (stroke strictness → Hanzi Writer leniency 0.7 / 1 / 1.5; **Export backup**; **Import a backup**, checked by `parseBackup`, confirmed, then every table replaced in one transaction). Home reminds to install the app and to back up. Dark theme follows the system. Offline PWA: app, HSK lists, character table and the 4,081 HSK characters' strokes (in 128 packs, spec #77) precached; CC-CEDICT and other strokes cached on first use.
 - **Milestone 8:** **Weak characters** (mistakes and hints per character in the last 30 days, with ungraded **Practise**) and **Stats** (reviews today, streak, grades you changed, words learned per deck, 7 days of due reviews), both opened from the bottom of home. Schema v6 (character stats, filled from existing reviews) and backup format 2 (format 1 still imports). A tab running an older version stops saving once another tab upgrades the database, and offers Reload.
-- **New look (2026-12-24, on branch `t3/redesign-writing-practice-ui`, pull request #3, not merged):** made for Columbia students (spec #79): navy and light blue, home opens on the next new word, white writing paper under a navy header, a session ends on the characters written. It replaced a Duolingo-style version on the same branch (#78).
+- **New look (2026-12-24, on branch `t3/redesign-writing-practice-ui`, pull request #3, not merged):** made for Columbia students (spec #83): navy and light blue, home opens on the next new word, white writing paper under a navy header, a session ends on the characters written. It replaced a Duolingo-style version on the same branch (#82).
 - **Live** since 2026-12-24 at https://hanzi-writer.jay-ahuja-apps.workers.dev: Cloudflare Workers static assets (`wrangler.jsonc`, spec #76). Every merge into `main` deploys. HSK strokes download as 128 packs (spec #77), so offline is ready in 4–24 s on a desktop connection. **About** (from Settings) credits data and libraries (AC27).
 - **Try it:** `npm run dev`, open `/?seed`, reload `/`, press **Start writing**. Offline: `npm run build && npm run preview`, load once, turn the network off in DevTools, reload.
 
 ## In progress
 
-The new look waits for the user's review and OK to merge (merging deploys). Work goes on a branch and through a pull request; merging needs the user's OK (docs/guardrails.md).
+The new look, with freehand writing built in, waits for the user's review and OK to merge (merging deploys). Work goes on a branch and through a pull request; merging needs the user's OK (docs/guardrails.md).
 
 ## Blockers / known bugs
 
 - **Waiting on the user, on the real iPad or iPhone at the live address:** install the app (home's reminder should disappear), try it offline after a minute or two, export a backup and import it again. Writing with a finger or Pencil already works (2026-12-23); the rest is **unverified** in Safari.
+- **Freehand on a real iPad is unverified:** how often correct writing is refused, and whether a resting palm is ignored with the Pencil. Limits: `toleranceFor` in `src/domain/settings.ts`. Known: in quick writing a missing stroke passes about one time in four, about 5% of look-alikes pass (己/已, 未/末), and stroke order isn't checked. Quick strokes selecting text on the iPad is fixed, confirmed there by the user (2026-12-24).
 - **Decisions waiting on the user:**
 
   1. practising a weak **traditional** character can be ambiguous: 31 groups share meaning and pinyin (後/后, 麵/面). Show a studied word with the character blanked out? (spec #73)
@@ -34,9 +36,11 @@ The new look waits for the user's review and OK to merge (merging deploys). Work
 
 ## Next step
 
-Type: `/retro`
+Merge pull request #3, the new look (merging deploys: needs approval and green CI). If freehand writing refuses correct writing or accepts wrong characters: `/debug <what you wrote and what happened>`.
 
-It covers milestone 8, `/polish` and `/deploy`, all since the last one. Then `/architecture-review` is due (last one after milestone 6). Bugs found on the iPad come first: `/debug <symptom>`.
+After it is merged, type: `/retro`
+
+It covers milestone 8, `/polish`, `/deploy`, freehand writing and the new look, all since the last one. Then `/architecture-review` is due (last one after milestone 6).
 
 Assumption to watch: the first database schema change now meets real installed apps, and "Reload brings the new version" was never tested with a real newer build (docs/architecture.md).
 
@@ -49,4 +53,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-24, branch `t3/redesign-writing-practice-ui`: format, lint, typecheck, unit tests (391/391) and the production build passed with no warnings; e2e 152 passed, 1 skipped (it needs the real host). Not tried on a real iPad or iPhone.
+2026-12-25, branch `t3/redesign-writing-practice-ui` with `main` (75a815e, freehand writing) merged in: format, lint, typecheck, unit tests (423/423) and the production build passed with no warnings; e2e 178 passed, 1 skipped (it needs the real host). The new look is not tried on a real iPad or iPhone.

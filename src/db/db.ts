@@ -14,12 +14,18 @@ export const SCHEMA_VERSION = 6;
 
 export type Script = "simplified" | "traditional";
 export type PromptMode = "english+pinyin" | "english" | "pinyin";
-/** How closely a stroke must follow the target to be accepted (spec decision #31). */
+/** How closely writing must match the character to be accepted (spec decisions #31, #80). */
 export type Strictness = "strict" | "normal" | "lenient";
+/**
+ * How characters are written from memory (spec decision #78): "freehand", the whole character on a
+ * blank grid and then checked, or "strokes", each stroke checked as it is drawn.
+ */
+export type WritingMode = "freehand" | "strokes";
 
 /** The learner's settings (spec Data: Settings). The study day's 04:00 start is fixed, not a setting. */
 export interface Settings {
   strictness: Strictness;
+  writingMode: WritingMode;
   /** When the last backup was exported; null until the first one. */
   lastExportAt: Date | null;
 }

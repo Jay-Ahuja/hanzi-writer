@@ -46,7 +46,7 @@ test("3 mistakes on the same stroke show that stroke as a hint, and the word is 
   page,
   db,
 }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await startStudy(page);
   await expect(grid(page)).toHaveAttribute("data-ready", "true");
 
@@ -68,7 +68,7 @@ test("3 mistakes on the same stroke show that stroke as a hint, and the word is 
 });
 
 test("Hint shows the next stroke's outline and makes the proposed grade Again", async ({ page, db }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await startStudy(page);
   await expect(grid(page)).toHaveAttribute("data-ready", "true");
   await drawStroke(page, grid(page), medians("老")[0]);
@@ -91,7 +91,7 @@ test("Reveal animates the character, then the learner traces it over the outline
   page,
   db,
 }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await startStudy(page);
   await expect(grid(page)).toHaveAttribute("data-ready", "true");
   expect(await visibleStrokes(grid(page), OUTLINE_RGB)).toBe(0);
@@ -121,7 +121,7 @@ test("a clean word shows a result with Good proposed and saves Good when tapped 
   page,
   db,
 }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
@@ -143,7 +143,7 @@ test("a word with mistakes shows four grades with Hard proposed; tapping Good sa
   page,
   db,
 }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await startStudy(page);
   await expect(grid(page)).toHaveAttribute("data-ready", "true");
   await mistake(page, 1);
@@ -177,7 +177,7 @@ test("the result screen shows tone-coloured pinyin, a replay per character, and 
   page,
   db,
 }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
@@ -224,7 +224,7 @@ test("Undo on the next card restores the schedule, removes the log and returns t
   page,
   db,
 }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await startStudy(page);
   const before = (await db.dump()).cards.find((c) => c.hanzi === "老师")!;
   await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0); // nothing to undo yet
@@ -259,7 +259,7 @@ test("Undo on the next card restores the schedule, removes the log and returns t
 });
 
 test("Undo at session end returns to the last word's result screen", async ({ page, db }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   for (const w of ["学生", "你好", "中国", "谢谢"]) await db.deleteCard(w);
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
@@ -290,7 +290,7 @@ test("a word skipped while Undo is saving doesn't replace the undone result scre
       return realFetch(input, init);
     };
   });
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
@@ -324,7 +324,7 @@ test("a save that fails keeps the result screen with a message, and choosing a g
   page,
   db,
 }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
@@ -350,7 +350,7 @@ test("an undo that fails stays on the current word with a message, and Undo agai
   page,
   db,
 }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
@@ -370,17 +370,18 @@ test("an undo that fails stays on the current word with a message, and Undo agai
 });
 
 test("a double tap on a clean result saves one review", async ({ page, db }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
+  await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
   await result(page).getByText("teacher", { exact: true }).dblclick();
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
   expect(await db.sessionLogs()).toHaveLength(1);
 });
 
 test("a double tap on Undo undoes once, with no error", async ({ page, db, consoleErrors }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
@@ -399,7 +400,7 @@ test("Hint and Reveal are off while a finished character pauses on the grid", as
   db,
   consoleErrors,
 }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await startStudy(page);
   const strokes = medians("老");
   await writeCharacter(page, grid(page), "老", { to: strokes.length - 1 });
@@ -419,7 +420,7 @@ test("Hint and Reveal are off while a finished character pauses on the grid", as
 });
 
 test("the summary counts each word once, every review, and reviews graded Again", async ({ page, db }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   for (const w of ["学生", "你好", "中国", "谢谢"]) await db.deleteCard(w);
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
@@ -437,7 +438,7 @@ test("if the character details don't load, Try again loads them without grading 
   db,
   consoleErrors,
 }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   let fail = true;
   await page.route("**/data/characters.json", (route) =>
     fail ? route.fulfill({ status: 503 }) : route.continue(),
@@ -460,7 +461,7 @@ test("if the character details don't load, Try again loads them without grading 
 });
 
 test("Replay keeps keyboard focus while it plays, and can play again", async ({ page, db }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await page.goto("/");
   await page.getByRole("button", { name: "Start writing" }).click();
   const grid = page.getByTestId("writing-grid");

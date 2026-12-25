@@ -2,7 +2,7 @@ import { test, expect, expectToday, openDeck, type Db } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { drawStroke, medians, WRONG_STROKE, writeCharacter } from "./strokes.ts";
 
-// The navy front end (spec #79): tabs, home's next word and deck rows, hints in words, and the end
+// The navy front end (spec #83): tabs, home's next word and deck rows, hints in words, and the end
 // of a session.
 
 const SHOTS = "test-results/screenshots";
@@ -132,7 +132,7 @@ test("a deck's options take focus when they open, and give it back on Escape", a
 /** Open a session at phone size on the sample deck, without the words given. */
 async function startSession(page: Page, db: Db, without: string[] = []) {
   await page.setViewportSize({ width: 390, height: 844 });
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   for (const word of without) await db.deleteCard(word);
   await page.goto("/");
   await page.getByRole("button", { name: "Start writing" }).click();
@@ -168,6 +168,45 @@ test("a wrong stroke flashes the frame but never moves the grid from under the p
   await drawStroke(page, grid(page), WRONG_STROKE);
   await expect(page.locator(".grid-miss")).toHaveCount(1);
   expect(await grid(page).boundingBox()).toEqual(before);
+});
+
+test("freehand: a refusal flashes the frame each time and its message leaves the grid and buttons in place; an accepted character gets the green frame", async ({
+  page,
+  db,
+}) => {
+  await db.seed({ reviews: true });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await expect(grid(page)).toHaveAttribute("data-ready", "true");
+  const check = page.getByRole("button", { name: "Check" });
+  const places = async () => [await grid(page).boundingBox(), await check.boundingBox()];
+  const before = await places();
+  const flash = page.locator(".grid-miss");
+  const flashes = () => flash.evaluate((el) => el.getAnimations().length);
+  for (const s of medians("学")) await drawStroke(page, grid(page), s);
+  await expect(flash).toHaveCount(0);
+  await check.click();
+  await expect(page.getByRole("alert")).toHaveText(/doesn't look like the character/);
+  expect(await flashes()).toBe(1);
+  expect(await places()).toEqual(before);
+  // More ink takes the flash away, and the next refusal plays it again.
+  await drawStroke(page, grid(page), medians("一")[0]);
+  await expect(flash).toHaveCount(0);
+  await check.click();
+  expect(await flashes()).toBe(1);
+
+  await expect(grid(page)).not.toHaveClass(/grid-complete/);
+  // Read in one go: the next character's grid comes 400 ms later, and would hide what stayed.
+  const accepted = await page.getByRole("button", { name: "I wrote it right" }).evaluate(async (button) => {
+    (button as HTMLButtonElement).click();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return {
+      green: document.querySelectorAll(".grid-complete").length,
+      messages: document.querySelectorAll("[role=alert]").length,
+      flashes: document.querySelectorAll(".grid-miss").length,
+    };
+  });
+  expect(accepted).toEqual({ green: 1, messages: 0, flashes: 0 });
 });
 
 test("the end of a session shows its numbers and what was written, and home then has nothing to start", async ({

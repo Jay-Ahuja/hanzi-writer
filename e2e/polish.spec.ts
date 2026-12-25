@@ -1,6 +1,6 @@
 import { test, expect, expectToday, goHome, openDeck } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
-import { drawStroke, WRONG_STROKE, writeCharacter } from "./strokes.ts";
+import { drawStroke, medians, WRONG_STROKE, writeCharacter } from "./strokes.ts";
 
 // /polish: every state of the main screens at phone and desktop width, light and dark. Saves
 // test-results/polish/<state>-<width>-<scheme>.png and checks each one (see `audit`).
@@ -217,6 +217,7 @@ for (const scheme of ["light", "dark"] as const) {
         await expect(page.getByText(/^No weak characters/)).toBeVisible();
         await shoot(page, "weak-empty");
         await db.seed({
+          writingMode: "strokes",
           reviews: true,
           slips: { 老师: [1, 2], 学生: [44, 3], 你好: [1, 1], 中国: [2, 6], 谢谢: [1, 0] },
         });
@@ -243,6 +244,36 @@ for (const scheme of ["light", "dark"] as const) {
         await openHome(page, "Weak characters");
         await expect(page.getByRole("alert")).toBeVisible();
         await shoot(page, "weak-error");
+      });
+
+      test("freehand: slow shapes, writing, refused, revealing, shapes that fail", async ({
+        page,
+        db,
+        consoleErrors,
+      }) => {
+        await db.seed({ reviews: true });
+        await holdFetches(page, "shapes\\.json");
+        await page.goto("/");
+        await openHome(page, "Start writing");
+        await expect(page.locator(".grid-spinner")).toHaveCSS("opacity", "1");
+        await shoot(page, "freehand-loading");
+        await release(page);
+        await expect(grid(page)).toHaveAttribute("data-ready", "true");
+        for (const s of medians("学")) await drawStroke(page, grid(page), s);
+        await shoot(page, "freehand-writing", { tab: true });
+        await openHome(page, "Check");
+        await expect(page.getByRole("alert")).toBeVisible();
+        await shoot(page, "freehand-refused", { tab: true });
+        await openHome(page, "Reveal");
+        await expect(grid(page)).toHaveAttribute("data-step", "watch");
+        await shoot(page, "freehand-revealing");
+        await page.route("**/strokes/shapes.json", (r) => r.fulfill({ status: 503 }));
+        await page.goto("/");
+        await openHome(page, "Start writing");
+        await release(page);
+        await expect(page.getByRole("alert")).toBeVisible();
+        await shoot(page, "freehand-error", { tab: true });
+        consoleErrors.length = 0; // the browser logs the deliberate 503
       });
 
       test("weaklong: a long meaning in the list and in practice, practice done", async ({ page, db }) => {

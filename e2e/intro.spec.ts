@@ -49,7 +49,7 @@ test("a new word plays the animation, then a trace step, then a from-memory step
   page,
   db,
 }) => {
-  await db.seed(); // new words
+  await db.seed({ writingMode: "strokes" }); // new words
   for (const w of ["学生", "你好", "中国", "谢谢"]) await db.deleteCard(w);
   await page.goto("/");
   await expectToday(page, 0, 1);

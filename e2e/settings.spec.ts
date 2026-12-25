@@ -13,7 +13,7 @@ async function openSettings(page: Page) {
 
 async function setStrictness(page: Page, label: "Strict" | "Normal" | "Lenient") {
   await page.getByRole("radio", { name: new RegExp(`^${label}`) }).check();
-  await expect(page.getByRole("status")).toHaveText(`Stroke strictness: ${label}.`);
+  await expect(page.getByRole("status")).toHaveText(`Strictness: ${label}.`);
 }
 
 test("strictness is saved, survives a reload, and Learn goes home", async ({ page, db }) => {
@@ -47,7 +47,7 @@ test("a stroke slightly off target is a mistake on Strict and accepted on Lenien
   page,
   db,
 }) => {
-  await db.seed({ reviews: true });
+  await db.seed({ writingMode: "strokes", reviews: true });
   await page.goto("/");
 
   await openSettings(page);
@@ -131,9 +131,9 @@ test("choosing again while a strictness is saving keeps the newer choice shown a
   });
 
   await db.releaseTable();
-  await expect(page.getByRole("status")).toHaveText("Stroke strictness: Lenient.");
+  await expect(page.getByRole("status")).toHaveText("Strictness: Lenient.");
   const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
-  expect(seen.filter((s) => s.includes("Strict") || s.endsWith("|strict"))).toEqual([]);
+  expect(seen.filter((s) => s.includes(": Strict") || s.endsWith("|strict"))).toEqual([]);
   await expect(page.getByRole("radio", { name: /^Lenient/ })).toBeChecked();
   await page.reload();
   await openSettings(page);

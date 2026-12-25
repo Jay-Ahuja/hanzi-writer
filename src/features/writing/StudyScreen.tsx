@@ -6,6 +6,7 @@ import type { CharacterResult } from "../../domain/grade.ts";
 import { charactersOf } from "../../domain/card.ts";
 import { promptParts } from "../../domain/prompt.ts";
 import { firstStep, nextStep, type IntroStep } from "../../domain/intro.ts";
+import { leniencyFor } from "../../domain/settings.ts";
 import { Glyph } from "./CharacterBox.tsx";
 import { CharacterQuiz } from "./CharacterQuiz.tsx";
 import { gridSize } from "./gridSize.ts";
@@ -16,9 +17,10 @@ import { SessionBar } from "./SessionBar.tsx";
 import { SessionDone } from "./SessionDone.tsx";
 import type { Summary } from "../../domain/session.ts";
 import { useStudySession } from "./useStudySession.ts";
+import { WriteFromMemory, type WritingSettings } from "./WriteFromMemory.tsx";
 
 export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: string; onExit(): void }) {
-  const { state, notice, canUndo, leniency, finishWord, confirmGrade, undo, skipWord, editCardText } =
+  const { state, notice, canUndo, writing, finishWord, confirmGrade, undo, skipWord, editCardText } =
     useStudySession(db, deckId);
   const [size] = useState(gridSize);
   const onWord = state.kind === "writing" || state.kind === "result";
@@ -93,7 +95,7 @@ export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: stri
           key={state.current.card.id + state.position}
           current={state.current}
           size={size}
-          leniency={leniency}
+          writing={writing}
           onFinish={(chars) => finishWord(state, chars)}
           onLoadError={(char) => void skipWord(state.current, char)}
         />
@@ -111,8 +113,8 @@ function summaryText({ words, reviews, again }: Summary): string {
 interface WordProps {
   current: DueCard;
   size: number;
-  /** Hanzi Writer's stroke tolerance (strictness setting). */
-  leniency: number;
+  /** How characters are written from memory (settings). */
+  writing: WritingSettings;
   onFinish(characters: CharacterResult[]): void;
   onLoadError(char: string): void;
 }
@@ -130,7 +132,7 @@ const STEP_TEXT: Record<IntroStep, (char: string) => string> = {
  * word's characters each go through the intro (watch, trace, then from memory); only the
  * from-memory results are kept for the grade.
  */
-function WordWriting({ current, size, leniency, onFinish, onLoadError }: WordProps) {
+function WordWriting({ current, size, writing, onFinish, onLoadError }: WordProps) {
   const { card, deck } = current;
   const chars = charactersOf(card.hanzi);
   const { isNew } = current;
@@ -212,15 +214,25 @@ function WordWriting({ current, size, leniency, onFinish, onLoadError }: WordPro
             onDone={advance}
             onLoadError={onLoadError}
           />
-        ) : (
+        ) : step === "trace" ? (
           <CharacterQuiz
-            key={`${index}-${step}`}
+            key={`${index}-trace`}
             char={chars[index]}
             size={size}
-            leniency={leniency}
+            leniency={leniencyFor(writing.strictness)}
             label={label}
-            step={step}
-            onComplete={step === "trace" ? advance : completeCharacter}
+            step="trace"
+            onComplete={advance}
+            onLoadError={onLoadError}
+          />
+        ) : (
+          <WriteFromMemory
+            key={`${index}-write`}
+            writing={writing}
+            char={chars[index]}
+            size={size}
+            label={label}
+            onComplete={completeCharacter}
             onLoadError={onLoadError}
           />
         ))}
