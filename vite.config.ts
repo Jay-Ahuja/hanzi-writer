@@ -35,8 +35,8 @@ export default defineConfig({
         description: "Write Chinese words by hand, with spaced repetition.",
         display: "standalone",
         start_url: "/",
-        background_color: "#ffffff",
-        theme_color: "#2f5fd0",
+        background_color: "#003087",
+        theme_color: "#003087",
         icons: [
           { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" },
@@ -47,7 +47,7 @@ export default defineConfig({
         // Control the page on the first visit too, so what it fetches is cached from the start.
         clientsClaim: true,
         globPatterns: [
-          "**/*.{js,css,html,svg,png,webmanifest}",
+          "**/*.{js,css,html,svg,png,webmanifest,woff2}",
           "data/hsk-*.json",
           "data/characters.json",
           "data/LICENSES.txt",

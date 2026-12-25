@@ -1,11 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ScreenHeader } from "../../components/ScreenHeader.tsx";
 import type { HanziDb } from "../../db/db.ts";
 import { WEAK_DAYS } from "../../domain/charStats.ts";
+import { CharacterBox } from "../writing/CharacterBox.tsx";
 import { Practice } from "./Practice.tsx";
 import { useWeakCharacters, type WeakRow } from "./useWeakCharacters.ts";
 
 /** Weak characters, weakest first, and practising them (spec Flow 6, AC22). */
-export function WeakCharactersScreen({ db, onDone }: { db: HanziDb; onDone(): void }) {
+export function WeakCharactersScreen({
+  db,
+  onPractising,
+}: {
+  db: HanziDb;
+  /** Practice started or ended: it has no tab bar. */
+  onPractising(practising: boolean): void;
+}) {
   const { state, retry } = useWeakCharacters(db);
   const [practising, setPractising] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -17,17 +26,40 @@ export function WeakCharactersScreen({ db, onDone }: { db: HanziDb; onDone(): vo
     else (left.current ? practiseRef : headingRef).current?.focus();
   }, [practising]);
 
+  const latestOnPractising = useRef(onPractising);
+  useLayoutEffect(() => {
+    latestOnPractising.current = onPractising;
+  });
+  useLayoutEffect(() => {
+    latestOnPractising.current(practising);
+    return () => latestOnPractising.current(false);
+  }, [practising]);
+
   if (practising && state.kind === "ready") {
     return <Practice rows={state.rows} writing={state.writing} onLeave={() => setPractising(false)} />;
   }
   // Which script a character is in matters only when the list has both.
   const mixed = state.kind === "ready" && new Set(state.rows.map((r) => r.script)).size > 1;
 
+  const ready = state.kind === "ready" ? state : null;
+
   return (
     <main className="app">
-      <h1 tabIndex={-1} ref={headingRef}>
-        Weak characters
-      </h1>
+      <ScreenHeader title="Weak characters" headingRef={headingRef}>
+        {ready && ready.rows.length > 0 && (
+          <>
+            <p>Characters you made mistakes on or needed a hint for in the last {WEAK_DAYS} days.</p>
+            <button
+              type="button"
+              className="primary wide"
+              ref={practiseRef}
+              onClick={() => setPractising(true)}
+            >
+              {ready.rows.length === 1 ? "Practise it" : `Practise all ${ready.rows.length}`}
+            </button>
+          </>
+        )}
+      </ScreenHeader>
       {state.kind === "loading" ? (
         <p aria-busy="true">Loading…</p>
       ) : state.kind === "error" ? (
@@ -46,25 +78,14 @@ export function WeakCharactersScreen({ db, onDone }: { db: HanziDb; onDone(): vo
         </p>
       ) : (
         <>
-          <p>
-            Characters you made mistakes on or needed a hint for in the last {WEAK_DAYS} days. Practising them
-            doesn't change when your words come up.
-          </p>
-          <button type="button" className="primary" ref={practiseRef} onClick={() => setPractising(true)}>
-            Practise
-          </button>
           <ol className="weak" aria-label="Weak characters">
             {state.rows.map((r) => (
               <WeakItem key={`${r.script}|${r.char}`} row={r} showScript={mixed} />
             ))}
           </ol>
+          <p className="note">Practising doesn't change when your words come up.</p>
         </>
       )}
-      <div className="actions">
-        <button type="button" onClick={onDone}>
-          Back
-        </button>
-      </div>
     </main>
   );
 }
@@ -72,15 +93,16 @@ export function WeakCharactersScreen({ db, onDone }: { db: HanziDb; onDone(): vo
 function WeakItem({ row, showScript }: { row: WeakRow; showScript: boolean }) {
   return (
     <li>
-      <span className="weak-char" lang="zh">
-        {row.char}
-      </span>
+      <CharacterBox char={row.char} />
       <span className="weak-info">
-        <span className="word-pinyin">{row.pinyin}</span> {row.meaning}
-        {showScript && ` (${row.script})`}
+        <strong>{row.pinyin}</strong>{" "}
+        <span>
+          {row.meaning}
+          {showScript && ` (${row.script})`}
+        </span>
       </span>
       <span className="weak-count">
-        {row.count} {row.count === 1 ? "mistake or hint" : "mistakes or hints"}
+        <strong>{row.count}</strong> {row.count === 1 ? "mistake or hint" : "mistakes or hints"}
       </span>
     </li>
   );

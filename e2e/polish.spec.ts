@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures.ts";
+import { test, expect, expectToday, goHome, openDeck } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { drawStroke, medians, WRONG_STROKE, writeCharacter } from "./strokes.ts";
 
@@ -133,7 +133,7 @@ async function makeDeck(page: Page, name: string, words: string) {
   await page.getByRole("button", { name: "Look up" }).click();
   await expect(page.getByRole("region", { name: "Words to add" })).toBeVisible();
   await page.getByRole("button", { name: "Save deck" }).click();
-  await expect(page.getByRole("button", { name: `Edit ${name}` })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Options for ${name}` })).toBeVisible();
 }
 
 const openHome = async (page: Page, button: string) => {
@@ -177,8 +177,10 @@ for (const scheme of ["light", "dark"] as const) {
         await shoot(page, "home-first-run", { tab: true });
         await db.seed({ reviews: true });
         await page.reload();
-        await expect(page.getByText("5 due · 0 new", { exact: true })).toBeVisible();
+        await expectToday(page, 5, 0);
         await shoot(page, "home-normal", { tab: true });
+        await openDeck(page, "HSK 1 sample");
+        await shoot(page, "home-options", { tab: true });
         await openHome(page, "Turn off HSK 1 sample");
         await expect(page.getByText(/^No decks turned on/)).toBeVisible();
         await shoot(page, "home-none-on");
@@ -189,12 +191,12 @@ for (const scheme of ["light", "dark"] as const) {
         await shoot(page, "home-long");
         await openHome(page, "Settings");
         await db.closeDb();
-        await back(page);
+        await goHome(page);
         await expect(page.getByRole("alert")).toBeVisible();
         await shoot(page, "home-error");
         await db.openDb();
         await page.getByRole("button", { name: "Try again" }).click();
-        await expect(page.getByText(/ due · /).first()).toBeVisible();
+        await expectToday(page, 0, 2);
         const other = await context.newPage();
         await other.goto("/icon.svg");
         await other.evaluate(
@@ -227,7 +229,7 @@ for (const scheme of ["light", "dark"] as const) {
         await release(page);
         await expect(page.getByRole("list", { name: "Weak characters" })).toBeVisible();
         await shoot(page, "weak-normal", { tab: true });
-        await openHome(page, "Practise");
+        await openHome(page, "Practise all 9");
         await expect(grid(page)).toHaveAttribute("data-ready", "true");
         await shoot(page, "practice-start", { tab: true });
         await drawStroke(page, grid(page), WRONG_STROKE);
@@ -236,7 +238,7 @@ for (const scheme of ["light", "dark"] as const) {
         await expect(page.getByText("2 / 9")).toBeVisible();
         await shoot(page, "practice-next");
         await openHome(page, "Leave practice");
-        await back(page);
+        await goHome(page);
         await expect(page.getByRole("button", { name: "Weak characters" })).toBeVisible();
         await db.closeDb();
         await openHome(page, "Weak characters");
@@ -252,7 +254,7 @@ for (const scheme of ["light", "dark"] as const) {
         await db.seed({ reviews: true });
         await holdFetches(page, "shapes\\.json");
         await page.goto("/");
-        await openHome(page, "Study");
+        await openHome(page, "Start writing");
         await expect(page.locator(".grid-spinner")).toHaveCSS("opacity", "1");
         await shoot(page, "freehand-loading");
         await release(page);
@@ -267,7 +269,7 @@ for (const scheme of ["light", "dark"] as const) {
         await shoot(page, "freehand-revealing");
         await page.route("**/strokes/shapes.json", (r) => r.fulfill({ status: 503 }));
         await page.goto("/");
-        await openHome(page, "Study");
+        await openHome(page, "Start writing");
         await release(page);
         await expect(page.getByRole("alert")).toBeVisible();
         await shoot(page, "freehand-error", { tab: true });
@@ -283,7 +285,7 @@ for (const scheme of ["light", "dark"] as const) {
         await openHome(page, "Weak characters");
         await expect(page.getByRole("list", { name: "Weak characters" })).toBeVisible();
         await shoot(page, "weak-long");
-        await openHome(page, "Practise");
+        await openHome(page, "Practise it");
         await expect(grid(page)).toHaveAttribute("data-ready", "true");
         await shoot(page, "practice-long");
         await expect(grid(page)).toBeInViewport({ ratio: 1 });
@@ -310,7 +312,7 @@ for (const scheme of ["light", "dark"] as const) {
         await db.releaseTable();
         await expect(page.getByRole("list", { name: "Reviews due" })).toBeVisible();
         await shoot(page, "stats-long", { tab: true });
-        await back(page);
+        await goHome(page);
         await expect(page.getByRole("button", { name: "Stats" })).toBeVisible();
         await db.closeDb();
         await openHome(page, "Stats");
@@ -322,7 +324,7 @@ for (const scheme of ["light", "dark"] as const) {
         await db.seed({ reviews: true });
         await holdFetches(page, "strokes/|characters\\.json");
         await page.goto("/");
-        await openHome(page, "Study");
+        await openHome(page, "Start writing");
         await expect(grid(page)).toBeVisible();
         // Slow strokes: the spinner shows (after 300 ms), and goes once they're in.
         const spinner = page.locator(".grid-spinner");
@@ -343,12 +345,17 @@ for (const scheme of ["light", "dark"] as const) {
       test("deck: a long word list, editing, a dictionary draft", async ({ page, db }) => {
         await db.seed({ reviews: true });
         await page.goto("/");
+        await openDeck(page, "HSK 1 sample");
         await openHome(page, "Edit HSK 1 sample");
         await expect(page.getByRole("list", { name: "Words in this deck" })).toBeVisible();
         await page.getByRole("button", { name: "Edit 老师" }).click();
         await page.getByRole("form", { name: "Edit 老师" }).getByLabel("English").fill(ENGLISH);
         await page.getByRole("button", { name: "Save", exact: true }).click();
         await expect(page.getByRole("form", { name: "Edit 老师" })).toHaveCount(0);
+        await page.getByRole("button", { name: "Deck settings" }).click();
+        await shoot(page, "deck-settings", { tab: true });
+        await page.keyboard.press("Escape");
+        await openHome(page, "Add words");
         await page.getByLabel("Words, one per line").fill("打\n行");
         await page.getByRole("button", { name: "Look up" }).click();
         await expect(page.getByRole("region", { name: "Words to add" })).toBeVisible();
@@ -358,7 +365,7 @@ for (const scheme of ["light", "dark"] as const) {
       test("longword: a seven-character word and the longest HSK prompt", async ({ page }) => {
         await page.goto("/");
         await makeDeck(page, "Long words", "中华人民共和国");
-        await openHome(page, "Study");
+        await openHome(page, "Start writing");
         await expect(grid(page)).toHaveAttribute("data-ready", "true");
         await shoot(page, "writing-long-word");
         await expectSlots(page, 7);
@@ -369,13 +376,14 @@ for (const scheme of ["light", "dark"] as const) {
           e: string;
         }[];
         const english = words.find((w) => w.s === "呢")!.e;
+        await openDeck(page, "Long words");
         await openHome(page, "Edit Long words");
         await page.getByRole("button", { name: "Edit 中华人民共和国" }).click();
         await page.getByRole("form", { name: "Edit 中华人民共和国" }).getByLabel("English").fill(english);
         await page.getByRole("button", { name: "Save", exact: true }).click();
         await expect(page.getByRole("form", { name: "Edit 中华人民共和国" })).toHaveCount(0);
         await back(page);
-        await openHome(page, "Study");
+        await openHome(page, "Start writing");
         await expect(grid(page)).toHaveAttribute("data-ready", "true");
         await shoot(page, "writing-long-prompt");
       });

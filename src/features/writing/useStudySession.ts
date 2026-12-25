@@ -134,7 +134,7 @@ export function useStudySession(db: HanziDb, deckId?: string) {
       show({ ...result, saving: true });
       try {
         const log = await saveReview(db, card.id, result.characters, new Date(), grade);
-        progress.current = recordSaved(progress.current, card.id, grade);
+        progress.current = recordSaved(progress.current, card, grade);
         setLastReview({ log, result: { ...result, saving: false } });
         setNotice({ kind: "saved", text: `${card.hanzi}: ${GRADE_LABEL[grade]}` });
       } catch (e) {

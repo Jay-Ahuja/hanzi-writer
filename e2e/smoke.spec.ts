@@ -15,5 +15,5 @@ test("reads live data from IndexedDB, not a build-time snapshot", async ({ page,
   const list = page.getByRole("list", { name: "Decks" });
   await expect(list.getByRole("listitem")).toHaveCount(1);
   await expect(list).toContainText("HSK 1 sample");
-  await expect(list).toContainText("5 words");
+  await expect(list).toContainText("0 of 5 learned");
 });

@@ -137,7 +137,13 @@ describe("homeSummary", () => {
 
   it("is empty for a brand-new database", async () => {
     db = createDb(`test-${crypto.randomUUID()}`);
-    expect(await homeSummary(db, LATER)).toEqual({ decks: [], due: 0, new: 0, nextDue: null });
+    expect(await homeSummary(db, LATER)).toEqual({
+      decks: [],
+      due: 0,
+      new: 0,
+      nextNew: null,
+      nextDue: null,
+    });
   });
 });
 
@@ -216,6 +222,16 @@ describe("homeSummary: counts per deck", () => {
       [SAMPLE_DECK_NAME, 1, 2],
       ["Off", 0, 0],
     ]);
+  });
+
+  it("gives the next new word to study, and none once the day's new words are used up", async () => {
+    await seeded();
+    await setNewPerDay(2);
+    expect((await homeSummary(db, LATER)).nextNew).toMatchObject({ hanzi: "老师", pinyin: "lǎoshī" });
+    await saveReview(db, (await cardFor("老师")).id, CLEAN, LATER);
+    expect((await homeSummary(db, LATER)).nextNew).toMatchObject({ hanzi: "学生" });
+    await saveReview(db, (await cardFor("学生")).id, CLEAN, LATER);
+    expect((await homeSummary(db, LATER)).nextNew).toBeNull();
   });
 
   it("gives the next due time when nothing is left today", async () => {

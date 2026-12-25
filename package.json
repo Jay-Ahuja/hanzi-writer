@@ -26,6 +26,8 @@
     "icons": "node scripts/make-icons.mts"
   },
   "dependencies": {
+    "@fontsource-variable/eb-garamond": "^5.3.1",
+    "@fontsource-variable/source-sans-3": "^5.3.2",
     "dexie": "^4.4.7",
     "hanzi-writer": "^3.7.3",
     "react": "^19.3.1",

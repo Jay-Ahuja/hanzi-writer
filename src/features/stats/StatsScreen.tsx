@@ -1,30 +1,25 @@
 import { useEffect, useRef } from "react";
+import { Meter } from "../../components/Meter.tsx";
+import { ScreenHeader } from "../../components/ScreenHeader.tsx";
 import type { HanziDb } from "../../db/db.ts";
 import type { Stats } from "../../db/stats.ts";
 import { useStats } from "./useStats.ts";
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-
-/** "5% (2 of 40 reviews)". */
-function overrideText({ reviews, overridden }: Stats): string {
-  if (reviews === 0) return "No reviews yet";
-  return `${Math.round((100 * overridden) / reviews)}% (${overridden} of ${plural(reviews, "review")})`;
-}
-
-const dayName = (d: Date) =>
-  d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
+const shortDay = (d: Date) => d.toLocaleDateString(undefined, { weekday: "short" });
+const longDay = (d: Date) =>
+  d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
 
 /** Minimal stats (spec Flow 7, AC23). */
-export function StatsScreen({ db, onDone }: { db: HanziDb; onDone(): void }) {
+export function StatsScreen({ db }: { db: HanziDb }) {
   const { state, retry } = useStats(db);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), []);
 
   return (
     <main className="app">
-      <h1 tabIndex={-1} ref={headingRef}>
-        Stats
-      </h1>
+      <ScreenHeader title="Stats" headingRef={headingRef}>
+        {state.kind === "ready" && <BigNumbers stats={state.stats} />}
+      </ScreenHeader>
       {state.kind === "loading" ? (
         <p aria-busy="true">Loading…</p>
       ) : state.kind === "error" ? (
@@ -39,48 +34,59 @@ export function StatsScreen({ db, onDone }: { db: HanziDb; onDone(): void }) {
       ) : (
         <StatsView stats={state.stats} />
       )}
-      <div className="actions">
-        <button type="button" onClick={onDone}>
-          Back
-        </button>
-      </div>
     </main>
   );
 }
 
+function BigNumbers({ stats: { streak, today, reviews, overridden } }: { stats: Stats }) {
+  return (
+    <dl className="big-numbers">
+      <div>
+        <dt>day streak</dt>
+        <dd>{streak}</dd>
+      </div>
+      <div>
+        <dt>{today === 1 ? "review" : "reviews"} today</dt>
+        <dd>{today}</dd>
+      </div>
+      {/* The share means nothing before the first review. */}
+      {reviews > 0 && (
+        <div>
+          <dt>
+            grades you changed{" "}
+            <span className="visually-hidden">
+              ({overridden} of {reviews} {reviews === 1 ? "review" : "reviews"})
+            </span>
+          </dt>
+          <dd>{Math.round((100 * overridden) / reviews)}%</dd>
+        </div>
+      )}
+    </dl>
+  );
+}
+
 function StatsView({ stats }: { stats: Stats }) {
+  const busiest = Math.max(1, ...stats.forecast.map((f) => f.due));
   return (
     <>
-      <dl className="stat-rows">
-        <div>
-          <dt>Reviews today</dt>
-          <dd>{stats.today}</dd>
-        </div>
-        <div>
-          <dt>Streak</dt>
-          <dd>{plural(stats.streak, "day")}</dd>
-        </div>
-        <div>
-          <dt>Grades you changed</dt>
-          <dd>{overrideText(stats)}</dd>
-        </div>
-      </dl>
       <h2>Words learned</h2>
-      <ul className="stat-rows" aria-label="Words learned">
+      <ul className="learned" aria-label="Words learned">
         {stats.decks.map((d) => (
           <li key={d.id}>
             <span>{d.name}</span>
             <span>
               {d.learned} of {d.words}
             </span>
+            <Meter value={d.learned} max={d.words} />
           </li>
         ))}
       </ul>
       <h2>Reviews due</h2>
-      <ul className="stat-rows" aria-label="Reviews due">
+      <ul className="forecast" aria-label="Reviews due">
         {stats.forecast.map(({ day, due }, i) => (
-          <li key={day.getTime()}>
-            <span>{i === 0 ? "Today" : dayName(day)}</span>
+          <li key={day.getTime()} title={`${longDay(day)}: ${due} due`}>
+            <span>{i === 0 ? "Today" : shortDay(day)}</span>
+            <span className="forecast-bar" style={{ height: `${(100 * due) / busiest}px` }} />
             <span>{due}</span>
           </li>
         ))}

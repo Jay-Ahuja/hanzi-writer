@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
+import { Icon } from "../../components/Icon.tsx";
 import type { HanziDb } from "../../db/db.ts";
 import type { DueCard } from "../../domain/queue.ts";
 import type { CharacterResult } from "../../domain/grade.ts";
@@ -6,28 +7,56 @@ import { charactersOf } from "../../domain/card.ts";
 import { promptParts } from "../../domain/prompt.ts";
 import { firstStep, nextStep, type IntroStep } from "../../domain/intro.ts";
 import { leniencyFor } from "../../domain/settings.ts";
+import { Glyph } from "./CharacterBox.tsx";
 import { CharacterQuiz } from "./CharacterQuiz.tsx";
 import { gridSize } from "./gridSize.ts";
 import { StrokeAnimation } from "./StrokeAnimation.tsx";
 import { promptSize } from "./promptSize.ts";
 import { ResultScreen } from "./ResultScreen.tsx";
+import { SessionBar } from "./SessionBar.tsx";
+import { SessionDone } from "./SessionDone.tsx";
 import type { Summary } from "../../domain/session.ts";
-import { useStudySession, type Notice } from "./useStudySession.ts";
+import { useStudySession } from "./useStudySession.ts";
 import { WriteFromMemory, type WritingSettings } from "./WriteFromMemory.tsx";
 
 export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: string; onExit(): void }) {
   const { state, notice, canUndo, writing, finishWord, confirmGrade, undo, skipWord, editCardText } =
     useStudySession(db, deckId);
   const [size] = useState(gridSize);
-  const undoButton = canUndo && (
-    <button type="button" onClick={() => void undo()}>
-      Undo
-    </button>
-  );
+  const onWord = state.kind === "writing" || state.kind === "result";
 
   return (
     <main className="app study">
-      <NoticeLine notice={notice} />
+      {/* One element for the whole session, so its status line is one live region. */}
+      <div className="band session-top">
+        {onWord && (
+          <SessionBar
+            leaveLabel="Leave session"
+            onLeave={onExit}
+            // A written word already counts: the bar moves as its result shows.
+            done={state.position - (state.kind === "writing" ? 1 : 0)}
+            position={state.position}
+            total={state.total}
+          >
+            {canUndo && (
+              <button type="button" className="icon-button" aria-label="Undo" onClick={() => void undo()}>
+                <Icon name="undo" />
+              </button>
+            )}
+          </SessionBar>
+        )}
+        <div className="session-meta">
+          <p role="status" className="notice">
+            {notice?.kind === "saved" ? notice.text : ""}
+          </p>
+          {onWord && <span data-testid="session-deck">{state.current.deck.name}</span>}
+        </div>
+      </div>
+      {notice?.kind === "error" && (
+        <p role="alert" className="notice notice-error">
+          {notice.text}
+        </p>
+      )}
       {state.kind === "loading" ? (
         <p aria-busy="true">Loading…</p>
       ) : state.kind === "error" ? (
@@ -38,43 +67,37 @@ export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: stri
           </button>
         </>
       ) : state.kind === "done" ? (
-        <section className="done">
-          <h1>All done for now</h1>
-          <p>{summaryText(state.summary)}</p>
-          <div className="actions">
-            {undoButton}
-            <button type="button" onClick={onExit}>
-              Home
+        <SessionDone
+          title="All done for now"
+          text={summaryText(state.summary)}
+          characters={state.summary.characters}
+        >
+          <button type="button" className="primary" onClick={onExit}>
+            Home
+          </button>
+          {canUndo && (
+            <button type="button" className="quiet" onClick={() => void undo()}>
+              Undo last grade
             </button>
-          </div>
-        </section>
+          )}
+        </SessionDone>
       ) : state.kind === "result" ? (
-        <>
-          <PromptMeta deckName={state.current.deck.name} position={state.position} total={state.total} />
-          <ResultScreen
-            card={state.current.card}
-            characters={state.characters}
-            proposed={state.proposed}
-            saving={state.saving}
-            onGrade={(grade) => void confirmGrade(state, grade)}
-            onEditText={(text) => editCardText(state, text)}
-          />
-          <div className="actions">
-            <LeaveButton onExit={onExit} />
-          </div>
-        </>
+        <ResultScreen
+          card={state.current.card}
+          characters={state.characters}
+          proposed={state.proposed}
+          saving={state.saving}
+          onGrade={(grade) => void confirmGrade(state, grade)}
+          onEditText={(text) => editCardText(state, text)}
+        />
       ) : (
         <WordWriting
           key={state.current.card.id + state.position}
           current={state.current}
-          position={state.position}
-          total={state.total}
           size={size}
           writing={writing}
-          undoButton={undoButton}
           onFinish={(chars) => finishWord(state, chars)}
           onLoadError={(char) => void skipWord(state.current, char)}
-          onExit={onExit}
         />
       )}
     </main>
@@ -87,53 +110,17 @@ function summaryText({ words, reviews, again }: Summary): string {
   return `${w}${r}, ${again} graded Again.`;
 }
 
-function PromptMeta({ deckName, position, total }: { deckName: string; position: number; total: number }) {
-  return (
-    <div className="prompt-meta">
-      <span>{deckName}</span>
-      <span>
-        {position} / {total}
-      </span>
-    </div>
-  );
-}
-
-function LeaveButton({ onExit }: { onExit(): void }) {
-  return (
-    <button type="button" className="leave" onClick={onExit}>
-      Leave session
-    </button>
-  );
-}
-
-function NoticeLine({ notice }: { notice: Notice | null }) {
-  return (
-    <>
-      <p role="status" className="notice">
-        {notice?.kind === "saved" ? notice.text : ""}
-      </p>
-      {notice?.kind === "error" && (
-        <p role="alert" className="notice notice-error">
-          {notice.text}
-        </p>
-      )}
-    </>
-  );
-}
-
 interface WordProps {
   current: DueCard;
-  position: number;
-  total: number;
   size: number;
   /** How characters are written from memory (settings). */
   writing: WritingSettings;
-  undoButton: ReactNode;
   onFinish(characters: CharacterResult[]): void;
   onLoadError(char: string): void;
-  onExit(): void;
 }
 
+const STEPS: readonly IntroStep[] = ["watch", "trace", "write"];
+const STEP_NAME: Record<IntroStep, string> = { watch: "Watch", trace: "Trace", write: "Write" };
 const STEP_TEXT: Record<IntroStep, (char: string) => string> = {
   watch: (c) => `Watch the stroke order of ${c}`,
   trace: (c) => `Trace ${c} over its outline`,
@@ -141,21 +128,11 @@ const STEP_TEXT: Record<IntroStep, (char: string) => string> = {
 };
 
 /**
- * Prompt card, one slot per character, and the grid for the character being written. A new
+ * The prompt, one slot per character, and the grid for the character being written. A new
  * word's characters each go through the intro (watch, trace, then from memory); only the
  * from-memory results are kept for the grade.
  */
-function WordWriting({
-  current,
-  position,
-  total,
-  size,
-  writing,
-  undoButton,
-  onFinish,
-  onLoadError,
-  onExit,
-}: WordProps) {
+function WordWriting({ current, size, writing, onFinish, onLoadError }: WordProps) {
   const { card, deck } = current;
   const chars = charactersOf(card.hanzi);
   const { isNew } = current;
@@ -187,16 +164,8 @@ function WordWriting({
 
   return (
     <>
-      <section className="prompt" aria-label="Prompt">
-        <PromptMeta deckName={deck.name} position={position} total={total} />
-        {isNew && index < chars.length && (
-          <p className="intro-step">
-            <span className="prompt-new">New word</span>{" "}
-            <span data-testid="intro-step" aria-live="polite">
-              {STEP_TEXT[step](chars[index])}
-            </span>
-          </p>
-        )}
+      <section className="band prompt" aria-label="Prompt">
+        {isNew && <p className="prompt-new">New word</p>}
         {showEnglish && (
           <h1 className={promptSize(`${card.english} ${card.contextNote}`)}>
             {card.english}
@@ -205,18 +174,36 @@ function WordWriting({
         )}
         {showPinyin &&
           (showEnglish ? <p className="prompt-pinyin">{card.pinyin}</p> : <h1>{card.pinyin}</h1>)}
+        {isNew && (
+          <ol className="steps" aria-label="Steps">
+            {STEPS.map((s, i) => (
+              <li
+                key={s}
+                className={i < STEPS.indexOf(step) ? "step-done" : undefined}
+                aria-current={s === step ? "step" : undefined}
+              >
+                {STEP_NAME[s]}
+              </li>
+            ))}
+          </ol>
+        )}
+        <ol className={chars.length === 1 && isNew ? "slots visually-hidden" : "slots"} aria-label="Word">
+          {chars.map((c, i) => (
+            <li
+              key={i}
+              className={i === index ? "slot slot-current" : "slot"}
+              aria-current={i === index ? "step" : undefined}
+            >
+              {i < index && <Glyph char={c} />}
+            </li>
+          ))}
+        </ol>
       </section>
-      <ol className="slots" aria-label="Word">
-        {chars.map((c, i) => (
-          <li
-            key={i}
-            className={i === index ? "slot slot-current" : "slot"}
-            aria-current={i === index ? "step" : undefined}
-          >
-            {i < index ? c : ""}
-          </li>
-        ))}
-      </ol>
+      {isNew && index < chars.length && (
+        <p className="tip" data-testid="intro-step" aria-live="polite">
+          {STEP_TEXT[step](chars[index])}
+        </p>
+      )}
       {index < chars.length &&
         (step === "watch" ? (
           <StrokeAnimation
@@ -249,10 +236,6 @@ function WordWriting({
             onLoadError={onLoadError}
           />
         ))}
-      <div className="actions">
-        {undoButton}
-        <LeaveButton onExit={onExit} />
-      </div>
     </>
   );
 }

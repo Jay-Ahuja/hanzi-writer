@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CharacterResult } from "../../domain/grade.ts";
 import { GridLines } from "./GridLines.tsx";
 import { GridSpinner } from "./GridSpinner.tsx";
+import { useStrokes } from "./useStrokes.ts";
 import { createWriter } from "./writer.ts";
 
 /** How long a finished character stays on the grid, so its last stroke visibly snaps into place. */
@@ -53,6 +54,8 @@ export function CharacterQuiz({
   const [strokesDone, setStrokesDone] = useState(0);
   const [mistakes, setMistakes] = useState(0);
   const [hinted, setHinted] = useState(false);
+  /** The stroke last shown as a hint; its message stays until that stroke is written. */
+  const [shownStroke, setShownStroke] = useState<number | null>(null);
   const [revealing, setRevealing] = useState(false);
   // The last stroke is in: the character pauses on the grid, and Hint/Reveal are off.
   const [complete, setComplete] = useState(false);
@@ -66,10 +69,16 @@ export function CharacterQuiz({
   });
   const padding = Math.round(size * 0.05);
   const trace = step === "trace";
+  const strokeCount = useStrokes(char)?.[0].strokes.length;
 
   const markHinted = () => {
     counts.current.hinted = true;
     setHinted(true);
+  };
+  /** The next stroke is lighting up on the grid: say so. */
+  const markStrokeShown = () => {
+    markHinted();
+    setShownStroke(counts.current.strokesDone);
   };
 
   useEffect(() => {
@@ -88,6 +97,8 @@ export function CharacterQuiz({
       // Slower than the default flash, so a hint is visible long enough to follow.
       strokeHighlightSpeed: 0.5,
       highlightOnComplete: false,
+      // The learner's own line: about as thick as the character's strokes.
+      drawingWidth: Math.max(8, Math.round(size * 0.04)),
       onLoadError: () => callbacks.current.onLoadError(char),
     });
     const { writer } = handle;
@@ -104,7 +115,7 @@ export function CharacterQuiz({
             counts.current.mistakes++;
             setMistakes(counts.current.mistakes);
             // Hanzi Writer shows the hint itself at this point (showHintAfterMisses).
-            if (s.mistakesOnStroke >= HINT_AFTER_MISTAKES) markHinted();
+            if (s.mistakesOnStroke >= HINT_AFTER_MISTAKES) markStrokeShown();
           },
           onComplete: () => {
             counts.current.complete = true;
@@ -134,7 +145,7 @@ export function CharacterQuiz({
 
   function hint() {
     if (!live.current || off || counts.current.complete) return;
-    markHinted();
+    markStrokeShown();
     void live.current.writer.highlightStroke(counts.current.strokesDone);
   }
 
@@ -150,6 +161,7 @@ export function CharacterQuiz({
     if (live.current !== current) return;
     counts.current.strokesDone = 0;
     setStrokesDone(0);
+    setShownStroke(null);
     current.startQuiz();
     setRevealing(false);
   }
@@ -157,7 +169,7 @@ export function CharacterQuiz({
   return (
     <>
       <div
-        className="grid"
+        className={complete ? "grid grid-complete" : "grid"}
         style={{ width: size, height: size }}
         data-testid="writing-grid"
         data-step={step}
@@ -175,8 +187,15 @@ export function CharacterQuiz({
       >
         <GridLines />
         {!ready && <GridSpinner />}
+        {/* Remounted by every mistake, so its red flash plays again. */}
+        {mistakes > 0 && <span key={mistakes} className="grid-miss" aria-hidden="true" />}
         <div ref={target} className="grid-writer" />
       </div>
+      <p className="tip tip-stroke" aria-live="polite">
+        {trace
+          ? strokeCount && `Stroke ${Math.min(strokesDone + 1, strokeCount)} of ${strokeCount}`
+          : shownStroke === strokesDone && !complete && "Watch the next stroke, then draw it."}
+      </p>
       {trace ? (
         <div className="quiz-actions" style={{ width: size }} aria-hidden="true" />
       ) : (

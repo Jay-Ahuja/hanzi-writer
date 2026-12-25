@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures.ts";
+import { test, expect, goHome } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { drawStroke, medians, passIntro, writeCharacter } from "./strokes.ts";
 
@@ -11,9 +11,11 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const ink = (page: Page) => grid(page).locator(".ink path");
 const refusal = (page: Page) => page.getByRole("alert").filter({ hasText: "doesn't look like" });
 
+const practise = (page: Page) => page.getByRole("button", { name: /^Practise/ }).click();
+
 async function startStudy(page: Page) {
   await page.goto("/");
-  await button(page, "Study").click();
+  await button(page, "Start writing").click();
   await expect(grid(page)).toHaveAttribute("data-mode", "freehand");
 }
 
@@ -276,7 +278,7 @@ test("a stroke that starts above the grid selects no text while writing, in Stud
   };
   await page.goto("/");
   await button(page, "Weak characters").click();
-  await button(page, "Practise").click();
+  await practise(page);
   await expect(grid(page)).toHaveAttribute("data-mode", "freehand");
   await dragFromHeading();
   expect(await selected()).toBe("");
@@ -318,7 +320,7 @@ test("with the keyboard, Check keeps the focus from one character to the next; a
 test("a new word is still watched and traced first, then written freehand", async ({ page, db }) => {
   await db.seed();
   await page.goto("/");
-  await button(page, "Study").click();
+  await button(page, "Start writing").click();
   await passIntro(page, grid(page), "老");
   await expect(grid(page)).toHaveAttribute("data-mode", "freehand");
   await writeCharacter(page, grid(page), "老");
@@ -429,25 +431,24 @@ test("the writing mode setting switches Study and practice between freehand and 
   await page.reload();
   await button(page, "Settings").click();
   await expect(page.getByRole("radio", { name: /^Stroke by stroke/ })).toBeChecked();
-  await button(page, "Back").click();
+  await goHome(page);
 
-  await button(page, "Study").click();
+  await button(page, "Start writing").click();
   await expect(grid(page)).toHaveAttribute("data-ready", "true");
   await expect(button(page, "Hint")).toBeVisible();
   await expect(button(page, "Check")).toHaveCount(0);
   await button(page, "Leave session").click();
   await button(page, "Weak characters").click();
-  await button(page, "Practise").click();
+  await practise(page);
   await expect(button(page, "Hint")).toBeVisible();
   await button(page, "Leave practice").click();
-  await button(page, "Back").click();
 
   await button(page, "Settings").click();
   await page.getByRole("radio", { name: /^Freehand/ }).check();
   await expect(page.getByRole("status")).toHaveText("Writing: Freehand.");
-  await button(page, "Back").click();
+  await goHome(page);
   await button(page, "Weak characters").click();
-  await button(page, "Practise").click();
+  await practise(page);
   await expect(button(page, "Check")).toBeVisible();
   await expect(button(page, "Hint")).toHaveCount(0);
 });
@@ -460,7 +461,7 @@ test("practice is freehand too: a refused character counts there and nothing is 
   await page.goto("/");
   const before = await db.dump();
   await button(page, "Weak characters").click();
-  await button(page, "Practise").click();
+  await practise(page);
   await draw(page, medians("学"));
   await button(page, "Check").click();
   await expect(refusal(page)).toBeVisible();

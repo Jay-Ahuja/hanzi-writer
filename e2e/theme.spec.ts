@@ -56,7 +56,7 @@ for (const scheme of ["dark", "light"] as const) {
     expect(await contrastIn(page, text, bg)).toBeGreaterThan(7);
 
     // The accepted strokes are written in ink that stands out from the page.
-    await page.getByRole("button", { name: "Study", exact: true }).click();
+    await page.getByRole("button", { name: "Start writing" }).click();
     await writeCharacter(page, grid(page), "老", { to: 2 });
     await expect.poll(() => visibleStrokes(grid(page))).toBeGreaterThanOrEqual(2);
     for (const c of await strokeColours(grid(page))) expect(await contrastIn(page, c, bg)).toBeGreaterThan(3);
@@ -80,15 +80,19 @@ for (const scheme of ["dark", "light"] as const) {
 
     // Result screen: tone colours (1 red, 2 green, 3 blue, 4 purple, neutral grey) read as text.
     await page.getByRole("button", { name: "Leave session" }).click();
-    await page.getByRole("button", { name: "Study", exact: true }).click();
+    await page.getByRole("button", { name: "Start writing" }).click();
     await writeCharacter(page, grid(page), "老");
     await writeCharacter(page, grid(page), "师");
     const result = page.getByRole("region", { name: "Result" });
     await expect(result).toBeVisible();
-    const tones = await result
-      .locator("[class^='tone-']")
-      .evaluateAll((els) => els.map((e) => getComputedStyle(e).color));
-    expect(tones.length).toBeGreaterThan(0);
-    for (const c of tones) expect(await contrastIn(page, c, bg)).toBeGreaterThanOrEqual(4.5);
+    const tones = await result.locator("[class^='tone-']").evaluateAll((els) =>
+      els.map((e) => [
+        getComputedStyle(e).color,
+        // The word and its pinyin are on the navy band, the breakdown on the page.
+        getComputedStyle(e.closest(".band") ?? document.body).backgroundColor,
+      ]),
+    );
+    expect(new Set(tones.map(([, on]) => on)).size).toBe(2);
+    for (const [c, on] of tones) expect(await contrastIn(page, c, on)).toBeGreaterThanOrEqual(4.5);
   });
 }

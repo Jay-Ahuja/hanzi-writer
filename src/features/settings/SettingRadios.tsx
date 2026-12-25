@@ -38,7 +38,7 @@ export function SettingRadios<T extends string>(props: Props<T>) {
   }
 
   return (
-    <fieldset className="field">
+    <fieldset>
       <legend>{legend}</legend>
       {options.map((o) => (
         <label key={o} className="radio">
@@ -49,7 +49,9 @@ export function SettingRadios<T extends string>(props: Props<T>) {
             checked={(choosing ?? saved) === o}
             onChange={() => void choose(o)}
           />
-          {labels[o]}: {hints[o]}
+          <span>
+            <strong>{labels[o]}</strong> <span>{hints[o]}</span>
+          </span>
         </label>
       ))}
     </fieldset>

@@ -9,10 +9,13 @@ import {
   type SessionProgress,
 } from "./session.ts";
 
+/** The words of cards a, b and c; a and b share 学. */
+const WORDS: Record<string, string> = { a: "学生", b: "同学", c: "好𠀾" };
+
 const run = (...steps: ((p: SessionProgress) => SessionProgress)[]) =>
   steps.reduce((p, f) => f(p), emptyProgress());
 const saved = (cardId: string, grade: "again" | "hard" | "good" | "easy") => (p: SessionProgress) =>
-  recordSaved(p, cardId, grade);
+  recordSaved(p, { id: cardId, hanzi: WORDS[cardId] ?? cardId }, grade);
 const skipped = (cardId: string) => (p: SessionProgress) => recordSkipped(p, cardId);
 const undone = (cardId: string) => (p: SessionProgress) => recordUndo(p, cardId);
 
@@ -39,16 +42,33 @@ describe("place", () => {
 
 describe("summary", () => {
   it("is all zero for an empty session", () => {
-    expect(summary(emptyProgress())).toEqual({ words: 0, reviews: 0, again: 0 });
+    expect(summary(emptyProgress())).toEqual({ words: 0, reviews: 0, again: 0, characters: [] });
   });
 
   it("counts a word once in words, every review, and reviews graded Again", () => {
     const p = run(saved("a", "again"), saved("b", "hard"), saved("a", "good"));
-    expect(summary(p)).toEqual({ words: 2, reviews: 3, again: 1 });
+    expect(summary(p)).toMatchObject({ words: 2, reviews: 3, again: 1 });
   });
 
   it("leaves skipped words out", () => {
-    expect(summary(run(saved("a", "good"), skipped("b")))).toEqual({ words: 1, reviews: 1, again: 0 });
+    expect(summary(run(saved("a", "good"), skipped("b")))).toEqual({
+      words: 1,
+      reviews: 1,
+      again: 0,
+      characters: ["学", "生"],
+    });
+  });
+});
+
+describe("summary's characters", () => {
+  it("are each character written, once, in the order first written", () => {
+    const p = run(saved("a", "again"), saved("b", "good"), saved("a", "good"), saved("c", "easy"));
+    expect(summary(p).characters).toEqual(["学", "生", "同", "好", "𠀾"]);
+  });
+
+  it("lose an undone word's, unless another word has them", () => {
+    const p = run(saved("a", "good"), saved("b", "good"), undone("a"));
+    expect(summary(p).characters).toEqual(["同", "学"]);
   });
 });
 
@@ -56,10 +76,10 @@ describe("recordUndo", () => {
   it("takes back only the card's latest review, so the summary and position step back", () => {
     const p = run(saved("a", "again"), saved("b", "good"), saved("a", "hard"), undone("a"));
     expect(p.saved).toEqual([
-      { cardId: "a", grade: "again" },
-      { cardId: "b", grade: "good" },
+      { cardId: "a", hanzi: "学生", grade: "again" },
+      { cardId: "b", hanzi: "同学", grade: "good" },
     ]);
-    expect(summary(p)).toEqual({ words: 2, reviews: 2, again: 1 });
+    expect(summary(p)).toMatchObject({ words: 2, reviews: 2, again: 1 });
     expect(place(p, 1)).toEqual({ position: 3, total: 3 });
   });
 
@@ -72,7 +92,7 @@ describe("recordUndo", () => {
 describe("progress is immutable", () => {
   it("returns new progress and leaves the old one as it was", () => {
     const start = emptyProgress();
-    const after = recordSkipped(recordSaved(start, "a", "good"), "b");
+    const after = recordSkipped(recordSaved(start, { id: "a", hanzi: "学生" }, "good"), "b");
     expect(start.saved).toEqual([]);
     expect(start.skipped.size).toBe(0);
     expect(after.saved).toHaveLength(1);

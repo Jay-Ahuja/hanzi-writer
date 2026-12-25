@@ -1,3 +1,5 @@
+import type { Card } from "../db/db.ts";
+import { charactersOf } from "./card.ts";
 import type { Grade } from "./grade.ts";
 
 /** The session summary shown when nothing is left. */
@@ -8,6 +10,8 @@ export interface Summary {
   reviews: number;
   /** Reviews graded Again. */
   again: number;
+  /** Every character of those words once, in the order first written. */
+  characters: string[];
 }
 
 /**
@@ -15,7 +19,7 @@ export interface Summary {
  * (stroke data failed to load). Immutable: each `record…` returns new progress.
  */
 export interface SessionProgress {
-  readonly saved: readonly { cardId: string; grade: Grade }[];
+  readonly saved: readonly { cardId: string; hanzi: string; grade: Grade }[];
   readonly skipped: ReadonlySet<string>;
 }
 
@@ -23,8 +27,12 @@ export function emptyProgress(): SessionProgress {
   return { saved: [], skipped: new Set() };
 }
 
-export function recordSaved(p: SessionProgress, cardId: string, grade: Grade): SessionProgress {
-  return { ...p, saved: [...p.saved, { cardId, grade }] };
+export function recordSaved(
+  p: SessionProgress,
+  { id, hanzi }: Pick<Card, "id" | "hanzi">,
+  grade: Grade,
+): SessionProgress {
+  return { ...p, saved: [...p.saved, { cardId: id, hanzi, grade }] };
 }
 
 /** Take back the card's latest saved review (Undo). No saved review of the card: unchanged. */
@@ -53,5 +61,6 @@ export function summary(p: SessionProgress): Summary {
     words: new Set(p.saved.map((s) => s.cardId)).size,
     reviews: p.saved.length,
     again: p.saved.filter((s) => s.grade === "again").length,
+    characters: [...new Set(p.saved.flatMap((s) => charactersOf(s.hanzi)))],
   };
 }

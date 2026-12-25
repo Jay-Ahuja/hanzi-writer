@@ -5,7 +5,7 @@ import { charactersOf, type CardText } from "../../domain/card.ts";
 import type { CharacterResult, Grade } from "../../domain/grade.ts";
 import { syllables, toneOf } from "../../domain/pinyin.ts";
 import type { Card } from "../../db/db.ts";
-import { describeResult, GRADE_LABEL, GRADES } from "./grades.ts";
+import { describeResult, GRADE_LABEL, GRADES, whyProposed } from "./grades.ts";
 import { StrokeReplay } from "./StrokeReplay.tsx";
 import { useCharacterTable } from "./useCharacterTable.ts";
 
@@ -48,7 +48,8 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
   });
 
   useEffect(() => {
-    proposedButton.current?.focus();
+    // The grades stick to the bottom, always in view: scrolling to them would only hide the word.
+    proposedButton.current?.focus({ preventScroll: true });
   }, []);
 
   // A clean word continues as Good on a tap anywhere on the page outside a button. A pointer
@@ -70,47 +71,28 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
 
   return (
     <section className="result" aria-label="Result">
-      <h1 className="result-word" lang="zh">
-        {chars.map((c, i) => (
-          <span key={i} className={split ? `tone-${split[i].tone}` : undefined}>
-            {c}
-          </span>
-        ))}
-      </h1>
-      <p className="result-pinyin" data-testid="result-pinyin">
-        {split
-          ? split.map((s, i) => (
-              <span key={i} className={`tone-${s.tone}`}>
-                {s.text}
-              </span>
-            ))
-          : card.pinyin}
-      </p>
-      <div className="result-english-row">
+      <div className="band result-top">
+        <h1 className="result-word" lang="zh">
+          {chars.map((c, i) => (
+            <span key={i} className={split ? `tone-${split[i].tone}` : undefined}>
+              {c}
+            </span>
+          ))}
+        </h1>
+        <p className="result-pinyin" data-testid="result-pinyin">
+          {split
+            ? split.map((s, i) => (
+                <span key={i} className={`tone-${s.tone}`}>
+                  {s.text}
+                </span>
+              ))
+            : card.pinyin}
+        </p>
         <p className="result-english">
           {card.english}
           {card.contextNote && <span className="prompt-note"> {card.contextNote}</span>}
         </p>
-        <button
-          type="button"
-          ref={editButton}
-          className="link-button"
-          aria-expanded={editing}
-          onClick={() => setEditing(true)}
-        >
-          Edit English and note
-        </button>
       </div>
-      {editing && (
-        <CardTextForm
-          hanzi={card.hanzi}
-          initial={card}
-          opener={editButton}
-          onSave={onEditText}
-          onClose={() => setEditing(false)}
-        />
-      )}
-
       {details.kind === "error" && (
         <div className="study-row">
           <p role="alert" className="notice notice-error">
@@ -133,8 +115,8 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
                 {info ? (
                   <>
                     <p>
-                      <span className={`tone-${tone}`}>{info.pinyin}</span> (
-                      {tone === 5 ? "neutral tone" : `tone ${tone}`})
+                      <strong className={`tone-${tone}`}>{info.pinyin}</strong>{" "}
+                      {tone === 5 ? "neutral tone" : `tone ${tone}`}
                     </p>
                     <p>{info.meaning}</p>
                     <p>
@@ -146,36 +128,61 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
                 ) : details.kind === "error" ? null : (
                   <p>No details for this character.</p>
                 )}
-                <p className="breakdown-result">
-                  <span lang="zh">{c}</span>: {describeResult(characters[i])}
-                </p>
               </div>
+              <p className="breakdown-result">
+                <span className="visually-hidden" lang="zh">
+                  {c}:{" "}
+                </span>
+                {describeResult(characters[i])}
+              </p>
             </li>
           );
         })}
       </ul>
 
-      <div className="grades" role="group" aria-label="Grade">
-        {GRADES.map((g) => (
-          <button
-            key={g}
-            type="button"
-            ref={g === proposed ? proposedButton : undefined}
-            className={g === proposed ? "grade grade-proposed" : "grade"}
-            // aria-disabled, not disabled: the clicked button keeps focus through a failed save.
-            aria-disabled={saving || editing}
-            onClick={() => grade(g)}
-          >
-            {GRADE_LABEL[g]}
-            {g === proposed && <span className="grade-tag">proposed</span>}
-          </button>
-        ))}
-      </div>
-      {clean && !editing && (
-        <p className="result-continue" style={{ visibility: tappable ? "visible" : "hidden" }}>
-          Tap anywhere to continue
-        </p>
+      <button
+        type="button"
+        ref={editButton}
+        className="link-button"
+        aria-expanded={editing}
+        onClick={() => setEditing(true)}
+      >
+        Edit English and note
+      </button>
+      {editing && (
+        <CardTextForm
+          hanzi={card.hanzi}
+          initial={card}
+          opener={editButton}
+          onSave={onEditText}
+          onClose={() => setEditing(false)}
+        />
       )}
+
+      <div className="feedback">
+        <p>{whyProposed(characters)}</p>
+        <div className="grades" role="group" aria-label="Grade">
+          {GRADES.map((g) => (
+            <button
+              key={g}
+              type="button"
+              ref={g === proposed ? proposedButton : undefined}
+              className={g === proposed ? "grade grade-proposed" : "grade"}
+              // aria-disabled, not disabled: the clicked button keeps focus through a failed save.
+              aria-disabled={saving || editing}
+              onClick={() => grade(g)}
+            >
+              {GRADE_LABEL[g]}
+              {g === proposed && <span className="visually-hidden"> proposed</span>}
+            </button>
+          ))}
+        </div>
+        {clean && !editing && (
+          <p className="result-continue" style={{ visibility: tappable ? "visible" : "hidden" }}>
+            Tap anywhere to continue
+          </p>
+        )}
+      </div>
     </section>
   );
 }

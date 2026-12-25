@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures.ts";
+import { test, expect, expectToday, openDeck } from "./fixtures.ts";
 import { writeCharacter } from "./strokes.ts";
 
 // The app's real viewports: phone, iPad (portrait) and desktop. Each run saves screenshots of
@@ -15,10 +15,10 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await page.setViewportSize(viewport);
     await db.seed({ reviews: true });
     await page.goto("/");
-    await expect(page.getByText("5 due · 0 new", { exact: true })).toBeVisible();
+    await expectToday(page, 5, 0);
     await page.screenshot({ path: `test-results/screenshots/home-${name}.png` });
 
-    await page.getByRole("button", { name: "Study", exact: true }).click();
+    await page.getByRole("button", { name: "Start writing" }).click();
     const grid = page.getByTestId("writing-grid");
     await expect(grid).toHaveAttribute("data-ready", "true");
     const box = (await grid.boundingBox())!;
@@ -63,12 +63,13 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await add.getByLabel("Script").selectOption({ label: "Simplified" });
     await add.getByRole("button", { name: "Add" }).click();
     // Wait until HSK 2 is added: Playwright's retries on a disabled button scroll it to the top of
-    // the page, which pushes Study off screen.
+    // the page, which pushes Start writing off screen.
+    await openDeck(page, "HSK 1 · traditional");
     const turnOff = page.getByRole("button", { name: "Turn off HSK 1 · traditional" });
     await expect(turnOff).toBeEnabled();
     await turnOff.click();
     await expect(page.getByRole("list", { name: "Turned-off decks" })).toContainText("HSK 1 · traditional");
-    await expect(page.getByRole("button", { name: "Study", exact: true })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Start writing" })).toBeInViewport();
     // Nothing wider than the screen.
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
@@ -81,7 +82,7 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await page.setViewportSize(viewport);
     await db.seed(); // new words
     await page.goto("/");
-    await page.getByRole("button", { name: "Study", exact: true }).click();
+    await page.getByRole("button", { name: "Start writing" }).click();
     const grid = page.getByTestId("writing-grid");
     await expect(grid).toHaveAttribute("data-step", "watch");
     await expect(grid).toHaveAttribute("data-ready", "true");
@@ -126,6 +127,7 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
 
     await page.getByLabel("Add 行 xíng").check();
     await page.getByRole("button", { name: "Save deck" }).click();
+    await openDeck(page, "Food and drink");
     await page.getByRole("button", { name: "Edit Food and drink" }).click();
     await page.getByRole("button", { name: "Edit 老师" }).click();
     await expect(page.getByRole("form", { name: "Edit 老师" })).toBeVisible();
@@ -153,7 +155,6 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await page.screenshot({ path: `test-results/screenshots/practice-${name}.png` });
 
     await page.getByRole("button", { name: "Leave practice" }).click();
-    await page.getByRole("button", { name: "Back", exact: true }).click();
     await page.getByRole("button", { name: "Stats" }).click();
     await expect(page.getByRole("list", { name: "Reviews due" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

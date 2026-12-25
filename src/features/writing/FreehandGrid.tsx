@@ -123,6 +123,8 @@ export function FreehandGrid({ char, size, tolerance, label, onComplete, onLoadE
   }
 
   const canErase = writing && ink.length > 0;
+  // As wide as the grid, or wider when a short screen makes the grid too narrow for four buttons.
+  const rowWidth = `max(${size}px, min(100%, 22rem))`;
   return (
     <>
       {phase === "revealing" ? (
@@ -130,13 +132,13 @@ export function FreehandGrid({ char, size, tolerance, label, onComplete, onLoadE
           char={char}
           size={size}
           label={`${label}: the character's strokes`}
-          actionsRow={false}
+          rowsBelow={false}
           onDone={() => setPhase("writing")}
           onLoadError={onLoadError}
         />
       ) : (
         <div
-          className="grid"
+          className={phase === "complete" ? "grid grid-complete" : "grid"}
           style={{ width: size, height: size }}
           data-testid="writing-grid"
           data-step="write"
@@ -155,6 +157,8 @@ export function FreehandGrid({ char, size, tolerance, label, onComplete, onLoadE
         >
           <GridLines />
           {!recognizer && !loadError && <GridSpinner />}
+          {/* Remounted by every refusal, so its red flash plays again. */}
+          {refused && writing && <span key={mistakes} className="grid-miss" aria-hidden="true" />}
           <svg className="ink" viewBox={`0 0 ${size} ${size}`} strokeWidth={size / 36} aria-hidden="true">
             {ink.map((stroke, i) => (
               <path key={i} d={pathOf(stroke)} />
@@ -163,8 +167,28 @@ export function FreehandGrid({ char, size, tolerance, label, onComplete, onLoadE
           </svg>
         </div>
       )}
+      <div className="ink-feedback" style={{ width: rowWidth }}>
+        {loadError ? (
+          <>
+            <p role="alert">Couldn't load what checks your writing ({loadError}). Your writing is kept.</p>
+            <button type="button" onClick={() => void retry()}>
+              Try again
+            </button>
+          </>
+        ) : (
+          refused &&
+          writing && (
+            <>
+              <p role="alert">That doesn't look like the character. Fix it or Reveal it.</p>
+              <button type="button" onClick={overrule}>
+                I wrote it right
+              </button>
+            </>
+          )
+        )}
+      </div>
       {/* aria-disabled, not disabled, so a focused button keeps focus. */}
-      <div className="quiz-actions ink-actions" style={{ width: size }}>
+      <div className="quiz-actions ink-actions" style={{ width: rowWidth }}>
         <button type="button" aria-disabled={!canErase} onClick={() => canErase && change(ink.slice(0, -1))}>
           Erase last
         </button>
@@ -178,23 +202,6 @@ export function FreehandGrid({ char, size, tolerance, label, onComplete, onLoadE
           Check
         </button>
       </div>
-      {loadError ? (
-        <div className="ink-feedback">
-          <p role="alert">Couldn't load what checks your writing ({loadError}). Your writing is kept.</p>
-          <button type="button" onClick={() => void retry()}>
-            Try again
-          </button>
-        </div>
-      ) : (
-        refused && (
-          <div className="ink-feedback">
-            <p role="alert">That doesn't look like the character. Fix it or Reveal it.</p>
-            <button type="button" onClick={overrule}>
-              I wrote it right
-            </button>
-          </div>
-        )
-      )}
     </>
   );
 }

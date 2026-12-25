@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { ScreenHeader } from "../../components/ScreenHeader.tsx";
 
 interface Link {
   name: string;
@@ -61,13 +62,9 @@ export function AboutScreen({ onDone }: { onDone(): void }) {
 
   return (
     <main className="app">
-      <h1 tabIndex={-1} ref={headingRef}>
-        About
-      </h1>
-      <p>
-        Hanzi Writer is a free, personal app for practising handwritten Chinese. Your words and progress stay
-        in this browser.
-      </p>
+      <ScreenHeader title="About" headingRef={headingRef} onBack={onDone} />
+      <p className="lede">Hanzi Writer is a free, personal app for practising handwritten Chinese.</p>
+      <p>Your words and progress stay in this browser.</p>
       <h2>Data sources</h2>
       <p>
         The app is built on other people's work. Word lists and meanings were shortened and corrected for it;
@@ -90,11 +87,6 @@ export function AboutScreen({ onDone }: { onDone(): void }) {
         app is named after but not made by. <NewTabLink name="Software licences" url={LICENSES_URL} /> has the
         notices of every library in it.
       </p>
-      <div className="actions">
-        <button type="button" onClick={onDone}>
-          Back
-        </button>
-      </div>
     </main>
   );
 }

@@ -1,10 +1,10 @@
-import { test, expect } from "./fixtures.ts";
+import { test, expect, expectToday } from "./fixtures.ts";
 import { drawStroke, medians, visibleStrokes, WRONG_STROKE, writeCharacter } from "./strokes.ts";
 import type { Page } from "@playwright/test";
 
 async function startStudy(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await page.getByRole("button", { name: "Start writing" }).click();
   await expect(page.getByRole("heading", { name: "teacher" })).toBeVisible();
 }
 
@@ -25,7 +25,7 @@ test("writing 老师 cleanly fills each slot, saves Good, and reload keeps the n
 }) => {
   await db.seed({ writingMode: "strokes", reviews: true });
   await page.goto("/");
-  await expect(page.getByText("5 due · 0 new", { exact: true })).toBeVisible();
+  await expectToday(page, 5, 0);
   await startStudy(page);
 
   await expect(page.getByText("lǎoshī")).toBeVisible();
@@ -63,10 +63,10 @@ test("writing 老师 cleanly fills each slot, saves Good, and reload keeps the n
   expect(new Date(laoshi.due).getTime()).toBeGreaterThan(Date.now());
 
   await page.reload();
-  await expect(page.getByText("4 due · 0 new", { exact: true })).toBeVisible();
+  await expectToday(page, 4, 0);
   const reloaded = (await db.dump()).cards.find((c) => c.hanzi === "老师")!;
   expect(reloaded.due).toBe(laoshi.due);
-  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await page.getByRole("button", { name: "Start writing" }).click();
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
 });
 
@@ -118,18 +118,18 @@ test("stroke data that fails to load shows a message, skips the word and grades 
   expect(await db.sessionLogs()).toEqual([]);
 
   await page.getByRole("button", { name: "Leave session" }).click();
-  await expect(page.getByText("5 due · 0 new", { exact: true })).toBeVisible();
+  await expectToday(page, 5, 0);
   consoleErrors.length = 0; // the browser logs the deliberate 404
 });
 
 test("the session ends with a done message when nothing is left", async ({ page, db }) => {
   await db.seed({ writingMode: "strokes", reviews: true });
   await page.goto("/");
-  await expect(page.getByText("5 due · 0 new", { exact: true })).toBeVisible();
+  await expectToday(page, 5, 0);
   // Leave only 老师 due, so one word ends the session.
   for (const w of ["学生", "你好", "中国", "谢谢"]) await db.deleteCard(w);
   await page.reload();
-  await expect(page.getByText("1 due · 0 new", { exact: true })).toBeVisible();
+  await expectToday(page, 1, 0);
   await startStudy(page);
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
