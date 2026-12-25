@@ -18,7 +18,7 @@ export function WeakCharactersScreen({ db, onDone }: { db: HanziDb; onDone(): vo
   }, [practising]);
 
   if (practising && state.kind === "ready") {
-    return <Practice rows={state.rows} leniency={state.leniency} onLeave={() => setPractising(false)} />;
+    return <Practice rows={state.rows} writing={state.writing} onLeave={() => setPractising(false)} />;
   }
   // Which script a character is in matters only when the list has both.
   const mixed = state.kind === "ready" && new Set(state.rows.map((r) => r.script)).size > 1;

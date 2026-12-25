@@ -3,7 +3,8 @@ import { charStatsFromReviews } from "../domain/charStats.ts";
 import { proposeGrade } from "../domain/grade.ts";
 import { newDeck } from "../domain/deck.ts";
 import { createEmptyCard, fsrs, Rating } from "ts-fsrs";
-import { newId, type Card, type HanziDb, type ReviewLog } from "./db.ts";
+import { newId, type Card, type HanziDb, type ReviewLog, type WritingMode } from "./db.ts";
+import { updateSettings } from "./settings.ts";
 
 export const SAMPLE_DECK_NAME = "HSK 1 sample";
 
@@ -30,6 +31,8 @@ export interface SeedOptions {
   reviews?: boolean;
   /** With `reviews`: mistakes per character in that week-old review, by word (e.g. { 老师: [1, 0] }). */
   slips?: Record<string, number[]>;
+  /** The writing mode setting, if not the default. */
+  writingMode?: WritingMode;
 }
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -76,5 +79,6 @@ export async function seed(db: HanziDb, now: Date = new Date(), options: SeedOpt
     await db.deckCards.bulkAdd(cards.map((c) => ({ deckId: deck.id, cardId: c.id })));
     await db.reviewLogs.bulkAdd(logs);
     await db.charStats.bulkAdd(charStatsFromReviews(cards, logs, now));
+    if (options.writingMode) await updateSettings(db, { writingMode: options.writingMode });
   });
 }

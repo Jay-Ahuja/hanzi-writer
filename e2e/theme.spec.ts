@@ -47,7 +47,7 @@ for (const scheme of ["dark", "light"] as const) {
     db,
   }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    await db.seed({ reviews: true });
+    await db.seed({ writingMode: "strokes", reviews: true });
     await page.goto("/");
     const bg = await pageBackground(page);
     const text = await page.evaluate(() => getComputedStyle(document.body).color);

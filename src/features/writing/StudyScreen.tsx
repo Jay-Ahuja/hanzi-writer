@@ -5,6 +5,7 @@ import type { CharacterResult } from "../../domain/grade.ts";
 import { charactersOf } from "../../domain/card.ts";
 import { promptParts } from "../../domain/prompt.ts";
 import { firstStep, nextStep, type IntroStep } from "../../domain/intro.ts";
+import { leniencyFor } from "../../domain/settings.ts";
 import { CharacterQuiz } from "./CharacterQuiz.tsx";
 import { gridSize } from "./gridSize.ts";
 import { StrokeAnimation } from "./StrokeAnimation.tsx";
@@ -12,9 +13,10 @@ import { promptSize } from "./promptSize.ts";
 import { ResultScreen } from "./ResultScreen.tsx";
 import type { Summary } from "../../domain/session.ts";
 import { useStudySession, type Notice } from "./useStudySession.ts";
+import { WriteFromMemory, type WritingSettings } from "./WriteFromMemory.tsx";
 
 export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: string; onExit(): void }) {
-  const { state, notice, canUndo, leniency, finishWord, confirmGrade, undo, skipWord, editCardText } =
+  const { state, notice, canUndo, writing, finishWord, confirmGrade, undo, skipWord, editCardText } =
     useStudySession(db, deckId);
   const [size] = useState(gridSize);
   const undoButton = canUndo && (
@@ -68,7 +70,7 @@ export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: stri
           position={state.position}
           total={state.total}
           size={size}
-          leniency={leniency}
+          writing={writing}
           undoButton={undoButton}
           onFinish={(chars) => finishWord(state, chars)}
           onLoadError={(char) => void skipWord(state.current, char)}
@@ -124,8 +126,8 @@ interface WordProps {
   position: number;
   total: number;
   size: number;
-  /** Hanzi Writer's stroke tolerance (strictness setting). */
-  leniency: number;
+  /** How characters are written from memory (settings). */
+  writing: WritingSettings;
   undoButton: ReactNode;
   onFinish(characters: CharacterResult[]): void;
   onLoadError(char: string): void;
@@ -148,7 +150,7 @@ function WordWriting({
   position,
   total,
   size,
-  leniency,
+  writing,
   undoButton,
   onFinish,
   onLoadError,
@@ -225,15 +227,25 @@ function WordWriting({
             onDone={advance}
             onLoadError={onLoadError}
           />
-        ) : (
+        ) : step === "trace" ? (
           <CharacterQuiz
-            key={`${index}-${step}`}
+            key={`${index}-trace`}
             char={chars[index]}
             size={size}
-            leniency={leniency}
+            leniency={leniencyFor(writing.strictness)}
             label={label}
-            step={step}
-            onComplete={step === "trace" ? advance : completeCharacter}
+            step="trace"
+            onComplete={advance}
+            onLoadError={onLoadError}
+          />
+        ) : (
+          <WriteFromMemory
+            key={`${index}-write`}
+            writing={writing}
+            char={chars[index]}
+            size={size}
+            label={label}
+            onComplete={completeCharacter}
             onLoadError={onLoadError}
           />
         ))}

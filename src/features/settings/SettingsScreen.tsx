@@ -1,14 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { ConfirmRow } from "../../components/ConfirmRow.tsx";
-import type { HanziDb, Strictness } from "../../db/db.ts";
+import type { HanziDb, Strictness, WritingMode } from "../../db/db.ts";
 import type { Backup, BackupSummary } from "../../domain/backup.ts";
-import { STRICTNESS_LABEL, STRICTNESS_LEVELS } from "../../domain/settings.ts";
+import {
+  STRICTNESS_LABEL,
+  STRICTNESS_LEVELS,
+  WRITING_MODE_LABEL,
+  WRITING_MODES,
+} from "../../domain/settings.ts";
+import { SettingRadios } from "./SettingRadios.tsx";
 import { useSettings } from "./useSettings.ts";
 
 const STRICTNESS_HINT: Record<Strictness, string> = {
-  strict: "strokes must follow the target closely",
-  normal: "Hanzi Writer's usual tolerance",
-  lenient: "accepts rougher strokes, e.g. with a finger on a phone",
+  strict: "your writing must follow the character closely",
+  normal: "the usual tolerance",
+  lenient: "accepts rougher writing, e.g. with a finger on a phone",
+};
+
+const WRITING_MODE_HINT: Record<WritingMode, string> = {
+  freehand: "write the whole character as on paper, then check it",
+  strokes: "each stroke is checked as you draw it, in order",
 };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -43,17 +54,13 @@ interface Props {
 }
 
 /**
- * Settings (spec Flows 4 and 5): stroke strictness, saved as soon as it's chosen, and backup:
+ * Settings (spec Flows 4 and 5): writing mode and strictness, saved as soon as they're chosen, and backup:
  * export everything to a dated file, or import one, which replaces all data after a confirm.
  */
 export function SettingsScreen({ db, focus, onAbout, onDone }: Props) {
   const { settings, loadError, retry, change, exportBackup, readFile, importBackup } = useSettings(db);
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
-  // The strictness just chosen, shown checked while it saves; dropped (back to the saved one) after.
-  const [choosing, setChoosing] = useState<Strictness | null>(null);
-  // The latest strictness chosen; an earlier save that finishes after it says nothing.
-  const latestChoice = useRef<Strictness | null>(null);
   const [exporting, setExporting] = useState(false);
   // A checked backup waiting for the learner's confirm.
   const [pending, setPending] = useState<{ backup: Backup; summary: BackupSummary } | null>(null);
@@ -70,19 +77,6 @@ export function SettingsScreen({ db, focus, onAbout, onDone }: Props) {
   function start() {
     setStatus("");
     setError(null);
-  }
-
-  async function chooseStrictness(s: Strictness) {
-    start();
-    setChoosing(s);
-    latestChoice.current = s;
-    const failure = await change({ strictness: s });
-    // A later choice is saving: leave it shown, and say nothing about this one.
-    if (latestChoice.current !== s) return;
-    latestChoice.current = null;
-    setChoosing(null);
-    if (failure) setError(`Couldn't save the strictness (${failure}). Try again.`);
-    else setStatus(`Stroke strictness: ${STRICTNESS_LABEL[s]}.`);
   }
 
   async function exportNow() {
@@ -160,21 +154,30 @@ export function SettingsScreen({ db, focus, onAbout, onDone }: Props) {
         <p aria-busy="true">Loading…</p>
       ) : (
         <>
-          <fieldset className="field">
-            <legend>Stroke strictness</legend>
-            {STRICTNESS_LEVELS.map((s) => (
-              <label key={s} className="radio">
-                <input
-                  type="radio"
-                  name="strictness"
-                  value={s}
-                  checked={(choosing ?? settings.strictness) === s}
-                  onChange={() => void chooseStrictness(s)}
-                />
-                {STRICTNESS_LABEL[s]}: {STRICTNESS_HINT[s]}
-              </label>
-            ))}
-          </fieldset>
+          <SettingRadios
+            name="writingMode"
+            legend="Writing"
+            options={WRITING_MODES}
+            labels={WRITING_MODE_LABEL}
+            hints={WRITING_MODE_HINT}
+            saved={settings.writingMode}
+            onStart={start}
+            save={(writingMode) => change({ writingMode })}
+            onSaved={(label) => setStatus(`Writing: ${label}.`)}
+            onFailed={(why) => setError(`Couldn't save the writing mode (${why}). Try again.`)}
+          />
+          <SettingRadios
+            name="strictness"
+            legend="Strictness"
+            options={STRICTNESS_LEVELS}
+            labels={STRICTNESS_LABEL}
+            hints={STRICTNESS_HINT}
+            saved={settings.strictness}
+            onStart={start}
+            save={(strictness) => change({ strictness })}
+            onSaved={(label) => setStatus(`Strictness: ${label}.`)}
+            onFailed={(why) => setError(`Couldn't save the strictness (${why}). Try again.`)}
+          />
 
           <section aria-labelledby="backup-heading">
             <h2 id="backup-heading">Backup</h2>

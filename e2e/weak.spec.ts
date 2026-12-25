@@ -19,7 +19,7 @@ test("a mistake in Study puts the character on the list, ranked by count, with i
   page,
   db,
 }) => {
-  await db.seed({ reviews: true, slips: SLIPS });
+  await db.seed({ writingMode: "strokes", reviews: true, slips: SLIPS });
   await page.goto("/");
   await page.getByRole("button", { name: "Study", exact: true }).click();
   const grid = page.getByTestId("writing-grid");
@@ -51,7 +51,7 @@ test("practice goes through the characters, prompted by meaning and pinyin, and 
   page,
   db,
 }) => {
-  await db.seed({ reviews: true, slips: { 老师: [1, 2] } });
+  await db.seed({ writingMode: "strokes", reviews: true, slips: { 老师: [1, 2] } });
   await openWeak(page);
   const before = await db.dump();
   await page.getByRole("button", { name: "Practise" }).click();
@@ -84,11 +84,11 @@ test("practice goes through the characters, prompted by meaning and pinyin, and 
 });
 
 test("practice uses the strictness setting", async ({ page, db }) => {
-  await db.seed({ reviews: true, slips: SLIPS });
+  await db.seed({ writingMode: "strokes", reviews: true, slips: SLIPS });
   await page.goto("/");
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("radio", { name: /^Lenient/ }).check();
-  await expect(page.getByRole("status")).toHaveText("Stroke strictness: Lenient.");
+  await expect(page.getByRole("status")).toHaveText("Strictness: Lenient.");
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.getByRole("button", { name: "Weak characters" }).click();
   await page.getByRole("button", { name: "Practise" }).click();
@@ -120,7 +120,7 @@ test("a character whose strokes don't load is skipped with a message, and practi
   db,
   consoleErrors,
 }) => {
-  await db.seed({ reviews: true, slips: { 老师: [1, 2] } });
+  await db.seed({ writingMode: "strokes", reviews: true, slips: { 老师: [1, 2] } });
   await page.route(/\/strokes\/(%E5%B8%88|师)\.json/, (route) => route.fulfill({ status: 503 }));
   await openWeak(page);
   await page.getByRole("button", { name: "Practise" }).click();
