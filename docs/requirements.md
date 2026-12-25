@@ -45,3 +45,4 @@ Status: from docs/specs/01-handwriting-srs.md (approved 2026-12-10). The spec ho
 - [x] AC30: "I wrote it right" accepts refused ink and takes back the mistake it counted. [e2e]
 - [x] AC31: In freehand mode Reveal plays the strokes, then a blank grid follows, and the word proposes Again. [e2e]
 - [x] AC32: The writing mode setting is saved, exported and imported, and applies to Study and practice; freehand is the default. [unit + e2e]
+- [x] AC33: In freehand mode a character with one stroke too many is refused, and so is one with a stroke missing, written on its side, or, in steady writing, with a stroke clearly out of place (rates on real writing: #86). Strokes joined without lifting the pen are accepted, except on Strict. [unit; missing and extra also e2e]

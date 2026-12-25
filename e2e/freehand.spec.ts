@@ -85,6 +85,29 @@ test("another character is refused: the ink stays, it counts one mistake, and on
   ]);
 });
 
+test("one stroke missing or one too many is refused, and correcting that stroke is enough", async ({
+  page,
+  db,
+}) => {
+  await db.seed({ reviews: true });
+  await startStudy(page);
+  const strokes = medians("老");
+  await draw(page, strokes.slice(0, -1));
+  await button(page, "Check").click();
+  await expect(refusal(page)).toBeVisible();
+  await expect(grid(page)).toHaveAttribute("data-mistakes", "1");
+
+  await draw(page, [strokes[strokes.length - 1], [[700, 780], [900, 780]]]); // prettier-ignore
+  await button(page, "Check").click();
+  await expect(refusal(page)).toBeVisible();
+  await expect(grid(page)).toHaveAttribute("data-mistakes", "2");
+  await expect(slots(page)).toHaveText(["", ""]);
+
+  await button(page, "Erase last").click();
+  await button(page, "Check").click();
+  await expect(slots(page)).toHaveText(["老", ""]);
+});
+
 test("'I wrote it right' takes refused ink as the character and takes its mistake back; it goes once the ink changes (AC30)", async ({
   page,
   db,
@@ -395,8 +418,9 @@ test("a palm on the grid doesn't draw: the pen takes over from it, and touches a
 });
 
 test("strictness decides how close freehand writing must be", async ({ page, db }) => {
-  // 老, narrow and leaning hard: readable, but far from the model. Between Strict and Lenient: 1.25.
-  const LEAN = 1.25;
+  // 老, narrow and leaning hard: readable, but far from the model. Its error (`Recognizer.measure`) is
+  // 1.05, between what Strict (0.95) and Lenient (1.12) accept.
+  const LEAN = 1.9;
   const leaning = medians("老").map((s) =>
     s.map(([x, y]) => [x * 0.6 + (450 - y) * LEAN * 0.4 + 200, y] as [number, number]),
   );
