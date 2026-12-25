@@ -22,7 +22,7 @@ All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27), live. On th
 ## Blockers / known bugs
 
 - **Waiting on the user, on the real iPad or iPhone at the live address:** install the app (home's reminder should disappear), try it offline after a minute or two, export a backup and import it again. Writing with a finger or Pencil already works (2026-12-23); the rest is **unverified** in Safari.
-- **Freehand on a real iPad is unverified:** how often correct writing is refused, and whether a resting palm is ignored with the Pencil. Limits: `toleranceFor` in `src/domain/settings.ts`. Known: in quick writing a missing stroke passes about one time in four, about 5% of look-alikes pass (己/已, 未/末), and stroke order isn't checked. Quick strokes selecting text on the iPad (reported 2026-12-24) is fixed in the code; check it there again.
+- **Freehand on a real iPad is unverified:** how often correct writing is refused, and whether a resting palm is ignored with the Pencil. Limits: `toleranceFor` in `src/domain/settings.ts`. Known: in quick writing a missing stroke passes about one time in four, about 5% of look-alikes pass (己/已, 未/末), and stroke order isn't checked. Quick strokes selecting text on the iPad is fixed, confirmed there by the user (2026-12-24).
 - **Decisions waiting on the user:**
 
   1. practising a weak **traditional** character can be ambiguous: 31 groups share meaning and pinyin (後/后, 麵/面). Show a studied word with the character blanked out? (spec #73)
@@ -35,7 +35,7 @@ All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27), live. On th
 
 ## Next step
 
-Try freehand writing on the iPad (over HTTPS, see Gotchas), then push the branch and open its pull request. If it refuses correct writing or accepts wrong characters: `/debug <what you wrote and what happened>`.
+Merge the freehand writing pull request (merging deploys: needs approval and green CI). `t3/redesign-writing-practice-ui` changes many of the same screens, so whichever merges second has conflicts to resolve. If it refuses correct writing or accepts wrong characters: `/debug <what you wrote and what happened>`.
 
 After it is merged, type: `/retro`
 
