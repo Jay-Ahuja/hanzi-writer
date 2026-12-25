@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { test, expect, expectToday } from "./fixtures.ts";
+import { onlyRecordingsMissing } from "./sound.ts";
 import { waitForOffline, writeCharacter } from "./strokes.ts";
 import { HSK_LEVELS, type HskWord } from "../src/domain/hsk.ts";
 import { hskCharacters } from "../scripts/lib/precache.ts";
@@ -14,8 +15,10 @@ test("after the first load, a review session on an HSK deck completes with the n
   page,
   db,
   context,
+  consoleErrors,
 }) => {
   test.setTimeout(180_000);
+  const checkMissing = onlyRecordingsMissing(page, consoleErrors);
   await db.seed({ reviews: true }); // HSK 1 words: their stroke files are precached
   await page.goto("/");
   await waitForOffline(page);
@@ -33,6 +36,7 @@ test("after the first load, a review session on an HSK deck completes with the n
   await result.getByRole("button", { name: /^Good/ }).click();
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
   expect(await db.sessionLogs()).toEqual([expect.objectContaining({ finalGrade: "good" })]);
+  checkMissing();
 });
 
 // Two characters with stroke data that no HSK word uses: not precached.

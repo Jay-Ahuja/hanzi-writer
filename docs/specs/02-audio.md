@@ -115,10 +115,10 @@ Unhappy paths: no recording, or it isn't ready within 1.5 s → the device voice
 
 Numbering continues from spec 01.
 
-- [ ] AC33: Finishing a word that has a recording plays that recording once on the result screen, with no tap. [e2e]
-- [ ] AC34: The speaker button on the result screen plays the word again, and tapping it doesn't grade or continue. [e2e]
-- [ ] AC35: In a review, nothing plays and no speaker button shows before the result screen, in every prompt mode. [e2e]
-- [ ] AC36: Grading, tapping to continue or leaving stops the sound; a recording that loads late is never played over another word. [unit + e2e]
+- [x] AC33: Finishing a word that has a recording plays that recording once on the result screen, with no tap. [e2e]
+- [x] AC34: The speaker button on the result screen plays the word again, and tapping it doesn't grade or continue. [e2e]
+- [x] AC35: In a review, nothing plays and no speaker button shows before the result screen, in every prompt mode. [e2e]
+- [x] AC36: Grading, tapping to continue or leaving stops the sound; a recording that loads late is never played over another word. [unit + e2e]
 - [ ] AC37: A card gets a recording only for its own reading: 长 cháng and 长 zhǎng get different clips, a traditional card gets its simplified form's clip, and an unchecked ambiguous word gets none. [unit]
 - [ ] AC38: With no recording, a failed load, or one not ready in 1.5 s, the device voice says the word, using a Mandarin voice and never a Cantonese one. [unit + e2e]
 - [ ] AC39: With no recording and no Mandarin voice, autoplay is silent, the speaker button explains why, and the word can still be graded. [e2e]
@@ -126,7 +126,7 @@ Numbering continues from spec 01.
 - [ ] AC41: A new word is said once when it appears, not again for later steps or characters, and its speaker button works in every step. [e2e]
 - [ ] AC42: With "Say words automatically" off, nothing plays by itself in the intro or on the result screen, and speaker buttons still work; the choice survives a reload. [e2e]
 - [ ] AC43: Autoplay is exported and imported; a backup without it imports as On. [unit]
-- [ ] AC44: About credits audio-cmn and its speakers, with its licence and links. [e2e]
+- [x] AC44: About credits audio-cmn and its speakers, with its licence and links. [e2e]
 - [ ] AC45: The speaker button doesn't shrink the writing grid or push it off a 375×667 screen. [e2e]
 
 Checked by the user, not by a test: on the real iPad, a recording and the device voice both play without an extra tap, the device voice speaks Mandarin, and the clips in the checked list say the reading noted.
@@ -170,6 +170,9 @@ After milestone 1 is live, try it on the iPad before building milestone 2: wheth
 | 13 | Undo | Returning to a result screen doesn't autoplay | Claude |
 | 14 | Slow recording | Device voice after 1.5 s | Claude |
 | 15 | Silent switch | Respected | Claude |
+| 16 | One reading written two ways | 140 recorded HSK words differ between the HSK list and CC-CEDICT. Where they differ only by a neutral tone (小心 xiǎoxin / xiǎoxīn) it is one reading and both get the recording; where full tones differ (高涨) the word counts as ambiguous | Claude (building milestone 1) |
+| 17 | A recording that won't load, before the device voice exists | Autoplay is silent; after a tap the status line says "Couldn't play the word. Tap the speaker to try again." Milestone 2 replaces it with the device voice | Claude (building milestone 1) |
+| 18 | A slow recording, before the device voice exists | It plays when it arrives, if the word is still on its result screen; the 1.5 s limit comes with milestone 2 | Claude (building milestone 1) |
 
 ## Open questions
 

@@ -13,16 +13,18 @@ All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27), and freehan
 - **Milestone 7:** **Settings** (stroke strictness → Hanzi Writer leniency 0.7 / 1 / 1.5; **Export backup**; **Import a backup**, checked by `parseBackup`, confirmed, then every table replaced in one transaction). Home reminds to install the app and to back up. Dark theme follows the system. Offline PWA: app, HSK lists, character table and the 4,081 HSK characters' strokes (in 128 packs, spec #77) precached; CC-CEDICT and other strokes cached on first use.
 - **Milestone 8:** **Weak characters** (mistakes and hints per character in the last 30 days, with ungraded **Practise**) and **Stats** (reviews today, streak, grades you changed, words learned per deck, 7 days of due reviews), both opened from the bottom of home. Schema v6 (character stats, filled from existing reviews) and backup format 2 (format 1 still imports). A tab running an older version stops saving once another tab upgrades the database, and offers Reload.
 - **New look (2026-12-24, pull request #3, merged):** made for Columbia students (spec #83): navy and light blue, home opens on the next new word, white writing paper under a navy header, a session ends on the characters written. It replaced a Duolingo-style version on the same branch (#82).
+- **Audio, milestone 1 of 3 (2026-12-25, not merged yet):** a word that has a recording is said once on its result screen, and a speaker button beside the pinyin says it again. Grading, continuing, leaving or hiding the app stops it. 8,145 recordings from audio-cmn (4,064 of the 5,419 HSK 1–6 words) ship in 376 packs, 36 MB, built by `npm run data:audio`; credited on About. Words without a recording show no button yet.
 - **Live** since 2026-12-24 at https://hanzi-writer.jay-ahuja-apps.workers.dev: Cloudflare Workers static assets (`wrangler.jsonc`, spec #76). Every merge into `main` deploys. HSK strokes download as 128 packs (spec #77), so offline is ready in 4–24 s on a desktop connection. **About** (from Settings) credits data and libraries (AC27).
 - **Try it:** `npm run dev`, open `/?seed`, reload `/`, press **Start writing**. Offline: `npm run build && npm run preview`, load once, turn the network off in DevTools, reload.
 
 ## In progress
 
-Nothing half-built. Audio pronunciation is specified, not started (Next step). Work goes on a branch and through a pull request; merging needs the user's OK (docs/guardrails.md).
+Audio pronunciation (`docs/specs/02-audio.md`): milestone 1 is built on `t3/research-prioritize-app-features`, waiting for its pull request; milestones 2 and 3 are not started. Work goes on a branch and through a pull request; merging needs the user's OK (docs/guardrails.md).
 
 ## Blockers / known bugs
 
 - **Waiting on the user, on the real iPad or iPhone at the live address:** install the app (home's reminder should disappear), try it offline after a minute or two, export a backup and import it again. Writing with a finger or Pencil already works (2026-12-23); the rest is **unverified** in Safari.
+- **Audio on a real iPad is unverified:** whether words play without an extra tap for a whole session, whether the silent switch mutes them, and whether the recordings sound right. Claude can't hear them. Until milestone 2, a word is silent offline.
 - **Freehand on a real iPad is unverified:** how often correct writing is refused, and whether a resting palm is ignored with the Pencil. Limits: `toleranceFor` in `src/domain/settings.ts`. Known: in quick writing a missing stroke passes about one time in four, about 5% of look-alikes pass (己/已, 未/末), and stroke order isn't checked. Quick strokes selecting text on the iPad is fixed, confirmed there by the user (2026-12-24).
 - **Decisions waiting on the user:**
 
@@ -36,11 +38,9 @@ Nothing half-built. Audio pronunciation is specified, not started (Next step). W
 
 ## Next step
 
-Audio pronunciation is specified and approved (`docs/specs/02-audio.md`, AC33–AC45), nothing built yet. Type:
-
-`/build docs/specs/02-audio.md milestone 1`
-
-After milestone 1 is live, try it on the iPad before milestone 2: whether iOS lets sound start by itself is the biggest unknown.
+1. Push the branch, open its pull request and merge it with the user's OK (it adds 36 MB to the repository, for good).
+2. On the iPad, at the live address: study a few words. Is each one said on its result screen without a tap? Does the silent switch mute it? Does it still work after switching apps and coming back?
+3. If sound works there, type `/build docs/specs/02-audio.md milestone 2` (device voice, characters with several readings, offline). If not, `/debug <what happened>` first: milestone 2 builds on it.
 
 If freehand writing refuses correct writing or accepts wrong characters: `/debug <what you wrote and what happened>`.
 

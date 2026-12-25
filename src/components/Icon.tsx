@@ -22,6 +22,13 @@ const ICONS = {
   forward: <path d="m9 5 7 7-7 7" />,
   down: <path d="m6 9 6 6 6-6" />,
   undo: <path d="M4 9h10a5 5 0 0 1 0 10H9M8 5 4 9l4 4" />,
+  speaker: <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9.5a3.5 3.5 0 0 1 0 5" />,
+  speaking: (
+    <>
+      <path fill="currentColor" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+      <path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" />
+    </>
+  ),
   play: <path fill="currentColor" d="M8 5.5v13l10-6.5z" />,
   more: (
     <g fill="currentColor">

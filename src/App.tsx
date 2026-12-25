@@ -11,6 +11,7 @@ import { SettingsScreen } from "./features/settings/SettingsScreen.tsx";
 import { StatsScreen } from "./features/stats/StatsScreen.tsx";
 import { WeakCharactersScreen } from "./features/weak/WeakCharactersScreen.tsx";
 import { StudyScreen } from "./features/writing/StudyScreen.tsx";
+import { unlockSound } from "./features/writing/webAudio.ts";
 
 /** Home, a study session of every active deck (no deckId) or of one deck, making and editing custom decks, weak characters, stats, settings, or about. */
 type Screen =
@@ -102,7 +103,10 @@ function ScreenView({
           db={db}
           notice={screen.notice}
           focus={screen.focus}
-          onStudy={(deckId) => setScreen({ kind: "study", deckId })}
+          onStudy={(deckId) => {
+            unlockSound(); // in the tap itself: iOS allows sound only from there
+            setScreen({ kind: "study", deckId });
+          }}
           onNewDeck={() => setScreen({ kind: "new-deck" })}
           onEditDeck={(deckId) => setScreen({ kind: "deck", deckId })}
           onSettings={() => setScreen({ kind: "settings" })}
