@@ -26,7 +26,7 @@ export function Hero({
     <header className="band hero">
       <div className="hero-top">
         <h1 tabIndex={-1} className="wordmark">
-          Hanzi Writer
+          Morning Ink
         </h1>
         {streak > 0 && <span className="streak">{streak}-day streak</span>}
       </div>

@@ -1,10 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#003087"/>
-  <g fill="none" stroke="#6cace4" stroke-opacity="0.8" stroke-width="6">
-    <rect x="64" y="64" width="384" height="384" stroke-opacity="0.9" stroke-width="10"/>
-    <path d="M256 64v384M64 256h384" stroke-dasharray="18 14"/>
-    <path d="M64 64l384 384M448 64L64 448" stroke-dasharray="18 14"/>
+  <clipPath id="tile"><rect width="512" height="512" rx="96"/></clipPath>
+  <g clip-path="url(#tile)">
+    <rect width="512" height="512" fill="#b9d9eb"/>
+    <g id="art">
+      <circle cx="256" cy="196" r="136" fill="#fff"/>
+      <g fill="#003087">
+        <path d="M146 250C156 196 204 170 256 170S356 196 366 250Z"/>
+        <path d="M124 246h264v50H124zM72 292h368v34H72zM56 420h400v32H56zM28 462h456v50H28z"/>
+        <path d="M88 322h38v102H88zM162.5 322h38v102h-38zM237 322h38v102h-38zM311.5 322h38v102h-38zM386 322h38v102h-38z"/>
+      </g>
+    </g>
   </g>
-  <text x="256" y="262" text-anchor="middle" dominant-baseline="central" fill="#ffffff"
-        font-family="Songti SC, Noto Serif CJK SC, serif" font-size="300" font-weight="600">写</text>
 </svg>

@@ -98,7 +98,7 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
       <main className="app home" ref={mainRef}>
         <header className="band hero">
           <h1 tabIndex={-1} className="wordmark">
-            Hanzi Writer
+            Morning Ink
           </h1>
         </header>
         {status}
@@ -112,7 +112,7 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
       <main className="app home" ref={mainRef}>
         <header className="band hero">
           <h1 tabIndex={-1} className="wordmark">
-            Hanzi Writer
+            Morning Ink
           </h1>
         </header>
         {status}
@@ -316,7 +316,7 @@ function Reminders({
     <div className="reminders">
       {!installed && (
         <p className="reminder">
-          Add Hanzi Writer to your home screen (in Safari: Share, then Add to Home Screen), or the browser may
+          Add Morning Ink to your home screen (in Safari: Share, then Add to Home Screen), or the browser may
           clear your progress.
         </p>
       )}

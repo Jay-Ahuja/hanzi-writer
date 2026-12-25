@@ -22,9 +22,6 @@ Reading a character is one thing. Writing it on a blank page is a lot harder! Mo
 
 I'm making it because I wanted to practice writing without paying for another app.
 
-> [!NOTE]
-> Morning Ink is a new name. The app itself still says "Hanzi Writer" for now.
-
 ## How it works
 
 <table>
@@ -152,7 +149,7 @@ It's a static web app made with React, TypeScript and Vite. Your data lives in I
 
 ## About the name
 
-<img src="docs/images/readme/icon.svg" alt="Morning Ink icon: a library dome in front of the rising sun" width="96" align="left" hspace="16">
+<img src="public/icon.svg" alt="Morning Ink icon: a library dome in front of the rising sun" width="96" align="left" hspace="16">
 
 In Chinese it's **晨墨** (chénmò), which means "morning ink". The 晨 comes from 晨边高地, the Chinese name for Morningside Heights, the neighborhood around Columbia University. That's also why the banner has Low Library in it and writes 哥大 (Gēdà), Columbia's nickname in Chinese.
 

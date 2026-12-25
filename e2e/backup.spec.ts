@@ -40,7 +40,7 @@ test("export downloads a dated backup, and importing it into an empty app restor
   await expect(page.getByText("Never exported.")).toBeVisible();
 
   const file = await exportBackup(page);
-  expect(file.name).toBe(`hanzi-writer-backup-${await localDay(page)}.json`);
+  expect(file.name).toBe(`morning-ink-backup-${await localDay(page)}.json`);
   await expect(page.getByRole("status")).toHaveText(`Exported ${file.name}.`);
   await expect(page.getByText(/^Last exported: /)).toBeVisible();
   const json = JSON.parse(file.text);
@@ -58,7 +58,7 @@ test("export downloads a dated backup, and importing it into an empty app restor
   await expect(confirmImport(page).getByRole("button", { name: "Replace all data" })).toBeFocused();
   await confirmImport(page).getByRole("button", { name: "Replace all data" }).click();
 
-  await expect(page.getByRole("heading", { name: "Hanzi Writer", level: 1 })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Morning Ink", level: 1 })).toBeFocused();
   await expect(page.getByRole("status")).toHaveText("Imported the backup: 1 deck, 5 cards.");
   await expectToday(page, 5, 0);
   expect(await db.dump()).toEqual(before);
@@ -79,7 +79,7 @@ test("an invalid or newer-version file is rejected with a message and nothing ch
     buffer: Buffer.from("{ nope"),
   });
   await expect(page.getByRole("alert")).toHaveText(
-    "This file isn't a backup from Hanzi Writer. Nothing was changed.",
+    "This file isn't a backup from Morning Ink. Nothing was changed.",
   );
   await expect(confirmImport(page)).toHaveCount(0);
 

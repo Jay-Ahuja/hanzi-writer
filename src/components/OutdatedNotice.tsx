@@ -2,7 +2,7 @@
 export function OutdatedNotice() {
   return (
     <div role="alert" className="outdated">
-      <p>Hanzi Writer was updated in another tab. Reload to keep going; nothing is saved until you do.</p>
+      <p>Morning Ink was updated in another tab. Reload to keep going; nothing is saved until you do.</p>
       <button type="button" className="primary" onClick={() => window.location.reload()}>
         Reload
       </button>

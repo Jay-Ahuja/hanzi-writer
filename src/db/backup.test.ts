@@ -192,7 +192,7 @@ describe("parseBackup refuses a file that isn't a valid backup", () => {
     expect(rejection("{ not json")).toMatch(/isn't a backup/i);
   });
 
-  it("JSON that isn't a Hanzi Writer backup", () => {
+  it("JSON that isn't a Morning Ink backup", () => {
     expect(rejection({ hello: "world" })).toMatch(/isn't a backup/i);
   });
 

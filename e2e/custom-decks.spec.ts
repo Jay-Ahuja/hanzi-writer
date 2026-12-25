@@ -72,7 +72,7 @@ test("pasting words fills pinyin and English, asks for a reading, rejects with r
   await laoshi.getByLabel("Note for 老师 lǎo shī").fill("at school");
   await page.getByRole("button", { name: "Save deck" }).click();
 
-  await expect(page.getByRole("heading", { level: 1, name: "Hanzi Writer" })).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1, name: "Morning Ink" })).toBeFocused();
   await expect(page.getByRole("status")).toHaveText("Saved Food: 3 new words.");
   await expect(deckRow(page, "Food")).toContainText("3 today0 of 3 learned");
   const cards = (await db.dump()).cards.map((c) => [c.key, c.english, c.contextNote]);
@@ -340,7 +340,7 @@ test("deleting a custom deck says how many words lose their progress; shared wor
     .getByRole("button", { name: "Delete deck" })
     .click();
   await expect(page.getByRole("status")).toHaveText("Deleted Mixed.");
-  await expect(page.getByRole("heading", { level: 1, name: "Hanzi Writer" })).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1, name: "Morning Ink" })).toBeFocused();
   await expect(deckRow(page, "Mixed")).toHaveCount(0);
   const hanzi = (await db.dump()).cards.map((c) => c.hanzi);
   expect(hanzi).toContain("老师");

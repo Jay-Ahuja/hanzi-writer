@@ -6,7 +6,10 @@ import type { Grade } from "../domain/grade.ts";
 
 export type { FsrsCard };
 
-/** Name of the app's IndexedDB database. */
+/**
+ * Name of the app's IndexedDB database. Still the app's old name (Morning Ink since spec #87): a new
+ * name would open an empty database and leave everyone's decks and progress behind.
+ */
 export const DB_NAME = "hanzi-writer";
 
 /** The schema version this build opens: the last `version()` in createDb. */

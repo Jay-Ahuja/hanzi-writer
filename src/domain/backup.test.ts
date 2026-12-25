@@ -5,8 +5,8 @@ import { deckSettingsErrors } from "./deck.ts";
 describe("backupFileName", () => {
   it("is dated by the device's local day (Flow 5)", () => {
     // Tests run in America/New_York: 03:00 UTC on the 14th is still the 13th there.
-    expect(backupFileName(new Date("2026-12-14T03:00:00Z"))).toBe("hanzi-writer-backup-2026-12-13.json");
-    expect(backupFileName(new Date(2027, 0, 5, 12))).toBe("hanzi-writer-backup-2027-01-05.json");
+    expect(backupFileName(new Date("2026-12-14T03:00:00Z"))).toBe("morning-ink-backup-2026-12-13.json");
+    expect(backupFileName(new Date(2027, 0, 5, 12))).toBe("morning-ink-backup-2027-01-05.json");
   });
 });
 

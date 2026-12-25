@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 
 // Milestone 7: home's reminders against storage eviction (spec Rules: "Storage eviction").
 
-const installReminder = (page: Page) => page.getByText(/^Add Hanzi Writer to your home screen/);
+const installReminder = (page: Page) => page.getByText(/^Add Morning Ink to your home screen/);
 const exportReminder = (page: Page) => page.getByRole("region", { name: "Backup reminder" });
 
 test("with progress and no backup, home reminds to back up; after an export it doesn't", async ({

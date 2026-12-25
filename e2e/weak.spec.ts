@@ -44,7 +44,7 @@ test("a mistake in Study puts the character on the list, ranked by count, with i
   ]);
 
   await goHome(page);
-  await expect(heading(page, "Hanzi Writer")).toBeFocused();
+  await expect(heading(page, "Morning Ink")).toBeFocused();
 });
 
 test("practice goes through the characters, prompted by meaning and pinyin, and changes no schedule, review or count (AC22)", async ({
