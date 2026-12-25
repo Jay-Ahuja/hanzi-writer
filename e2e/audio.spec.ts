@@ -179,31 +179,56 @@ test("a recording that loads after the learner moved on is never played (AC36)",
   await expect.poll(() => heard(page)).toEqual(["学生 starts", "学生 stops", "学生 starts"]);
 });
 
-test("a list of recordings that loads late is used for the word on screen, not the one before (AC36)", async ({
-  page,
-  db,
-}) => {
-  await listen(page);
-  const packs: string[] = [];
-  page.on("request", (r) => r.url().endsWith(".bin") && packs.push(new URL(r.url()).pathname));
+/** Hold back the list of recordings until the function returned is called; it resolves once it has loaded. */
+async function holdIndex(page: Page) {
   let release!: () => void;
   const released = new Promise<void>((done) => (release = done));
   await page.route("**/data/audio/index.json", async (route) => {
     await released;
     await route.continue();
   });
-  await db.seed({ reviews: true });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Start writing" }).click();
+  return async () => {
+    const loaded = page.waitForResponse("**/data/audio/index.json");
+    release();
+    await (await loaded).finished();
+  };
+}
+
+test("a list of recordings that loads late is used for the word on screen, not the one before (AC36)", async ({
+  page,
+  db,
+}) => {
+  await listen(page);
+  const release = await holdIndex(page);
+  await startReviews(page, db);
   await write(page, "老师");
   await good(page).click();
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
-  release();
-  await expect.poll(() => packs.length).toBeGreaterThan(0);
+  await release();
   await write(page, "学生");
   await expect(speaker(page)).toBeVisible();
-  await expect.poll(async () => (await heard(page)).at(0)).toBe("学生 starts");
-  expect(packs.map((path) => `**${path}`)).toEqual([packUrl("学生", "xuésheng")]);
+  await expect.poll(() => heard(page)).toEqual(["学生 starts", "学生 ends"]);
+});
+
+test("a list of recordings that loads after leaving the session fetches nothing more", async ({
+  page,
+  db,
+}) => {
+  const packs: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith(".bin")) packs.push(request.url());
+  });
+  const release = await holdIndex(page);
+  await startReviews(page, db);
+  await expect(grid(page)).toHaveAttribute("data-ready", "true");
+  await page.getByRole("button", { name: "Leave session" }).click();
+  await expect(page.getByRole("list", { name: "Today" })).toBeVisible();
+  await release();
+  await page.waitForLoadState("networkidle");
+  expect(packs).toEqual([]);
+  // The list did load: a new session fetches its word's recording.
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await expect.poll(() => packs.length).toBe(1);
 });
 
 test("Undo back to a result screen doesn't say the word, but its speaker button does", async ({
