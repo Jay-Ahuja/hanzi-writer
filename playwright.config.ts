@@ -1,9 +1,20 @@
 import { defineConfig, devices } from "@playwright/test";
+import { createHash } from "node:crypto";
 
 // The app keeps its data in the browser's IndexedDB, and every test gets a brand-new
 // browser context, so every test starts with its own empty database. The `db` fixture
 // (e2e/fixtures.ts) also clears it explicitly before each test.
-const PORT = Number(process.env.E2E_PORT ?? 5199);
+// Each checkout gets its own port, from its folder's path, so worktrees can run e2e side by side. Fixed, not
+// a free one: Playwright reads this file again in every worker.
+const PORT = Number(
+  process.env.E2E_PORT ??
+    20_000 +
+      (createHash("sha256")
+        .update(import.meta.dirname)
+        .digest()
+        .readUInt32BE() %
+        10_000),
+);
 // Live mode: E2E_BASE_URL=https://your-app.example npm run e2e -- --grep @live
 // Tests a deployed site: no local server, and only tests tagged @live (read-only, no seeding).
 const LIVE_URL = process.env.E2E_BASE_URL;

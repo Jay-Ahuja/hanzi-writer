@@ -1,4 +1,5 @@
 import { test, expect, expectToday } from "./fixtures.ts";
+import { onlyRecordingsMissing } from "./sound.ts";
 import { passIntro, waitForOffline, writeCharacter } from "./strokes.ts";
 import type { Page } from "@playwright/test";
 
@@ -32,7 +33,9 @@ test(
   async ({ page }) => {
     test.setTimeout(90_000);
     await startHsk1(page);
+    const recording = page.waitForResponse(/\/data\/audio\/\w+\.bin$/); // the word's, while it is written
     await writeFirstWord(page);
+    expect((await recording).ok()).toBe(true);
     await page.reload();
     await page.getByRole("button", { name: "Stats" }).click();
     await expect(page.getByText("review today").locator("..")).toContainText("1");
@@ -42,14 +45,16 @@ test(
 test(
   "after the first visit finishes downloading, the app opens and a new word works offline",
   { tag: "@live" },
-  async ({ page, context }) => {
+  async ({ page, context, consoleErrors }) => {
     test.setTimeout(240_000);
     await startHsk1(page);
     await waitForOffline(page);
     await context.setOffline(true);
+    const checkMissing = onlyRecordingsMissing(page, consoleErrors);
     await page.reload();
     await expectToday(page, 0, 10);
     await writeFirstWord(page);
+    checkMissing();
   },
 );
 

@@ -1,0 +1,392 @@
+import type { Page } from "@playwright/test";
+import { test, expect, openDeck, type Db } from "./fixtures.ts";
+import { heard, listen, packUrl } from "./sound.ts";
+import { writeCharacter } from "./strokes.ts";
+
+// Spec 02, milestone 1: a word's recording on the result screen (AC33–AC36).
+
+const grid = (page: Page) => page.getByTestId("writing-grid");
+const result = (page: Page) => page.getByRole("region", { name: "Result" });
+const speaker = (page: Page) => page.getByRole("button", { name: "Play the word" });
+const good = (page: Page) => result(page).getByRole("button", { name: /^Good/ });
+
+/** Start a session on the sample deck, every word learned before (no intro). */
+async function startReviews(page: Page, db: Db) {
+  await db.seed({ reviews: true });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start writing" }).click();
+}
+
+async function write(page: Page, word: string) {
+  for (const char of word) await writeCharacter(page, grid(page), char);
+  await expect(result(page)).toBeVisible();
+}
+
+/** The app goes to the background, or comes back. Only its signal is made: the page itself keeps running. */
+async function become(page: Page, state: DocumentVisibilityState) {
+  await page.evaluate((state) => {
+    Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, state);
+}
+
+test("a written word is said once on its result screen without a tap (AC33)", async ({ page, db }) => {
+  await listen(page);
+  await startReviews(page, db);
+  await write(page, "老师");
+  await expect.poll(() => heard(page)).toEqual(["老师 starts", "老师 ends"]);
+  await expect(speaker(page)).toHaveAttribute("data-playing", "false");
+  // Not again while the learner looks at the result.
+  await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
+  expect(await heard(page)).toEqual(["老师 starts", "老师 ends"]);
+});
+
+test("the speaker button says the word again, from the start if it is playing, and never grades or continues (AC34)", async ({
+  page,
+  db,
+}) => {
+  await listen(page, { slow: true });
+  await startReviews(page, db);
+  await write(page, "老师");
+  await expect.poll(() => heard(page)).toEqual(["老师 starts"]);
+  await expect(speaker(page)).toHaveAttribute("data-playing", "true");
+  // From here a tap anywhere but on a button continues.
+  await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
+  await speaker(page).click();
+  await expect.poll(() => heard(page)).toEqual(["老师 starts", "老师 stops", "老师 starts"]);
+  await speaker(page).press("Enter");
+  await expect.poll(async () => (await heard(page)).length).toBe(5);
+  await expect(speaker(page)).toHaveAttribute("data-playing", "true");
+
+  // Editing the English neither stops nor repeats it.
+  await result(page).getByRole("button", { name: "Edit English and note" }).click();
+  await page.getByLabel("English").fill("schoolteacher");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Saved the English");
+  expect((await heard(page)).length).toBe(5);
+
+  await expect(result(page)).toBeVisible();
+  expect(await db.sessionLogs()).toEqual([]);
+});
+
+test("the speaker button is big enough to tap, and a tap on its icon after the word ended doesn't continue (AC34)", async ({
+  page,
+  db,
+}) => {
+  await listen(page);
+  await startReviews(page, db);
+  await write(page, "老师");
+  await expect.poll(() => heard(page)).toEqual(["老师 starts", "老师 ends"]);
+  await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
+  const box = (await speaker(page).boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  // The icon under the pointer changes as the tap is handled.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect.poll(async () => (await heard(page)).at(2)).toBe("老师 starts");
+  await expect(result(page)).toBeVisible();
+  expect(await db.sessionLogs()).toEqual([]);
+});
+
+for (const { mode, value, shows, hides } of [
+  { mode: "English and pinyin", value: "english+pinyin", shows: ["teacher", "lǎoshī"], hides: [] },
+  { mode: "English only", value: "english", shows: ["teacher"], hides: ["lǎoshī"] },
+  { mode: "Pinyin only", value: "pinyin", shows: ["lǎoshī"], hides: ["teacher"] },
+]) {
+  test(`a review prompted with ${mode} gives nothing away before the result screen (AC35)`, async ({
+    page,
+    db,
+  }) => {
+    await listen(page);
+    await db.seed({ reviews: true });
+    await page.goto("/");
+    await openDeck(page, "HSK 1 sample");
+    await page.getByLabel("Prompt for HSK 1 sample").selectOption({ label: mode });
+    await expect(page.getByLabel("Prompt for HSK 1 sample")).toHaveValue(value); // saved
+    const loaded = page.waitForResponse(packUrl("老师", "lǎoshī")); // in the background, while writing
+    await page.getByRole("button", { name: "Start writing" }).click();
+    const prompt = page.getByRole("region", { name: "Prompt" });
+    for (const text of shows) await expect(prompt.getByText(text)).toBeVisible();
+    for (const text of hides) await expect(prompt.getByText(text)).toHaveCount(0);
+    await loaded;
+    await writeCharacter(page, grid(page), "老");
+    await expect(grid(page)).toHaveAttribute("data-char", "师");
+    await expect(speaker(page)).toHaveCount(0);
+    expect(await heard(page)).toEqual([]);
+
+    await writeCharacter(page, grid(page), "师");
+    await expect(speaker(page)).toBeVisible();
+    await expect.poll(async () => (await heard(page)).at(0)).toBe("老师 starts");
+  });
+}
+
+test("grading stops the word at once, and so does tapping to continue (AC36)", async ({ page, db }) => {
+  await listen(page, { slow: true });
+  await startReviews(page, db);
+  await write(page, "老师");
+  await expect.poll(() => heard(page)).toEqual(["老师 starts"]);
+  // At once: before the grade is saved and the next word loads.
+  await db.holdTable("reviewLogs");
+  await good(page).click();
+  await expect.poll(() => heard(page)).toEqual(["老师 starts", "老师 stops"]);
+  await expect(result(page)).toBeVisible();
+  await db.releaseTable();
+  await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
+  expect(await heard(page)).toEqual(["老师 starts", "老师 stops"]);
+
+  await write(page, "学生");
+  await expect.poll(async () => (await heard(page)).at(2)).toBe("学生 starts");
+  await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(page.getByRole("heading", { name: "hello" })).toBeVisible();
+  expect((await heard(page)).slice(2)).toEqual(["学生 starts", "学生 stops"]);
+});
+
+test("leaving the session stops the word (AC36)", async ({ page, db }) => {
+  await listen(page, { slow: true });
+  await startReviews(page, db);
+  await write(page, "老师");
+  await expect.poll(() => heard(page)).toEqual(["老师 starts"]);
+  await page.getByRole("button", { name: "Leave session" }).click();
+  await expect(page.getByRole("list", { name: "Today" })).toBeVisible();
+  expect(await heard(page)).toEqual(["老师 starts", "老师 stops"]);
+});
+
+test("the app going to the background stops the word, and coming back doesn't resume it (AC36)", async ({
+  page,
+  db,
+}) => {
+  await listen(page, { slow: true });
+  await startReviews(page, db);
+  await write(page, "老师");
+  await expect.poll(() => heard(page)).toEqual(["老师 starts"]);
+  await become(page, "hidden");
+  await expect.poll(() => heard(page)).toEqual(["老师 starts", "老师 stops"]);
+  await become(page, "visible");
+  await expect(speaker(page)).toHaveAttribute("data-playing", "false");
+  expect(await heard(page)).toEqual(["老师 starts", "老师 stops"]);
+});
+
+test("a word finished as the app goes to the background isn't said there, nor on coming back (AC36)", async ({
+  page,
+  db,
+}) => {
+  await listen(page, { slow: true });
+  const pack = page.waitForResponse(packUrl("老师", "lǎoshī"));
+  await startReviews(page, db);
+  await (await pack).finished();
+  await become(page, "hidden");
+  await write(page, "老师");
+  await expect(speaker(page)).toBeVisible();
+  await become(page, "visible");
+  await page.waitForTimeout(500); // the recording is loaded: a wrong play would have started by now
+  expect(await heard(page)).toEqual([]);
+  await speaker(page).click();
+  await expect.poll(() => heard(page)).toEqual(["老师 starts"]);
+});
+
+test("a recording that loads after the learner moved on is never played (AC36)", async ({ page, db }) => {
+  await listen(page, { slow: true });
+  let release!: () => void;
+  const released = new Promise<void>((done) => (release = done));
+  await page.route(packUrl("老师", "lǎoshī"), async (route) => {
+    await released;
+    await route.continue();
+  });
+  await startReviews(page, db);
+  await write(page, "老师");
+  await good(page).click();
+  await write(page, "学生");
+  await expect.poll(() => heard(page)).toEqual(["学生 starts"]);
+
+  const late = page.waitForResponse(packUrl("老师", "lǎoshī"));
+  release();
+  await (await late).finished();
+  // Once 学生 has been said again, the late one has had its chance.
+  await speaker(page).click();
+  await expect.poll(() => heard(page)).toEqual(["学生 starts", "学生 stops", "学生 starts"]);
+});
+
+/** Hold back the list of recordings until the function returned is called; it resolves once it has loaded. */
+async function holdIndex(page: Page) {
+  let release!: () => void;
+  const released = new Promise<void>((done) => (release = done));
+  await page.route("**/data/audio/index.json", async (route) => {
+    await released;
+    await route.continue();
+  });
+  return async () => {
+    const loaded = page.waitForResponse("**/data/audio/index.json");
+    release();
+    await (await loaded).finished();
+  };
+}
+
+test("a list of recordings that loads late is used for the word on screen, not the one before (AC36)", async ({
+  page,
+  db,
+}) => {
+  await listen(page);
+  const release = await holdIndex(page);
+  await startReviews(page, db);
+  await write(page, "老师");
+  await good(page).click();
+  await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
+  await release();
+  await write(page, "学生");
+  await expect(speaker(page)).toBeVisible();
+  await expect.poll(() => heard(page)).toEqual(["学生 starts", "学生 ends"]);
+});
+
+test("a list of recordings that loads after leaving the session fetches nothing more", async ({
+  page,
+  db,
+}) => {
+  const packs: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith(".bin")) packs.push(request.url());
+  });
+  const release = await holdIndex(page);
+  await startReviews(page, db);
+  await expect(grid(page)).toHaveAttribute("data-ready", "true");
+  await page.getByRole("button", { name: "Leave session" }).click();
+  await expect(page.getByRole("list", { name: "Today" })).toBeVisible();
+  await release();
+  await page.waitForLoadState("networkidle");
+  expect(packs).toEqual([]);
+  // The list did load: a new session fetches its word's recording.
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await expect.poll(() => packs.length).toBe(1);
+});
+
+test("Undo back to a result screen doesn't say the word, but its speaker button does", async ({
+  page,
+  db,
+}) => {
+  await listen(page, { slow: true });
+  await startReviews(page, db);
+  await write(page, "老师");
+  await expect.poll(() => heard(page)).toEqual(["老师 starts"]);
+  await good(page).click();
+  await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("status")).toHaveText("Undone: 老师");
+  await expect(speaker(page)).toHaveAttribute("data-playing", "false");
+  await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
+  expect(await heard(page)).toEqual(["老师 starts", "老师 stops"]);
+  await speaker(page).click();
+  await expect.poll(async () => (await heard(page)).slice(2)).toEqual(["老师 starts"]);
+});
+
+test("a word without a recording shows no speaker button, and can be graded", async ({ page, db }) => {
+  await listen(page);
+  await startReviews(page, db);
+  for (const word of ["老师", "学生"]) {
+    await write(page, word);
+    await expect(speaker(page)).toBeVisible();
+    await good(page).click();
+  }
+  await write(page, "你好");
+  await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
+  await expect(speaker(page)).toHaveCount(0);
+  await good(page).click();
+  await expect(page.getByRole("status")).toHaveText("你好: Good");
+  expect((await heard(page)).join()).not.toContain("unknown");
+});
+
+test("a recording that won't load is silent, says so after a tap, and plays once it loads", async ({
+  page,
+  db,
+  consoleErrors,
+}) => {
+  await listen(page);
+  await page.route(packUrl("老师", "lǎoshī"), (route) => route.fulfill({ status: 503 }));
+  await startReviews(page, db);
+  await write(page, "老师");
+  await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("");
+  await speaker(page).click();
+  await expect(page.getByRole("status")).toHaveText("Couldn't play the word. Tap the speaker to try again.");
+  await expect(speaker(page)).toHaveAttribute("data-playing", "false");
+
+  await page.unroute(packUrl("老师", "lǎoshī"));
+  await speaker(page).click();
+  await expect.poll(() => heard(page)).toEqual(["老师 starts", "老师 ends"]);
+  await expect(page.getByRole("status")).toHaveText("");
+  // Chromium logs the deliberate 503s itself.
+  expect(consoleErrors.filter((e) => !e.includes("503"))).toEqual([]);
+  consoleErrors.length = 0;
+});
+
+test("saving an edit after a tap that failed shows that it was saved", async ({ page, db }) => {
+  await page.route(packUrl("老师", "lǎoshī"), (route) => route.fulfill({ body: Buffer.alloc(100_000) }));
+  await startReviews(page, db);
+  await write(page, "老师");
+  await speaker(page).click();
+  await expect(page.getByRole("status")).toHaveText("Couldn't play the word. Tap the speaker to try again.");
+  await result(page).getByRole("button", { name: "Edit English and note" }).click();
+  await page.getByLabel("English").fill("schoolteacher");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved the English and note of 老师");
+});
+
+test("a list of recordings that fails once and then loads gives the word its sound and its button", async ({
+  page,
+  db,
+  consoleErrors,
+}) => {
+  await listen(page);
+  await page.route("**/data/audio/index.json", (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await startReviews(page, db);
+  await write(page, "老师");
+  await expect.poll(async () => (await heard(page)).at(0)).toBe("老师 starts");
+  await expect(speaker(page)).toBeVisible();
+  expect(consoleErrors.filter((e) => !e.includes("503"))).toEqual([]);
+  consoleErrors.length = 0;
+});
+
+test("a browser that can't make sound at all still lets the learner study", async ({ page, db }) => {
+  await page.addInitScript(() => {
+    window.AudioContext = class {
+      constructor() {
+        throw new Error("no sound here");
+      }
+    } as unknown as typeof AudioContext;
+  });
+  await startReviews(page, db);
+  await write(page, "老师");
+  await good(page).click();
+  await expect(page.getByRole("status")).toHaveText("老师: Good");
+});
+
+test("a damaged recording is silent, and the word can still be graded", async ({ page, db }) => {
+  await listen(page);
+  await page.route(packUrl("老师", "lǎoshī"), (route) => route.fulfill({ body: Buffer.alloc(100_000) }));
+  await startReviews(page, db);
+  await write(page, "老师");
+  await speaker(page).click();
+  await expect(page.getByRole("status")).toHaveText("Couldn't play the word. Tap the speaker to try again.");
+  expect(await heard(page)).toEqual([]);
+  await good(page).click();
+  await expect(page.getByRole("status")).toHaveText("老师: Good");
+});
+
+test("without the list of recordings there is no speaker button, and the next word gets it once it loads", async ({
+  page,
+  db,
+  consoleErrors,
+}) => {
+  await listen(page);
+  await page.route("**/data/audio/index.json", (route) => route.fulfill({ status: 503 }));
+  await startReviews(page, db);
+  await write(page, "老师");
+  await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
+  await expect(speaker(page)).toHaveCount(0);
+  await page.unroute("**/data/audio/index.json");
+  await good(page).click();
+  await write(page, "学生");
+  await expect(speaker(page)).toBeVisible();
+  await expect.poll(async () => (await heard(page)).at(0)).toBe("学生 starts");
+  expect(consoleErrors.filter((e) => !e.includes("503"))).toEqual([]);
+  consoleErrors.length = 0;
+});

@@ -16,6 +16,7 @@
     "e2e": "playwright test",
     "db:seed": "node scripts/seed.mts",
     "data:build": "node scripts/build-data.mts",
+    "data:audio": "node scripts/build-audio.mts",
     "data:strokes": "node scripts/copy-strokes.mts",
     "data:notes": "node scripts/context-notes.mts",
     "format": "prettier --write .",

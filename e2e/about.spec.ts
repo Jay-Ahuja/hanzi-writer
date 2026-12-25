@@ -24,6 +24,12 @@ test("About, from Settings, credits every data source with its licence, and Back
       "CC BY-SA 4.0",
       /creativecommons\.org\/licenses\/by-sa\/4\.0/,
     ],
+    [
+      "audio-cmn",
+      "https://github.com/hugolpz/audio-cmn",
+      "CC BY-SA 4.0",
+      /creativecommons\.org\/licenses\/by-sa\/4\.0/,
+    ],
     ["complete-hsk-vocabulary", /drkameleon\/complete-hsk-vocabulary$/, "MIT", "/data/LICENSES.txt"],
     ["Make Me a Hanzi", "https://github.com/skishore/makemeahanzi", "LGPL", /gnu\.org\/licenses\/lgpl/],
     ["hanzi-writer-data", /chanind\/hanzi-writer-data$/, "Arphic Public License", "/strokes/ARPHICPL.TXT"],
@@ -37,6 +43,10 @@ test("About, from Settings, credits every data source with its licence, and Back
     "href",
     "/data/LICENSES.txt",
   );
+  // audio-cmn asks for its citation, speakers included (AC44).
+  await expect(
+    sources.getByText("Recordings of words, by Chen Wang, Yue Tan, Nicolas Vion and Hugo Pierre Lopez"),
+  ).toBeVisible();
   // CC BY-SA asks for a note of changes.
   await expect(page.getByText(/shortened and corrected/)).toBeVisible();
 

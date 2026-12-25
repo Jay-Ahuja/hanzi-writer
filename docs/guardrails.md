@@ -13,17 +13,18 @@ What is enforced, what is pre-approved, and what is only an instruction.
 Permission rules only match how a command _starts_. The hook reads the whole command, so variants can't slip past (`git -C . push`, `cd x && git push`, `bash -c "…"`, `rm -fr`).
 
 - **Blocked:** force-push in any spelling (`-f`, `-fu`, `+main`, `--force-with-lease`), `--no-verify` (skipping pre-commit), history rewriting (`filter-branch`), `rm -rf` of the home folder, root, `.`, or `.git`.
-- **Needs your approval:** push, remote branch delete, `reset --hard`, `clean -f`, `branch -D`, `rebase`, `checkout -- .`, recursive force deletes.
-- Tested against 44 commands. It isn't a sandbox: a determined script could still get around it, which is why reviews and CI exist too.
+- **Needs your approval:** push, remote branch delete, `reset --hard`, `clean -f`, `branch -D`, `rebase`, `update-ref`, `checkout -- .`, recursive force deletes.
+- **A session that skips permission prompts never shows you these questions** (2026-12-25: a rebase and an `update-ref` went through). The agent then asks in chat first.
+- Tested against 44 commands, and `scripts/lib/gitGuard.test.ts` covers history rewriting. It isn't a sandbox: a determined script could still get around it, which is why reviews and CI exist too.
 
 ## Branches and pull requests (the app is live)
 
-Every push to `main` deploys to the live site, even when CI fails. So, since 2026-12-24 (the user's decision):
+Every push to `main` deploys to the live site; Cloudflare itself does not wait for CI. So, since 2026-12-24 (the user's decision):
 
 - Never commit to or push `main` directly. Start each piece of work on a branch from an up-to-date `main` (`feat/…`, `fix/…`, `docs/…`).
 - Pushing that branch and opening its pull request is part of the work. CI runs the checks, build and e2e on it.
 - **Merging is a deploy:** ask first, and only when CI is green. Then run the live smoke test and update local `main`.
-- This is an instruction, not enforced: GitHub has no branch protection on `main` yet.
+- **Enforced by GitHub** since 2026-12-25: `main` takes changes only through a pull request whose `check` job passed, for the owner too; no force-push or deletion. Asking before a merge is still only an instruction.
 
 ## Merging into local main
 

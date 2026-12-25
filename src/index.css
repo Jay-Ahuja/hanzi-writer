@@ -1872,7 +1872,22 @@ input[type="radio"] {
   line-height: 1.15;
 }
 
+/* The pinyin stays centred, with or without the speaker button on its right. */
+.result-say {
+  display: grid;
+  grid-template-columns: minmax(46px, 1fr) minmax(0, auto) minmax(46px, 1fr);
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* A full-size button on a line of text, without making the line taller. */
+.result-say .icon-button {
+  margin-block: -0.6rem;
+}
+
 .result-top .result-pinyin {
+  grid-column: 2;
+  overflow-wrap: anywhere;
   font-size: 1.4rem;
 }
 

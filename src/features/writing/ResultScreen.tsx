@@ -6,8 +6,10 @@ import type { CharacterResult, Grade } from "../../domain/grade.ts";
 import { syllables, toneOf } from "../../domain/pinyin.ts";
 import type { Card } from "../../db/db.ts";
 import { describeResult, GRADE_LABEL, GRADES, whyProposed } from "./grades.ts";
+import { SpeakerButton } from "./SpeakerButton.tsx";
 import { StrokeReplay } from "./StrokeReplay.tsx";
 import { useCharacterTable } from "./useCharacterTable.ts";
+import type { WordAudio } from "./useWordAudio.ts";
 
 /** Before a tap anywhere counts: a second tap on Check, or a late stroke, mustn't save a grade. */
 const TAP_AFTER_MS = 600;
@@ -17,6 +19,7 @@ interface Props {
   characters: CharacterResult[];
   proposed: Grade;
   saving: boolean;
+  audio: Pick<WordAudio, "available" | "playing" | "play">;
   onGrade(grade: Grade): void;
   /** Save edited English and note; resolves null once saved, or why not. */
   onEditText(text: CardText): Promise<string | null>;
@@ -28,7 +31,7 @@ interface Props {
  * also continues as Good when tapped anywhere outside a button (spec decision #26, #44), except
  * while its English and note are being edited (AC25).
  */
-export function ResultScreen({ card, characters, proposed, saving, onGrade, onEditText }: Props) {
+export function ResultScreen({ card, characters, proposed, saving, audio, onGrade, onEditText }: Props) {
   const chars = charactersOf(card.hanzi);
   const split = syllables(card.pinyin, chars.length);
   const clean = proposed === "good";
@@ -79,15 +82,18 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
             </span>
           ))}
         </h1>
-        <p className="result-pinyin" data-testid="result-pinyin">
-          {split
-            ? split.map((s, i) => (
-                <span key={i} className={`tone-${s.tone}`}>
-                  {s.text}
-                </span>
-              ))
-            : card.pinyin}
-        </p>
+        <div className="result-say">
+          <p className="result-pinyin" data-testid="result-pinyin">
+            {split
+              ? split.map((s, i) => (
+                  <span key={i} className={`tone-${s.tone}`}>
+                    {s.text}
+                  </span>
+                ))
+              : card.pinyin}
+          </p>
+          {audio.available && <SpeakerButton playing={audio.playing} onPlay={audio.play} />}
+        </div>
         <p className="result-english">
           {card.english}
           {card.contextNote && <span className="prompt-note"> {card.contextNote}</span>}

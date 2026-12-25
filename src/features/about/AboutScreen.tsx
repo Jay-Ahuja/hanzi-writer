@@ -37,6 +37,12 @@ const SOURCES: { what: string; source: Link; licence: Link }[] = [
     licence: { name: "LGPL", url: "https://www.gnu.org/licenses/lgpl-3.0.html" },
   },
   {
+    // audio-cmn's own citation, which it asks for in full.
+    what: "Recordings of words, by Chen Wang, Yue Tan, Nicolas Vion and Hugo Pierre Lopez",
+    source: { name: "audio-cmn", url: "https://github.com/hugolpz/audio-cmn" },
+    licence: CC_BY_SA,
+  },
+  {
     what: "Stroke drawings, from Make Me a Hanzi and Arphic's fonts",
     source: { name: "hanzi-writer-data", url: "https://github.com/chanind/hanzi-writer-data" },
     licence: {

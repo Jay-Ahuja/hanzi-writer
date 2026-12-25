@@ -17,6 +17,7 @@ import { SessionBar } from "./SessionBar.tsx";
 import { SessionDone } from "./SessionDone.tsx";
 import type { Summary } from "../../domain/session.ts";
 import { useStudySession } from "./useStudySession.ts";
+import { useWordAudio } from "./useWordAudio.ts";
 import { WriteFromMemory, type WritingSettings } from "./WriteFromMemory.tsx";
 
 export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: string; onExit(): void }) {
@@ -24,6 +25,7 @@ export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: stri
     useStudySession(db, deckId);
   const [size] = useState(gridSize);
   const onWord = state.kind === "writing" || state.kind === "result";
+  const audio = useWordAudio(onWord ? state.current.card : undefined);
 
   return (
     <main className="app study">
@@ -47,7 +49,11 @@ export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: stri
         )}
         <div className="session-meta">
           <p role="status" className="notice">
-            {notice?.kind === "saved" ? notice.text : ""}
+            {audio.failed
+              ? "Couldn't play the word. Tap the speaker to try again."
+              : notice?.kind === "saved"
+                ? notice.text
+                : ""}
           </p>
           {onWord && <span data-testid="session-deck">{state.current.deck.name}</span>}
         </div>
@@ -87,8 +93,15 @@ export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: stri
           characters={state.characters}
           proposed={state.proposed}
           saving={state.saving}
-          onGrade={(grade) => void confirmGrade(state, grade)}
-          onEditText={(text) => editCardText(state, text)}
+          audio={audio}
+          onGrade={(grade) => {
+            audio.stop();
+            void confirmGrade(state, grade);
+          }}
+          onEditText={(text) => {
+            if (audio.failed) audio.stop(); // drops its message, so the status line shows this save
+            return editCardText(state, text);
+          }}
         />
       ) : (
         <WordWriting
@@ -96,7 +109,11 @@ export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: stri
           current={state.current}
           size={size}
           writing={writing}
-          onFinish={(chars) => finishWord(state, chars)}
+          // Said here, as the word is finished, so Undo back to its result screen stays quiet.
+          onFinish={(chars) => {
+            finishWord(state, chars);
+            audio.autoplay();
+          }}
           onLoadError={(char) => void skipWord(state.current, char)}
         />
       )}
