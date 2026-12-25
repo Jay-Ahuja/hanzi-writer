@@ -12,13 +12,14 @@ All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27), and freehan
 - **Prompts:** English (with a context note for every HSK word, written in Claude chats via `npm run data:notes`) and/or pinyin; English and note editable on the result screen and a deck's word list.
 - **Milestone 7:** **Settings** (stroke strictness → Hanzi Writer leniency 0.7 / 1 / 1.5; **Export backup**; **Import a backup**, checked by `parseBackup`, confirmed, then every table replaced in one transaction). Home reminds to install the app and to back up. Dark theme follows the system. Offline PWA: app, HSK lists, character table and the 4,081 HSK characters' strokes (in 128 packs, spec #77) precached; CC-CEDICT and other strokes cached on first use.
 - **Milestone 8:** **Weak characters** (mistakes and hints per character in the last 30 days, with ungraded **Practise**) and **Stats** (reviews today, streak, grades you changed, words learned per deck, 7 days of due reviews), both opened from the bottom of home. Schema v6 (character stats, filled from existing reviews) and backup format 2 (format 1 still imports). A tab running an older version stops saving once another tab upgrades the database, and offers Reload.
-- **New look (2026-12-24, on branch `t3/redesign-writing-practice-ui`, pull request #3, not merged):** made for Columbia students (spec #83): navy and light blue, home opens on the next new word, white writing paper under a navy header, a session ends on the characters written. It replaced a Duolingo-style version on the same branch (#82).
+- **New look (2026-12-24, merged in pull request #3):** made for Columbia students (spec #83): navy and light blue, home opens on the next new word, white writing paper under a navy header, a session ends on the characters written.
+- **Learn is a bookshelf (2026-12-25, branch `feat/bookshelf-learn`, not merged):** decks are book covers with one large character, two to a row on a phone and four on a wide screen; press a cover to study it, "…" for its options. HSK levels to add stand on a shelf with their word counts, simplified or traditional; decks turned off are grey below yours. On a wide screen the next word and Start writing sit side by side (spec #84, #85).
 - **Live** since 2026-12-24 at https://hanzi-writer.jay-ahuja-apps.workers.dev: Cloudflare Workers static assets (`wrangler.jsonc`, spec #76). Every merge into `main` deploys. HSK strokes download as 128 packs (spec #77), so offline is ready in 4–24 s on a desktop connection. **About** (from Settings) credits data and libraries (AC27).
 - **Try it:** `npm run dev`, open `/?seed`, reload `/`, press **Start writing**. Offline: `npm run build && npm run preview`, load once, turn the network off in DevTools, reload.
 
 ## In progress
 
-The new look, with freehand writing built in, waits for the user's review and OK to merge (merging deploys). Work goes on a branch and through a pull request; merging needs the user's OK (docs/guardrails.md).
+The Bookshelf Learn page is built on `feat/bookshelf-learn` and waits for the user's review and OK to merge (merging deploys). Work goes on a branch and through a pull request; merging needs the user's OK (docs/guardrails.md).
 
 ## Blockers / known bugs
 
@@ -36,11 +37,9 @@ The new look, with freehand writing built in, waits for the user's review and OK
 
 ## Next step
 
-Merge pull request #3, the new look (merging deploys: needs approval and green CI). If freehand writing refuses correct writing or accepts wrong characters: `/debug <what you wrote and what happened>`.
+Look at the Bookshelf page (`npm run dev`, open `/?seed`, reload `/`), then type: `/polish`
 
-After it is merged, type: `/retro`
-
-It covers milestone 8, `/polish`, `/deploy`, freehand writing and the new look, all since the last one. Then `/architecture-review` is due (last one after milestone 6).
+After that, open its pull request and merge it (needs approval and green CI). Then `/retro`: it covers milestone 8, `/polish`, `/deploy`, freehand writing, the new look and the bookshelf, all since the last one. `/architecture-review` is due after it (last one after milestone 6). If freehand writing refuses correct writing or accepts wrong characters: `/debug <what you wrote and what happened>`.
 
 Assumption to watch: the first database schema change now meets real installed apps, and "Reload brings the new version" was never tested with a real newer build (docs/architecture.md).
 
@@ -53,4 +52,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-25, branch `t3/redesign-writing-practice-ui` with `main` (75a815e, freehand writing) merged in: format, lint, typecheck, unit tests (423/423) and the production build passed with no warnings; e2e 178 passed, 1 skipped (it needs the real host). The new look is not tried on a real iPad or iPhone.
+2026-12-25, branch `feat/bookshelf-learn`: format, lint, typecheck and unit tests (438/438) passed with no warnings; e2e run twice through: 380 passed, 2 skipped (191 tests; the skipped one needs the real host). The new look and the bookshelf are not tried on a real iPad or iPhone.
