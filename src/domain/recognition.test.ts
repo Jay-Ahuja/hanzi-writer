@@ -40,6 +40,16 @@ function written(char: string, wobble = 40, seed = 1): Ink {
   });
 }
 
+let ofEveryHsk: Recognizer | undefined;
+/** Knows all 4,081 HSK characters, as the app does. */
+function everyHsk(): Recognizer {
+  if (!ofEveryHsk) {
+    ofEveryHsk = createRecognizer();
+    for (const c of HSK) ofEveryHsk.add(c, template(c));
+  }
+  return ofEveryHsk;
+}
+
 const normal = toleranceFor("normal");
 const matches = (ink: Ink, char: string, tolerance = normal) => recognizer.matches(ink, char, tolerance);
 
@@ -99,14 +109,30 @@ describe("matches", () => {
     expect(matches(written(wrote, 20), wanted)).toBe(false);
   });
 
+  it("among every HSK character: a look-alike drawn with its strokes from their other end is still refused", () => {
+    const passed = ["未末", "末未", "己已", "已己", "千干", "干千", "拨拔", "拔拨"].flatMap(
+      ([wrote, wanted]) => {
+        const strokes = written(wrote, 20);
+        const flat = (s: Ink[number]) => Math.abs(s.at(-1)![0] - s[0][0]) > Math.abs(s.at(-1)![1] - s[0][1]);
+        const ways = {
+          all: strokes.map((s) => s.toReversed()),
+          "right to left": strokes.map((s) => (flat(s) ? s.toReversed() : s)),
+        };
+        return Object.entries(ways).flatMap(([way, ink]) => {
+          expect(everyHsk().matches(ink, wrote, normal), `${wrote}, ${way}`).toBe(true);
+          return everyHsk().matches(ink, wanted, normal) ? [`${wrote} as ${wanted}, ${way}`] : [];
+        });
+      },
+    );
+    expect(passed).toEqual([]);
+  }, 30_000);
+
   it("among every HSK character, as in the app: refuses one with any one stroke missing, and accepts it whole", () => {
-    const everyHsk = createRecognizer();
-    for (const c of HSK) everyHsk.add(c, template(c));
     const chars = [...CHARS].filter((c) => template(c).length > 1);
     const ink = (c: string, i: number) => written(c, 20, i + 1);
     const passed = chars.flatMap((c, i) =>
       ink(c, i).flatMap((_, k) =>
-        everyHsk.matches(
+        everyHsk().matches(
           ink(c, i).filter((_, j) => j !== k),
           c,
           normal,
@@ -115,7 +141,7 @@ describe("matches", () => {
           : [],
       ),
     );
-    expect(chars.filter((c, i) => !everyHsk.matches(ink(c, i), c, normal))).toEqual([]);
+    expect(chars.filter((c, i) => !everyHsk().matches(ink(c, i), c, normal))).toEqual([]);
     expect(passed).toEqual([]);
   }, 30_000); // about 300 checks among 4,081 characters: a few seconds
 

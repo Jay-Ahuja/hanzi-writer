@@ -24,6 +24,7 @@ Stricter freehand checking (branch `fix/freehand-accuracy`) waits for the user's
 
 - **Waiting on the user, on the real iPad or iPhone at the live address:** install the app (home's reminder should disappear), try it offline after a minute or two, export a backup and import it again. Writing with a finger or Pencil already works (2026-12-23); the rest is **unverified** in Safari.
 - **Freehand on a real iPad is unverified:** how often correct writing is refused, and whether a resting palm is ignored with the Pencil. Limits: `toleranceFor` in `src/domain/settings.ts`. Known (spec #86, measured on other people's writing): Normal refuses about 1 in 20 correct characters; a single stroke with the wrong length or lean still often passes, one in the wrong place about 1 time in 5; stroke order and direction aren't checked. Quick strokes selecting text on the iPad is fixed, confirmed there by the user (2026-12-24).
+- **Flaky e2e test:** "home with HSK decks fits a phone viewport" sometimes finds the page scrolled (1 in 24 runs on `main`'s code, 2026-12-25). `feat/bookshelf-learn` changes that test; check it there.
 - **Decisions waiting on the user:**
 
   1. practising a weak **traditional** character can be ambiguous: 31 groups share meaning and pinyin (後/后, 麵/面). Show a studied word with the character blanked out? (spec #73)
@@ -53,4 +54,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-25, branch `fix/freehand-accuracy`: format, lint, typecheck and unit tests (445/445) passed with no warnings; e2e run twice, 358 passed and 2 skipped (one test, which needs the real host). Freehand was also measured on 32,544 cases from real handwriting (spec #86). Neither the stricter check nor the new look is tried on a real iPad or iPhone.
+2026-12-25, branch `fix/freehand-accuracy`: format, lint, typecheck and unit tests (446/446) passed with no warnings; e2e run twice, 358 passed and 2 skipped (one test, which needs the real host). Freehand was also measured on 34,567 cases from real handwriting (spec #86). Neither the stricter check nor the new look is tried on a real iPad or iPhone.

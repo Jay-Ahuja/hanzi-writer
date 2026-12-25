@@ -200,8 +200,9 @@ function directionMap(ink: Ink): Float32Array {
       const dy = points[i][1] - points[i - 1][1];
       const length = Math.hypot(dx, dy);
       if (length < 1e-6) continue;
-      // Shared between the two nearest directions, and blurred over the nearby cells.
-      const turn = ((Math.atan2(dy, dx) / (2 * Math.PI)) * DIRECTIONS + DIRECTIONS) % DIRECTIONS;
+      // Shared between the two nearest directions, and blurred over the nearby cells. To and fro are one
+      // direction, or a look-alike drawn from the other end would be missing from the shortlist.
+      const turn = ((Math.atan2(dy, dx) / Math.PI) * DIRECTIONS + DIRECTIONS) % DIRECTIONS;
       const d0 = Math.floor(turn) % DIRECTIONS;
       const part = turn - Math.floor(turn);
       const cx = ((points[i][0] + points[i - 1][0]) / 2 + 0.5) * CELLS - 0.5;
