@@ -3,7 +3,7 @@
 // so `git -C . push`, `cd x && git push`, `git -c a=b push` or `rm -fr` can slip past them.
 // This hook reads the WHOLE command and answers:
 //   deny: force-push, --no-verify, history-destroying deletes of the repo itself
-//   ask:  push, reset --hard, clean -f, branch -D, rebase, rm -r -f (any spelling)
+//   ask:  push, reset --hard, clean -f, branch -D, rebase, update-ref, rm -r -f (any spelling)
 // Anything else: no decision (normal permission rules apply).
 import { readFileSync } from "node:fs";
 
@@ -81,6 +81,8 @@ for (const raw of parts) {
       findings.push(["ask", `"${raw}" discards local changes.`]);
     if (sub === "filter-branch" || sub === "filter-repo" || (sub === "update-ref" && shortFlag("d")))
       findings.push(["deny", `"${raw}" rewrites or deletes history.`]);
+    else if (sub === "update-ref")
+      findings.push(["ask", `"${raw}" moves a branch to another commit, which can rewrite history.`]);
   }
 
   if (/(^|\/)rm$/.test(bin)) {

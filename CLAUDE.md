@@ -11,7 +11,7 @@ Template: https://github.com/Jay-Ahuja/jay-ahuja-framework v3.5.0+7f2c0a3
 - Install: `npm install` (Node 22, see `.nvmrc`; also installs the pre-commit hook). Browsers once: `npx playwright install chromium`
 - Dev server: `npm run dev` (URL: http://localhost:5173; open `/?seed` to load sample data)
 - Test (unit): `npm test`
-- Test (browser/e2e): `npm run e2e` (builds an e2e bundle into `dist-e2e/` and serves it on port 5199; every test gets a fresh, empty IndexedDB)
+- Test (browser/e2e): `npm run e2e` (builds an e2e bundle into `dist-e2e/` and serves it on a port of this checkout's own; every test gets a fresh, empty IndexedDB)
 - Screenshots for review: `npm run screens -- <path> <name> [--seed]` (e.g. `npm run screens -- / home --seed`; serves the e2e bundle, fresh IndexedDB per viewport; saves to test-results/screenshots/<name>-<width>.png)
 - Seed sample data: `npm run db:seed` (runs the app's seed on a brand-new database and prints counts; in the browser use `/?seed`)
 - Format: `npm run format` (check only: `npm run format:check`)
@@ -40,7 +40,7 @@ Template: https://github.com/Jay-Ahuja/jay-ahuja-framework v3.5.0+7f2c0a3
 - Read docs/progress.md first, then the **Gotchas** and **Assumptions** sections of docs/architecture.md, then only the code the task needs. Inspect code and tests before making claims.
 - **Framework versions:** before using an API from a framework major version you don't know well, read the docs that ship with the project (e.g. `node_modules/<pkg>/dist/docs`, or the AGENTS.md a scaffolder generates). When something surprises you, add one line to Gotchas.
 - Prefer simple solutions that follow existing conventions. No unrelated refactors or speculative abstractions.
-- Keep changes small. Work on a branch, never on `main`; local commits are fine and encouraged. Pushing the branch and opening its pull request is fine; never merge, push `main`, force-push or deploy without approval (docs/guardrails.md).
+- Keep changes small. Work on a branch, never on `main`; local commits are fine and encouraged. Pushing the branch and opening its pull request is fine; never merge, push `main`, force-push, deploy or rewrite history (rebase, `update-ref`) without approval (docs/guardrails.md). A session can skip permission prompts: then ask in chat; no prompt is not a yes.
 - Ask before major architecture changes, new dependencies with real weight, destructive operations or anything public.
 - Run real checks and report real results. Never invent test output or weaken tests to make them pass.
 - **When a test fails, prove whether the app or the test is wrong before changing either.** Look at the evidence (screenshot, DOM, logs, computed style), not just the error.

@@ -31,7 +31,7 @@ Audio pronunciation (`docs/specs/02-audio.md`): milestone 1 is built on `t3/rese
   1. practising a weak **traditional** character can be ambiguous: 31 groups share meaning and pinyin (後/后, 麵/面). Show a studied word with the character blanked out? (spec #73)
   2. the install reminder shows Safari's steps in every browser and can't be dismissed (spec #69)
   3. the grid's size is fixed when a session starts (rotating doesn't resize it) and capped at 480 px
-  4. protect `main` on GitHub, so changes need a pull request with passing checks? Today it's only an instruction
+  4. audio: may one recording serve a word's two spellings when only a neutral tone differs (小心 xiǎoxin / xiǎoxīn)? Built as yes (spec 02 #16)
 
 - **Smaller:** Remove on the edit-deck screen can't be undone (it asks first); long English is cut off in the paste review; errors show the database's own wording; 呢's prompt pushes a new word's grid slightly off a 375×667 screen.
 - **Data quality:** about 380 long HSK glosses, 36 fallback meanings, 224 toneless matches (fixes go in `scripts/lib/hskOverrides.ts`). 43 context notes say little (decision #64).
@@ -44,9 +44,7 @@ Audio pronunciation (`docs/specs/02-audio.md`): milestone 1 is built on `t3/rese
 
 If freehand writing refuses correct writing or accepts wrong characters: `/debug <what you wrote and what happened>`.
 
-Also due: `/retro`
-
-It covers milestone 8, `/polish`, `/deploy`, freehand writing and the new look, all since the last one. Then `/architecture-review` is due (last one after milestone 6).
+Also due: `/template-sync` (this app is on v3.5.0, the template on v4.1.0), then `/architecture-review` (last one after milestone 6), which should also trim docs/architecture.md: about 6,000 words of Gotchas and Assumptions are read at the start of every build.
 
 Assumption to watch: the first database schema change now meets real installed apps, and "Reload brings the new version" was never tested with a real newer build (docs/architecture.md).
 
@@ -54,7 +52,7 @@ Assumption to watch: the first database schema change now meets real installed a
 
 Written by /retro and /architecture-review when they run. Copied unchanged by /handoff.
 
-- `/retro`: 2026-12-23 after milestone 7 (0bbd9a2)
+- `/retro`: 2026-12-25 after audio milestone 1 (5031478)
 - `/architecture-review`: 2026-12-13 after milestone 6 (c7344f4), [report](reviews/architecture-2026-12-13-m6.md)
 
 ## Last checked

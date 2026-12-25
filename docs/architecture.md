@@ -103,15 +103,12 @@ Framework or library behaviour that surprised us. Read before UI or framework wo
 - CSS colours live in tokens in `src/index.css` (`:root`, with a `prefers-color-scheme: dark` block). Hanzi Writer gets its colours from the `--writer-*` tokens through `writerColors()`, which resolves them to `rgb()` through a probe element.
 - Colours differ on the navy band and on the page: use tokens, and measure an element's contrast against its own background (`closest(".band")`), not the body's. `e2e/polish.spec.ts` measures every text on every main screen, light and dark, and reads the first frame, so animate text by moving or scaling it, never by fading it in.
 - The writing grid must never move or change size once drawn: Hanzi Writer maps the pen from its box. Its frame is a `box-shadow` (a border would shift the drawing) and a mistake flashes the frame instead of shaking the grid.
-- E2e uses port 5199; another checkout running its tests blocks it. Set `E2E_PORT=5299` rather than stopping a server you did not start.
 - A flex item with `min-width: 0` in a list as wide as its content collapses to nothing (the writing slots did): give the list a width. No overflow, contrast or name check sees it; `e2e/polish.spec.ts` checks the slots' width.
 - `e2e/polish.spec.ts` shoots the main screens' states at 375 and 1280 px, light and dark, into `test-results/polish/`, and fails on sideways overflow, low contrast, short, clipped or same-named controls, a missing focus ring, or more or less than one h1. Add new screens there.
 - Dexie runs `versionchange` listeners newest first, and its own (which closes the database but lets it reopen) last: return `false` to stop it, as `watchForUpgrade` does. Dexie 4 also opens a database newer than its own schema without an error, so check the version on a sticky `ready`.
 - Vite refuses a second `vite preview` of the same project (`vite:command-lock`). The e2e and screenshot servers pass `--bypass-lock`, since they have their own folder and port. Don't run `npm run build` while someone's `npm run preview` is up: it replaces the `dist/` being served.
 - The service worker answers page loads (not fetches) with the app, so a link to a shipped file opens the app instead, once installed. Files meant to be opened need `navigateFallbackDenylist` (`vite.config.ts`; `/strokes/` and `/data/` are in it).
 - Missing files must answer 404, not the app: `not_found_handling: "404-page"` in `wrangler.jsonc` with `public/404.html`. `vite preview` answers with the app and ignores `404.html` and `_headers`. To test the host's behaviour locally: build to a scratch folder and serve it with `npx wrangler dev -c <a copy of wrangler.jsonc next to it, as dist/>`, then run the live tests against it.
-
-- A full e2e run and the unit tests together can push `recognition.test.ts` past its 5 s limit on a busy machine. Run it alone before suspecting a change.
 
 ## Assumptions
 

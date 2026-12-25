@@ -12,8 +12,8 @@ Test observable behaviour, failure paths and regressions. Keep tests determinist
 
 **Test first, and prove every check can fail.** For behaviour and bug fixes, write the test first and watch it fail for the right reason (red), make it pass (green), then refactor. Red only proves a test fails _now_: while a feature is missing, even a test that would pass with half of it broken is red. So:
 
-- **Break it on purpose.** For a test written after the code, and for every guard (an early return, a flag or bounds check), break the key line and run the suite. Nothing red means a missing test or dead code. Break with a marker (`BROKEN`), restore by reversing that edit, and check the marker count is 0 (`git checkout` does nothing for an untracked file).
-- **Keep the promise in its name.** Every behaviour in the title ("read, then unread") is exercised and asserted. Ask what one-line bug would slip past, and catch it.
+- **Break it on purpose.** For a test written after the code, and for every guard (an early return, a flag or bounds check), see the test pass, then break the key line and run the suite: it must fail for the reason you broke. A test never seen green proves nothing by failing. Nothing red means a missing test or dead code. Break with a marker (`BROKEN`), restore by reversing that edit, and check the marker count is 0 (`git checkout` does nothing for an untracked file).
+- **Keep the promise in its name.** Every behaviour in the title ("read, then unread") is exercised and asserted, and so is the setup it varies: a test "in pinyin mode" first asserts that the mode is pinyin. Ask what one-line bug would slip past, and catch it.
 - **When the right result looks like nothing happened** ("still failed", "unchanged", "skipped"), make the starting state differ from the expected end (a different error, a marker value), or doing nothing passes.
 - **When a library decides the outcome,** there's no line of yours to break: put the contrasting case in the same test (accepted input next to rejected) and assert on what the user sees, not the library's DOM.
 
