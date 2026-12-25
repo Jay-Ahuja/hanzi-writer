@@ -15,6 +15,7 @@ export const BACKUP_FORMAT = 2;
 
 /** Everything the learner has, as one file: every table and the settings. */
 export interface Backup {
+  /** The app's old name, kept so backups move between versions from before and after the rename (#87). */
   app: "hanzi-writer";
   format: number;
   exportedAt: Date;
@@ -42,10 +43,10 @@ export function backupToJson(backup: Backup): string {
   return JSON.stringify(backup);
 }
 
-/** `hanzi-writer-backup-YYYY-MM-DD.json`, dated by the device's local day. */
+/** `morning-ink-backup-YYYY-MM-DD.json`, dated by the device's local day. */
 export function backupFileName(now: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `hanzi-writer-backup-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
+  return `morning-ink-backup-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
 }
 
 export function summarizeBackup(b: Backup): BackupSummary {
@@ -57,7 +58,7 @@ export function summarizeBackup(b: Backup): BackupSummary {
 /** A reason the file can't be imported, with where in the file it is. */
 class Invalid extends Error {}
 
-const NOT_A_BACKUP = "This file isn't a backup from Hanzi Writer.";
+const NOT_A_BACKUP = "This file isn't a backup from Morning Ink.";
 
 /**
  * Read a backup file's text: check its format and every record's shape, turn dates back into

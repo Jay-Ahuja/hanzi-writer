@@ -47,7 +47,7 @@ export function watchForUpgrade(db: HanziDb): UpgradeWatch {
     () => {
       if (!isNewer(db.backendDB().version)) return;
       markOutdated();
-      throw new Error("this tab runs an older version of Hanzi Writer");
+      throw new Error("this tab runs an older version of Morning Ink");
     },
     true,
   );

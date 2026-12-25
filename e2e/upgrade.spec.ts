@@ -57,7 +57,7 @@ test("when another tab upgrades the database, this one says so, can't save, and 
   const other = await upgradeInAnotherTab(context);
   await page.bringToFront();
   await expect(notice(page)).toContainText(
-    "Hanzi Writer was updated in another tab. Reload to keep going; nothing is saved until you do.",
+    "Morning Ink was updated in another tab. Reload to keep going; nothing is saved until you do.",
   );
 
   // The word on screen can be finished, but its grade isn't saved.
