@@ -60,7 +60,7 @@ export function NewDeckScreen({ db, onDone }: { db: HanziDb; onDone(notice?: str
 
   return (
     <main className="app deck-editor">
-      <ScreenHeader headingRef={headingRef}>New deck</ScreenHeader>
+      <ScreenHeader title="New deck" headingRef={headingRef} onBack={() => onDone()} />
       <form
         ref={formRef}
         noValidate
@@ -84,8 +84,8 @@ export function NewDeckScreen({ db, onDone }: { db: HanziDb; onDone(notice?: str
           </p>
         )}
         <div className="deck-settings">
-          <label>
-            Script{" "}
+          <label className="field">
+            Script
             <select
               value={script}
               onChange={(e) => {
@@ -97,18 +97,8 @@ export function NewDeckScreen({ db, onDone }: { db: HanziDb; onDone(notice?: str
               <option value="traditional">Traditional</option>
             </select>
           </label>
-          <label>
-            Prompt{" "}
-            <select value={promptMode} onChange={(e) => setPromptMode(e.target.value as PromptMode)}>
-              {PROMPT_MODES.map((m) => (
-                <option key={m.mode} value={m.mode}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            New words per day{" "}
+          <label className="field">
+            New words per day
             <input
               className="per-day"
               type="number"
@@ -120,6 +110,16 @@ export function NewDeckScreen({ db, onDone }: { db: HanziDb; onDone(notice?: str
               aria-invalid={perDayError ? true : undefined}
               aria-describedby={perDayError ? "per-day-error" : undefined}
             />
+          </label>
+          <label className="field field-wide">
+            Prompt
+            <select value={promptMode} onChange={(e) => setPromptMode(e.target.value as PromptMode)}>
+              {PROMPT_MODES.map((m) => (
+                <option key={m.mode} value={m.mode}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
           </label>
         </div>
         {perDayError && (
@@ -136,7 +136,7 @@ export function NewDeckScreen({ db, onDone }: { db: HanziDb; onDone(notice?: str
             {saveError}
           </p>
         )}
-        <div className="study-row">
+        <div className="screen-footer">
           <button type="button" onClick={() => onDone()}>
             Cancel
           </button>

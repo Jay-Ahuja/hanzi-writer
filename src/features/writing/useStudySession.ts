@@ -10,7 +10,6 @@ import { LEARN_AHEAD_MS, type DueCard } from "../../domain/queue.ts";
 import { proposeGrade, type CharacterResult, type Grade } from "../../domain/grade.ts";
 import {
   emptyProgress,
-  inARow,
   place,
   recordSaved,
   recordSkipped,
@@ -25,8 +24,6 @@ interface OnScreen {
   current: DueCard;
   position: number;
   total: number;
-  /** Reviews in a row, before this word, graded better than Again. */
-  inARow: number;
 }
 
 export type ResultState = OnScreen & {
@@ -101,7 +98,7 @@ export function useStudySession(db: HanziDb, deckId?: string) {
       });
       const first = queue.at(0);
       next = first
-        ? { kind: "writing", current: first, ...place(p, queue.length), inARow: inARow(p) }
+        ? { kind: "writing", current: first, ...place(p, queue.length) }
         : { kind: "done", summary: summary(p) };
     } catch (e) {
       next = { kind: "error", message: message(e) };
@@ -136,7 +133,7 @@ export function useStudySession(db: HanziDb, deckId?: string) {
       show({ ...result, saving: true });
       try {
         const log = await saveReview(db, card.id, result.characters, new Date(), grade);
-        progress.current = recordSaved(progress.current, card.id, grade);
+        progress.current = recordSaved(progress.current, card, grade);
         setLastReview({ log, result: { ...result, saving: false } });
         setNotice({ kind: "saved", text: `${card.hanzi}: ${GRADE_LABEL[grade]}` });
       } catch (e) {

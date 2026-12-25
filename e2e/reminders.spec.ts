@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures.ts";
+import { test, expect, expectToday, goHome } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 
 // Milestone 7: home's reminders against storage eviction (spec Rules: "Storage eviction").
@@ -19,8 +19,8 @@ test("with progress and no backup, home reminds to back up; after an export it d
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export backup" }).click();
   await download;
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.getByText("5 due · 0 new", { exact: true })).toBeVisible();
+  await goHome(page);
+  await expectToday(page, 5, 0);
   await expect(exportReminder(page)).toHaveCount(0);
 });
 
@@ -32,8 +32,8 @@ test("a backup more than 7 days old brings the reminder back", async ({ page, db
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export backup" }).click();
   await download;
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.getByText("5 due · 0 new", { exact: true })).toBeVisible();
+  await goHome(page);
+  await expectToday(page, 5, 0);
   await expect(exportReminder(page)).toHaveCount(0);
 
   await page.clock.setSystemTime(Date.now() + 8 * 24 * 60 * 60 * 1000);
@@ -44,7 +44,7 @@ test("a backup more than 7 days old brings the reminder back", async ({ page, db
 test("no backup reminder before anything is learned", async ({ page, db }) => {
   await db.seed(); // five new words, no reviews
   await page.goto("/");
-  await expect(page.getByText("0 due · 5 new", { exact: true })).toBeVisible();
+  await expectToday(page, 0, 5);
   await expect(exportReminder(page)).toHaveCount(0);
 });
 
@@ -54,7 +54,7 @@ test("in a browser tab home reminds to install the app; installed (standalone) i
 }) => {
   await db.seed();
   await page.goto("/");
-  await expect(page.getByText("0 due · 5 new", { exact: true })).toBeVisible();
+  await expectToday(page, 0, 5);
   await expect(installReminder(page)).toBeVisible();
 
   // Running from the home screen: the display-mode media query matches standalone.
@@ -66,7 +66,7 @@ test("in a browser tab home reminds to install the app; installed (standalone) i
         : real(q);
   });
   await page.reload();
-  await expect(page.getByText("0 due · 5 new", { exact: true })).toBeVisible();
+  await expectToday(page, 0, 5);
   await expect(installReminder(page)).toHaveCount(0);
 });
 

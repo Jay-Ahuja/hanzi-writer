@@ -28,6 +28,8 @@ export interface HomeSummary {
   due: number;
   /** New words left for today across active decks, each card once. */
   new: number;
+  /** The first of those new words, for home to show; null when none are left today. */
+  nextNew: Card | null;
   /** When the next review in an active deck comes due, if any (for "All done for today"). */
   nextDue: Date | null;
 }
@@ -84,25 +86,29 @@ export async function loadDueQueue(db: HanziDb, now: Date, opts: QueueOptions = 
   });
 }
 
-/** What home shows: decks with word counts and today's due and new counts, and the next due time. */
+/** What home shows: decks with word counts and today's due and new counts, the next new word and the next due time. */
 export async function homeSummary(db: HanziDb, now: Date): Promise<HomeSummary> {
   return db.transaction("r", ["cards", "deckCards", "decks"], async () => {
     const { learned, newIds, ...input } = await readQueueInput(db, now, 0);
-    const counts = (deckId?: string) => ({
-      due: dueQueue({ ...input, now, cards: learned, deckId }).length,
-      new: chooseNewWords({ ...input, ids: newIds, deckId }).length,
-    });
+    const newWords = (deckId?: string) => chooseNewWords({ ...input, ids: newIds, deckId });
+    const dueCount = (deckId?: string) => dueQueue({ ...input, now, cards: learned, deckId }).length;
     const decks = await Promise.all(
       input.decks
         .sort((a, b) => (a.id < b.id ? -1 : 1))
         .map(async (d) => ({
           ...d,
           wordCount: await db.deckCards.where("deckId").equals(d.id).count(),
-          ...(d.active ? counts(d.id) : { due: 0, new: 0 }),
+          ...(d.active ? { due: dueCount(d.id), new: newWords(d.id).length } : { due: 0, new: 0 }),
         })),
     );
-    const total = counts();
-    return { decks, ...total, nextDue: await nextDue(db, now, input) };
+    const fresh = newWords();
+    return {
+      decks,
+      due: dueCount(),
+      new: fresh.length,
+      nextNew: (fresh.length > 0 && (await db.cards.get(fresh[0].id))) || null,
+      nextDue: await nextDue(db, now, input),
+    };
   });
 }
 

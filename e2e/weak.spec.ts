@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures.ts";
+import { test, expect, goHome } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { drawStroke, writeCharacter, WRONG_STROKE } from "./strokes.ts";
 
@@ -21,7 +21,7 @@ test("a mistake in Study puts the character on the list, ranked by count, with i
 }) => {
   await db.seed({ reviews: true, slips: SLIPS });
   await page.goto("/");
-  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await page.getByRole("button", { name: "Start writing" }).click();
   const grid = page.getByTestId("writing-grid");
   await writeCharacter(page, grid, "老");
   await expect(grid).toHaveAttribute("data-char", "师");
@@ -43,8 +43,8 @@ test("a mistake in Study puts the character on the list, ranked by count, with i
     /^老.*lǎo.*1 mistake or hint$/,
   ]);
 
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Weak characters" })).toBeFocused();
+  await goHome(page);
+  await expect(heading(page, "Hanzi Writer")).toBeFocused();
 });
 
 test("practice goes through the characters, prompted by meaning and pinyin, and changes no schedule, review or count (AC22)", async ({
@@ -59,7 +59,7 @@ test("practice goes through the characters, prompted by meaning and pinyin, and 
   const prompt = page.getByRole("region", { name: "Prompt" });
   const grid = page.getByTestId("writing-grid");
   await expect(prompt.getByRole("heading", { level: 1 })).toBeFocused();
-  await expect(prompt).toContainText("1 / 2");
+  await expect(page.getByText("1 / 2")).toBeVisible();
   await expect(prompt).toContainText("shī");
   await expect(prompt).not.toContainText("师");
   await expect(grid).toHaveAttribute("data-ready", "true");
@@ -67,7 +67,7 @@ test("practice goes through the characters, prompted by meaning and pinyin, and 
   await expect(grid).toHaveAttribute("data-mistakes", "1");
   await writeCharacter(page, grid, "师");
 
-  await expect(prompt).toContainText("2 / 2");
+  await expect(page.getByText("2 / 2")).toBeVisible();
   await expect(prompt).toContainText("lǎo");
   await expect(page.getByRole("status")).toHaveText("Last character: 1 mistake");
   await writeCharacter(page, grid, "老");
@@ -77,7 +77,7 @@ test("practice goes through the characters, prompted by meaning and pinyin, and 
   expect(await db.dump()).toEqual(before);
 
   await page.getByRole("button", { name: "Practise again" }).click();
-  await expect(prompt).toContainText("1 / 2");
+  await expect(page.getByText("1 / 2")).toBeVisible();
   await page.getByRole("button", { name: "Leave practice" }).click();
   await expect(page.getByRole("button", { name: "Practise" })).toBeFocused();
   expect(await db.dump()).toEqual(before);
@@ -89,7 +89,7 @@ test("practice uses the strictness setting", async ({ page, db }) => {
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("radio", { name: /^Lenient/ }).check();
   await expect(page.getByRole("status")).toHaveText("Stroke strictness: Lenient.");
-  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await goHome(page);
   await page.getByRole("button", { name: "Weak characters" }).click();
   await page.getByRole("button", { name: "Practise" }).click();
   await expect(page.getByTestId("writing-grid")).toHaveAttribute("data-leniency", "1.5");

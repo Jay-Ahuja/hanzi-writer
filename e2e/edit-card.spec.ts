@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures.ts";
+import { test, expect, openDeck } from "./fixtures.ts";
 import { writeCharacter } from "./strokes.ts";
 import type { Page } from "@playwright/test";
 
@@ -20,7 +20,7 @@ async function resultFor老师(
   await db.seed({ reviews: true });
   for (const w of ["学生", "你好", "中国", "谢谢"]) await db.deleteCard(w);
   await page.goto("/");
-  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await page.getByRole("button", { name: "Start writing" }).click();
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
   await expect(result(page)).toBeVisible();
@@ -115,6 +115,7 @@ test("a save that fails keeps the form and what was typed, and Save again saves 
 test("editing a word from a custom deck's word list saves its English and note", async ({ page, db }) => {
   await db.seed();
   await page.goto("/");
+  await openDeck(page, "HSK 1 sample");
   await page.getByRole("button", { name: "Edit HSK 1 sample" }).click();
   const words = page.getByRole("list", { name: "Words in this deck" });
   const edit = words.getByRole("button", { name: "Edit 学生" });
@@ -138,6 +139,7 @@ test("editing a word from a custom deck's word list saves its English and note",
 test("a successful edit in the word list clears an earlier action's error", async ({ page, db }) => {
   await db.seed();
   await page.goto("/");
+  await openDeck(page, "HSK 1 sample");
   await page.getByRole("button", { name: "Edit HSK 1 sample" }).click();
   const words = page.getByRole("list", { name: "Words in this deck" });
   await db.closeDb();

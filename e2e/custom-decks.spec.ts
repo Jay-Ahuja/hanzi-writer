@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { test, expect } from "./fixtures.ts";
+import { test, expect, expectToday, openDeck } from "./fixtures.ts";
 
 // Words as public/data/cedict/ has them (CC-CEDICT, built by `npm run data:build`).
 // 老师 lǎo shī "teacher"; 行 has two readings (háng, xíng); 猫老师 isn't in it; 𠀾 has no stroke data.
@@ -74,7 +74,7 @@ test("pasting words fills pinyin and English, asks for a reading, rejects with r
 
   await expect(page.getByRole("heading", { level: 1, name: "Hanzi Writer" })).toBeFocused();
   await expect(page.getByRole("status")).toHaveText("Saved Food: 3 new words.");
-  await expect(deckRow(page, "Food")).toContainText("0 due · 3 new · 3 words");
+  await expect(deckRow(page, "Food")).toContainText("0 of 3 learned3 today");
   const cards = (await db.dump()).cards.map((c) => [c.key, c.english, c.contextNote]);
   expect(cards.sort()).toEqual(
     [
@@ -230,25 +230,46 @@ test("a word already in another deck is linked with its progress, not duplicated
   const laoshi = (await db.dump()).cards.filter((c) => c.hanzi === "老师");
   expect(laoshi).toEqual([before]);
   // Due in both decks, counted once at the top.
-  await expect(deckRow(page, "Review")).toContainText("1 due · 1 new · 2 words");
-  await expect(deckRow(page, "HSK 1 sample")).toContainText("5 due");
+  await expect(deckRow(page, "Review")).toContainText("1 of 2 learned2 today");
+  await expect(deckRow(page, "HSK 1 sample")).toContainText("5 today");
+  await expectToday(page, 5, 1);
 });
 
 test("a custom deck's settings and words can be edited (Flow 4)", async ({ page, db }) => {
   await page.goto("/");
   await startDeck(page, "Food", "老师\n喝茶");
   await page.getByRole("button", { name: "Save deck" }).click();
-  await deckRow(page, "Food").getByRole("button", { name: "Edit Food" }).click();
+  await openDeck(page, "Food");
+  await page.getByRole("button", { name: "Edit Food" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Food" })).toBeFocused();
 
-  // Settings.
+  // Settings, behind their row: opening moves focus in, Escape gives it back and drops the change.
+  const settings = page.getByRole("button", { name: "Deck settings" });
+  await settings.click();
+  await expect(page.getByLabel("Name")).toBeFocused();
+  await page.getByLabel("Name").fill("Dropped");
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Name")).toHaveCount(0);
+  await expect(settings).toBeFocused();
+  await settings.click();
+  await expect(page.getByLabel("Name")).toHaveValue("Food");
   await page.getByLabel("Name").fill("Drinks");
   await page.getByLabel("New words per day").fill("3");
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Drinks" })).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("Saved.");
+  await expect(settings).toBeFocused();
+  await expect(settings).toContainText("3 new words per day");
 
-  // Add a word.
+  // Add a word. The form opens on its first field; Escape gives focus back and keeps what was typed.
+  const add = page.getByRole("button", { name: "Add words" });
+  await add.click();
+  await expect(page.getByLabel("Words, one per line")).toBeFocused();
+  await page.getByLabel("Words, one per line").fill("老");
+  await page.keyboard.press("Escape");
+  await expect(add).toBeFocused();
+  await add.click();
+  await expect(page.getByLabel("Words, one per line")).toHaveValue("老");
   await page.getByLabel("Words, one per line").fill("老师\n了");
   await page.getByRole("button", { name: "Look up" }).click();
   await word(page, "了").getByLabel("Add 了 le").check();
@@ -256,6 +277,8 @@ test("a custom deck's settings and words can be edited (Flow 4)", async ({ page,
   await expect(page.getByRole("status")).toHaveText("Added 1 new word. 1 was already in this deck.");
   const list = page.getByRole("list", { name: "Words in this deck" });
   await expect(list.getByRole("listitem")).toHaveCount(3);
+  await expect(add).toBeFocused();
+  await add.click();
   await expect(page.getByLabel("Words, one per line")).toHaveValue("");
 
   // A double tap on Add words adds once.
@@ -286,8 +309,8 @@ test("a custom deck's settings and words can be edited (Flow 4)", async ({ page,
   expect((await db.dump()).cards.map((c) => c.hanzi).sort()).toEqual(["了", "水", "老师"].sort());
 
   await page.getByRole("button", { name: "Back" }).click();
-  await expect(deckRow(page, "Drinks")).toContainText("0 due · 3 new · 3 words");
-  await expect(page.getByRole("button", { name: "Edit Drinks" })).toBeFocused();
+  await expect(deckRow(page, "Drinks")).toContainText("0 of 3 learned3 today");
+  await expect(page.getByRole("button", { name: "Options for Drinks" })).toBeFocused();
 });
 
 test("deleting a custom deck says how many words lose their progress; shared words stay (AC16)", async ({
@@ -298,7 +321,8 @@ test("deleting a custom deck says how many words lose their progress; shared wor
   await page.goto("/");
   await startDeck(page, "Mixed", "老师\n喝茶");
   await page.getByRole("button", { name: "Save deck" }).click();
-  await deckRow(page, "Mixed").getByRole("button", { name: "Edit Mixed" }).click();
+  await openDeck(page, "Mixed");
+  await page.getByRole("button", { name: "Edit Mixed" }).click();
 
   const del = page.getByRole("button", { name: "Delete deck" });
   await del.click();

@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Mascot } from "../../components/Mascot.tsx";
 import { ScreenHeader } from "../../components/ScreenHeader.tsx";
 import type { HanziDb } from "../../db/db.ts";
 import { WEAK_DAYS } from "../../domain/charStats.ts";
+import { CharacterBox } from "../writing/CharacterBox.tsx";
 import { Practice } from "./Practice.tsx";
 import { useWeakCharacters, type WeakRow } from "./useWeakCharacters.ts";
 
@@ -10,12 +10,10 @@ import { useWeakCharacters, type WeakRow } from "./useWeakCharacters.ts";
 export function WeakCharactersScreen({
   db,
   onPractising,
-  onDone,
 }: {
   db: HanziDb;
   /** Practice started or ended: it has no tab bar. */
   onPractising(practising: boolean): void;
-  onDone(): void;
 }) {
   const { state, retry } = useWeakCharacters(db);
   const [practising, setPractising] = useState(false);
@@ -43,10 +41,24 @@ export function WeakCharactersScreen({
   // Which script a character is in matters only when the list has both.
   const mixed = state.kind === "ready" && new Set(state.rows.map((r) => r.script)).size > 1;
 
+  const ready = state.kind === "ready" ? state : null;
+
   return (
     <main className="app">
-      <ScreenHeader headingRef={headingRef} onBack={onDone}>
-        Weak characters
+      <ScreenHeader title="Weak characters" headingRef={headingRef}>
+        {ready && ready.rows.length > 0 && (
+          <>
+            <p>Characters you made mistakes on or needed a hint for in the last {WEAK_DAYS} days.</p>
+            <button
+              type="button"
+              className="primary wide"
+              ref={practiseRef}
+              onClick={() => setPractising(true)}
+            >
+              {ready.rows.length === 1 ? "Practise it" : `Practise all ${ready.rows.length}`}
+            </button>
+          </>
+        )}
       </ScreenHeader>
       {state.kind === "loading" ? (
         <p aria-busy="true">Loading…</p>
@@ -60,35 +72,18 @@ export function WeakCharactersScreen({
           </button>
         </div>
       ) : state.rows.length === 0 ? (
-        <div className="mascot-says">
-          <Mascot mood="cheer" />
-          <p className="bubble">
-            No weak characters. When you make a mistake on a character or need a hint, it shows up here for{" "}
-            {WEAK_DAYS} days.
-          </p>
-        </div>
+        <p>
+          No weak characters. When you make a mistake on a character or need a hint, it shows up here for{" "}
+          {WEAK_DAYS} days.
+        </p>
       ) : (
         <>
-          <div className="mascot-says">
-            <Mascot />
-            <p className="bubble">
-              Characters you made mistakes on or needed a hint for in the last {WEAK_DAYS} days. Practising
-              them doesn't change when your words come up.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="primary wide"
-            ref={practiseRef}
-            onClick={() => setPractising(true)}
-          >
-            Practise
-          </button>
           <ol className="weak" aria-label="Weak characters">
             {state.rows.map((r) => (
               <WeakItem key={`${r.script}|${r.char}`} row={r} showScript={mixed} />
             ))}
           </ol>
+          <p className="note">Practising doesn't change when your words come up.</p>
         </>
       )}
     </main>
@@ -98,15 +93,16 @@ export function WeakCharactersScreen({
 function WeakItem({ row, showScript }: { row: WeakRow; showScript: boolean }) {
   return (
     <li>
-      <span className="weak-char" lang="zh">
-        {row.char}
-      </span>
+      <CharacterBox char={row.char} />
       <span className="weak-info">
-        <span className="word-pinyin">{row.pinyin}</span> {row.meaning}
-        {showScript && ` (${row.script})`}
+        <strong>{row.pinyin}</strong>{" "}
+        <span>
+          {row.meaning}
+          {showScript && ` (${row.script})`}
+        </span>
       </span>
       <span className="weak-count">
-        {row.count} {row.count === 1 ? "mistake or hint" : "mistakes or hints"}
+        <strong>{row.count}</strong> {row.count === 1 ? "mistake or hint" : "mistakes or hints"}
       </span>
     </li>
   );

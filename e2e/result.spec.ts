@@ -16,7 +16,7 @@ import type { Page } from "@playwright/test";
 
 async function startStudy(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await page.getByRole("button", { name: "Start writing" }).click();
   await expect(page.getByRole("heading", { name: "teacher" })).toBeVisible();
 }
 
@@ -183,21 +183,22 @@ test("the result screen shows tone-coloured pinyin, a replay per character, and 
   await writeCharacter(page, grid(page), "师");
   const r = result(page);
 
-  // Word and pinyin, one colour per tone: lǎo is tone 3 (blue), shī tone 1 (red).
+  // Word and pinyin, one colour per tone: lǎo is tone 3 (blue), shī tone 1 (red). On the navy top
+  // they're the lighter shades.
   await expect(r.getByRole("heading", { level: 1 })).toHaveText("老师");
   const pinyin = r.getByTestId("result-pinyin");
   await expect(pinyin).toHaveText("lǎoshī");
-  await expect(pinyin.getByText("lǎo")).toHaveCSS("color", "rgb(21, 101, 192)");
-  await expect(pinyin.getByText("shī")).toHaveCSS("color", "rgb(198, 40, 40)");
-  await expect(r.getByRole("heading", { level: 1 }).getByText("老")).toHaveCSS("color", "rgb(21, 101, 192)");
+  await expect(pinyin.getByText("lǎo")).toHaveCSS("color", "rgb(140, 196, 255)");
+  await expect(pinyin.getByText("shī")).toHaveCSS("color", "rgb(255, 154, 154)");
+  await expect(r.getByRole("heading", { level: 1 }).getByText("老")).toHaveCSS("color", "rgb(140, 196, 255)");
 
   // Breakdown: meaning, pinyin with the tone number (colour is never the only signal), radical.
   const chars = r.getByRole("list", { name: "Characters" }).getByRole("listitem");
   await expect(chars).toHaveCount(2);
-  await expect(chars.nth(0)).toContainText("lǎo (tone 3)");
+  await expect(chars.nth(0)).toContainText("lǎo tone 3");
   await expect(chars.nth(0)).toContainText("old");
   await expect(chars.nth(0)).toContainText("radical 老");
-  await expect(chars.nth(1)).toContainText("shī (tone 1)");
+  await expect(chars.nth(1)).toContainText("shī tone 1");
   await expect(chars.nth(1)).toContainText("teacher, professional, master");
   await expect(chars.nth(1)).toContainText("radical 巾");
 
@@ -442,7 +443,7 @@ test("if the character details don't load, Try again loads them without grading 
     fail ? route.fulfill({ status: 503 }) : route.continue(),
   );
   await page.goto("/");
-  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await page.getByRole("button", { name: "Start writing" }).click();
   const grid = page.getByTestId("writing-grid");
   await writeCharacter(page, grid, "老");
   await writeCharacter(page, grid, "师");
@@ -461,7 +462,7 @@ test("if the character details don't load, Try again loads them without grading 
 test("Replay keeps keyboard focus while it plays, and can play again", async ({ page, db }) => {
   await db.seed({ reviews: true });
   await page.goto("/");
-  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await page.getByRole("button", { name: "Start writing" }).click();
   const grid = page.getByTestId("writing-grid");
   await writeCharacter(page, grid, "老");
   await writeCharacter(page, grid, "师");

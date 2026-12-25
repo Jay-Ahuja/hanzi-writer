@@ -49,7 +49,7 @@ test("when another tab upgrades the database, this one says so, can't save, and 
 }) => {
   await db.seed({ reviews: true });
   await page.goto("/");
-  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await page.getByRole("button", { name: "Start writing" }).click();
   const grid = page.getByTestId("writing-grid");
   await writeCharacter(page, grid, "老");
   await expect(notice(page)).toHaveCount(0);

@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { test, expect } from "./fixtures.ts";
+import { test, expect, expectToday, openDeck } from "./fixtures.ts";
 import { drawStroke, medians, OUTLINE_RGB, visibleStrokes, WRONG_STROKE, writeCharacter } from "./strokes.ts";
 
 const grid = (page: Page) => page.getByTestId("writing-grid");
@@ -52,8 +52,8 @@ test("a new word plays the animation, then a trace step, then a from-memory step
   await db.seed(); // new words
   for (const w of ["学生", "你好", "中国", "谢谢"]) await db.deleteCard(w);
   await page.goto("/");
-  await expect(page.getByText("0 due · 1 new", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await expectToday(page, 0, 1);
+  await page.getByRole("button", { name: "Start writing" }).click();
   await expect(page.getByRole("heading", { name: "teacher" })).toBeVisible();
   await expect(page.getByText("New word", { exact: true })).toBeVisible();
 
@@ -89,7 +89,7 @@ test("a new word plays the animation, then a trace step, then a from-memory step
 test("a due review goes straight to writing from memory, with no intro", async ({ page, db }) => {
   await db.seed({ reviews: true });
   await page.goto("/");
-  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await page.getByRole("button", { name: "Start writing" }).click();
   await expect(page.getByRole("heading", { name: "teacher" })).toBeVisible();
   await expect(grid(page)).toHaveAttribute("data-step", "write");
   await expect(page.getByText("New word", { exact: true })).toHaveCount(0);
@@ -104,7 +104,7 @@ test("stroke data that fails to load during the intro skips the word, ungraded",
   await db.seed();
   await page.route("**/strokes/%E8%80%81.json", (route) => route.fulfill({ status: 404, body: "not found" })); // 老
   await page.goto("/");
-  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await page.getByRole("button", { name: "Start writing" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Couldn't load the strokes for 老" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
   await expect(grid(page)).toHaveAttribute("data-step", "watch");
@@ -118,9 +118,10 @@ test("a new word shows its English and pinyin whatever the deck's prompt mode; a
 }) => {
   await db.seed(); // new words
   await page.goto("/");
+  await openDeck(page, "HSK 1 sample");
   await page.getByLabel("Prompt for HSK 1 sample").selectOption({ label: "Pinyin only" });
   await expect(page.getByLabel("Prompt for HSK 1 sample")).toHaveValue("pinyin");
-  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await page.getByRole("button", { name: "Start writing" }).click();
   const prompt = page.getByRole("region", { name: "Prompt" });
   await expect(grid(page)).toHaveAttribute("data-step", "watch");
   await expect(prompt.getByRole("heading", { level: 1 })).toHaveText("teacher");
@@ -130,9 +131,10 @@ test("a new word shows its English and pinyin whatever the deck's prompt mode; a
   // Control: the same deck's due reviews are prompted in pinyin only.
   await db.seed({ reviews: true });
   await page.reload();
+  await openDeck(page, "HSK 1 sample");
   await page.getByLabel("Prompt for HSK 1 sample").selectOption({ label: "Pinyin only" });
   await expect(page.getByLabel("Prompt for HSK 1 sample")).toHaveValue("pinyin");
-  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await page.getByRole("button", { name: "Start writing" }).click();
   await expect(grid(page)).toHaveAttribute("data-step", "write");
   await expect(prompt.getByRole("heading", { level: 1 })).toHaveText("lǎoshī");
   await expect(prompt.getByText("teacher")).toHaveCount(0);

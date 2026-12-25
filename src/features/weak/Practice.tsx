@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { proposeGrade, type CharacterResult } from "../../domain/grade.ts";
-import { Mascot } from "../../components/Mascot.tsx";
 import { CharacterQuiz } from "../writing/CharacterQuiz.tsx";
 import { describeResult } from "../writing/grades.ts";
 import { gridSize } from "../writing/gridSize.ts";
@@ -23,7 +22,7 @@ export function Practice({ rows, leniency, onLeave }: Props) {
   const [size] = useState(gridSize);
   const [index, setIndex] = useState(0);
   const [round, setRound] = useState(0);
-  const [results, setResults] = useState<CharacterResult[]>([]);
+  const [results, setResults] = useState<(CharacterResult & { char: string })[]>([]);
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -33,8 +32,8 @@ export function Practice({ rows, leniency, onLeave }: Props) {
   useEffect(() => headingRef.current?.focus(), [done]);
 
   // Messages never name the character: the next one can be the same in the other script.
-  function written(result: CharacterResult) {
-    setResults((r) => [...r, result]);
+  function written(char: string, result: CharacterResult) {
+    setResults((r) => [...r, { ...result, char }]);
     setStatus(`Last character: ${describeResult(result)}`);
     setError(null);
     setIndex((i) => i + 1);
@@ -58,10 +57,23 @@ export function Practice({ rows, leniency, onLeave }: Props) {
 
   return (
     <main className="app study">
-      {!done && <SessionBar leaveLabel="Leave practice" onLeave={onLeave} value={index} max={rows.length} />}
-      <p role="status" className="notice">
-        {status}
-      </p>
+      <div className="band session-top">
+        {!done && (
+          <SessionBar
+            leaveLabel="Leave practice"
+            onLeave={onLeave}
+            done={index}
+            position={index + 1}
+            total={rows.length}
+          />
+        )}
+        <div className="session-meta">
+          <p role="status" className="notice">
+            {status}
+          </p>
+          {!done && <span>Practice · {row.script}</span>}
+        </div>
+      </div>
       {error && (
         <p role="alert" className="notice notice-error">
           {error}
@@ -72,40 +84,22 @@ export function Practice({ rows, leniency, onLeave }: Props) {
           title="Practice done"
           headingRef={headingRef}
           text={`${results.length} ${results.length === 1 ? "character" : "characters"} practised, ${clean} without mistakes or hints.`}
-          cards={
-            results.length === 0
-              ? []
-              : [
-                  { label: "Practised", value: String(results.length), icon: "bolt", colour: "gold" },
-                  { label: "Clean", value: String(clean), icon: "target", colour: "green" },
-                ]
-          }
+          characters={[...new Set(results.map((r) => r.char))]}
         >
           <button type="button" className="primary" onClick={again}>
             Practise again
           </button>
-          <button type="button" onClick={onLeave}>
+          <button type="button" className="quiet" onClick={onLeave}>
             Back to the list
           </button>
         </SessionDone>
       ) : (
         <>
-          <section className="prompt" aria-label="Prompt">
-            <div className="prompt-meta">
-              <span>Practice · {row.script}</span>
-              <span>
-                {index + 1} / {rows.length}
-              </span>
-            </div>
-            <div className="mascot-says">
-              <Mascot />
-              <div className="bubble">
-                <h1 tabIndex={-1} ref={headingRef} className={promptSize(row.meaning)}>
-                  {row.meaning || row.pinyin}
-                </h1>
-                {row.meaning && <p className="prompt-pinyin">{row.pinyin}</p>}
-              </div>
-            </div>
+          <section className="band prompt" aria-label="Prompt">
+            <h1 tabIndex={-1} ref={headingRef} className={promptSize(row.meaning)}>
+              {row.meaning || row.pinyin}
+            </h1>
+            {row.meaning && <p className="prompt-pinyin">{row.pinyin}</p>}
           </section>
           <CharacterQuiz
             key={`${round}-${index}`}
@@ -113,7 +107,7 @@ export function Practice({ rows, leniency, onLeave }: Props) {
             size={size}
             leniency={leniency}
             label={`Writing grid, character ${index + 1} of ${rows.length}`}
-            onComplete={written}
+            onComplete={(result) => written(row.char, result)}
             onLoadError={skip}
           />
         </>

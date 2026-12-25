@@ -11,9 +11,9 @@ All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27):
 - **Prompts:** English (with a context note for every HSK word, written in Claude chats via `npm run data:notes`) and/or pinyin; English and note editable on the result screen and a deck's word list.
 - **Milestone 7:** **Settings** (stroke strictness → Hanzi Writer leniency 0.7 / 1 / 1.5; **Export backup**; **Import a backup**, checked by `parseBackup`, confirmed, then every table replaced in one transaction). Home reminds to install the app and to back up. Dark theme follows the system. Offline PWA: app, HSK lists, character table and the 4,081 HSK characters' strokes (in 128 packs, spec #77) precached; CC-CEDICT and other strokes cached on first use.
 - **Milestone 8:** **Weak characters** (mistakes and hints per character in the last 30 days, with ungraded **Practise**) and **Stats** (reviews today, streak, grades you changed, words learned per deck, 7 days of due reviews), both opened from the bottom of home. Schema v6 (character stats, filled from existing reviews) and backup format 2 (format 1 still imports). A tab running an older version stops saving once another tab upgrades the database, and offers Reload.
-- **New look (2026-12-24, on branch `t3/redesign-writing-practice-ui`, not merged):** Duolingo-style front end on every screen (spec #78): main tabs, a path per deck, session bar with progress and "N in a row", result panel, end-of-session celebration, panda mascot, Nunito, green app icon.
+- **New look (2026-12-24, on branch `t3/redesign-writing-practice-ui`, pull request #3, not merged):** made for Columbia students (spec #79): navy and light blue, home opens on the next new word, white writing paper under a navy header, a session ends on the characters written. It replaced a Duolingo-style version on the same branch (#78).
 - **Live** since 2026-12-24 at https://hanzi-writer.jay-ahuja-apps.workers.dev: Cloudflare Workers static assets (`wrangler.jsonc`, spec #76). Every merge into `main` deploys. HSK strokes download as 128 packs (spec #77), so offline is ready in 4–24 s on a desktop connection. **About** (from Settings) credits data and libraries (AC27).
-- **Try it:** `npm run dev`, open `/?seed`, reload `/`, press **Study**. Offline: `npm run build && npm run preview`, load once, turn the network off in DevTools, reload.
+- **Try it:** `npm run dev`, open `/?seed`, reload `/`, press **Start writing**. Offline: `npm run build && npm run preview`, load once, turn the network off in DevTools, reload.
 
 ## In progress
 
@@ -49,4 +49,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-24, branch `t3/redesign-writing-practice-ui`: `npm run check` passed (394/394 unit tests, no warnings); e2e 149 passed, 1 skipped (it needs the real host), run in two parts because another checkout was using port 5199. Not tried on a real iPad or iPhone.
+2026-12-24, branch `t3/redesign-writing-practice-ui`: format, lint, typecheck, unit tests (391/391) and the production build passed with no warnings; e2e 152 passed, 1 skipped (it needs the real host). Not tried on a real iPad or iPhone.

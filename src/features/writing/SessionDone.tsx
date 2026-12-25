@@ -1,67 +1,47 @@
 import type { ReactNode, Ref } from "react";
-import { Icon, type IconName } from "../../components/Icon.tsx";
-import { Mascot } from "../../components/Mascot.tsx";
+import { CharacterBox } from "./CharacterBox.tsx";
 
-export interface DoneCard {
-  label: string;
-  value: string;
-  icon: IconName;
-  colour: "gold" | "blue" | "green";
-}
+/** Characters shown at most; the rest are only counted. */
+const SHOWN = 20;
 
-const CONFETTI = 14;
-
-/** The end of a session: the mascot celebrates, then the numbers pop in one after another. */
+/** The end of a session: how it went, and the characters written in it. */
 export function SessionDone({
   title,
   text,
-  cards,
+  characters,
   headingRef,
   children,
 }: {
   title: string;
-  /** The same numbers as a sentence. */
+  /** The session in numbers, as a sentence. */
   text: string;
-  /** None when nothing was written: no celebration then. */
-  cards: DoneCard[];
+  /** Each character written, once; none when nothing was written. */
+  characters: readonly string[];
   headingRef?: Ref<HTMLHeadingElement>;
   /** The buttons. */
   children: ReactNode;
 }) {
-  const celebrate = cards.length > 0;
+  const more = characters.length - SHOWN;
   return (
-    <section className="done">
-      <div className="done-stage">
-        {celebrate && (
-          <div className="confetti" aria-hidden="true">
-            {Array.from({ length: CONFETTI }, (_, i) => (
-              <i key={i} style={{ "--i": i } as React.CSSProperties} />
-            ))}
-          </div>
-        )}
-        <Mascot mood={celebrate ? "cheer" : "sleep"} />
-      </div>
+    <section className="done band">
       <h1 tabIndex={-1} ref={headingRef}>
         {title}
       </h1>
-      {celebrate && (
-        <div className="done-cards" aria-hidden="true">
-          {cards.map((c, i) => (
-            <div
-              key={c.label}
-              className={`done-card done-${c.colour}`}
-              style={{ "--i": i } as React.CSSProperties}
-            >
-              <span className="done-label">{c.label}</span>
-              <span className="done-value">
-                <Icon name={c.icon} />
-                {c.value}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
       <p>{text}</p>
+      {characters.length > 0 && (
+        <>
+          <ul className="wall" aria-label="Characters you wrote">
+            {characters.slice(0, SHOWN).map((c) => (
+              <li key={c}>
+                <CharacterBox char={c} />
+              </li>
+            ))}
+          </ul>
+          <p className="wall-caption">
+            {more > 0 ? `And ${more} more you wrote this session` : "The characters you wrote this session"}
+          </p>
+        </>
+      )}
       <div className="stacked-actions">{children}</div>
     </section>
   );

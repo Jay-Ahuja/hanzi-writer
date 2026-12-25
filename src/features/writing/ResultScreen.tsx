@@ -1,23 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CardTextForm } from "../../components/CardTextForm.tsx";
-import { Icon } from "../../components/Icon.tsx";
-import { Mascot } from "../../components/Mascot.tsx";
 import { characterInfo } from "../../data/characters.ts";
 import { charactersOf, type CardText } from "../../domain/card.ts";
 import type { CharacterResult, Grade } from "../../domain/grade.ts";
 import { syllables, toneOf } from "../../domain/pinyin.ts";
 import type { Card } from "../../db/db.ts";
-import { describeResult, GRADE_LABEL, GRADES } from "./grades.ts";
+import { describeResult, GRADE_LABEL, GRADES, whyProposed } from "./grades.ts";
 import { StrokeReplay } from "./StrokeReplay.tsx";
 import { useCharacterTable } from "./useCharacterTable.ts";
-
-/** What the panel says for each proposed grade (Easy is never proposed). */
-const PRAISE: Record<Grade, string> = {
-  again: "Needs more practice",
-  hard: "So close!",
-  good: "Nicely done!",
-  easy: "Nicely done!",
-};
 
 interface Props {
   card: Card;
@@ -73,47 +63,28 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
 
   return (
     <section className="result" aria-label="Result">
-      <h1 className="result-word" lang="zh">
-        {chars.map((c, i) => (
-          <span key={i} className={split ? `tone-${split[i].tone}` : undefined}>
-            {c}
-          </span>
-        ))}
-      </h1>
-      <p className="result-pinyin" data-testid="result-pinyin">
-        {split
-          ? split.map((s, i) => (
-              <span key={i} className={`tone-${s.tone}`}>
-                {s.text}
-              </span>
-            ))
-          : card.pinyin}
-      </p>
-      <div className="result-english-row">
+      <div className="band result-top">
+        <h1 className="result-word" lang="zh">
+          {chars.map((c, i) => (
+            <span key={i} className={split ? `tone-${split[i].tone}` : undefined}>
+              {c}
+            </span>
+          ))}
+        </h1>
+        <p className="result-pinyin" data-testid="result-pinyin">
+          {split
+            ? split.map((s, i) => (
+                <span key={i} className={`tone-${s.tone}`}>
+                  {s.text}
+                </span>
+              ))
+            : card.pinyin}
+        </p>
         <p className="result-english">
           {card.english}
           {card.contextNote && <span className="prompt-note"> {card.contextNote}</span>}
         </p>
-        <button
-          type="button"
-          ref={editButton}
-          className="link-button"
-          aria-expanded={editing}
-          onClick={() => setEditing(true)}
-        >
-          Edit English and note
-        </button>
       </div>
-      {editing && (
-        <CardTextForm
-          hanzi={card.hanzi}
-          initial={card}
-          opener={editButton}
-          onSave={onEditText}
-          onClose={() => setEditing(false)}
-        />
-      )}
-
       {details.kind === "error" && (
         <div className="study-row">
           <p role="alert" className="notice notice-error">
@@ -136,8 +107,8 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
                 {info ? (
                   <>
                     <p>
-                      <span className={`tone-${tone}`}>{info.pinyin}</span> (
-                      {tone === 5 ? "neutral tone" : `tone ${tone}`})
+                      <strong className={`tone-${tone}`}>{info.pinyin}</strong>{" "}
+                      {tone === 5 ? "neutral tone" : `tone ${tone}`}
                     </p>
                     <p>{info.meaning}</p>
                     <p>
@@ -149,23 +120,39 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
                 ) : details.kind === "error" ? null : (
                   <p>No details for this character.</p>
                 )}
-                <p className="breakdown-result">
-                  <span lang="zh">{c}</span>: {describeResult(characters[i])}
-                </p>
               </div>
+              <p className="breakdown-result">
+                <span className="visually-hidden" lang="zh">
+                  {c}:{" "}
+                </span>
+                {describeResult(characters[i])}
+              </p>
             </li>
           );
         })}
       </ul>
 
-      <div className={`feedback feedback-${proposed}`}>
-        <p className="feedback-title">
-          <span className="feedback-icon">
-            <Icon name={proposed === "again" ? "cross" : "check"} />
-          </span>
-          {PRAISE[proposed]}
-          <Mascot mood={clean ? "cheer" : proposed === "again" ? "sad" : "happy"} />
-        </p>
+      <button
+        type="button"
+        ref={editButton}
+        className="link-button"
+        aria-expanded={editing}
+        onClick={() => setEditing(true)}
+      >
+        Edit English and note
+      </button>
+      {editing && (
+        <CardTextForm
+          hanzi={card.hanzi}
+          initial={card}
+          opener={editButton}
+          onSave={onEditText}
+          onClose={() => setEditing(false)}
+        />
+      )}
+
+      <div className="feedback">
+        <p>{whyProposed(characters)}</p>
         <div className="grades" role="group" aria-label="Grade">
           {GRADES.map((g) => (
             <button
@@ -178,7 +165,7 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
               onClick={() => grade(g)}
             >
               {GRADE_LABEL[g]}
-              {g === proposed && <span className="grade-tag">proposed</span>}
+              {g === proposed && <span className="visually-hidden"> proposed</span>}
             </button>
           ))}
         </div>

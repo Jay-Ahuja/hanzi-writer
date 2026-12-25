@@ -34,8 +34,8 @@ export default defineConfig({
         description: "Write Chinese words stroke by stroke, with spaced repetition.",
         display: "standalone",
         start_url: "/",
-        background_color: "#ffffff",
-        theme_color: "#58cc02",
+        background_color: "#003087",
+        theme_color: "#003087",
         icons: [
           { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" },

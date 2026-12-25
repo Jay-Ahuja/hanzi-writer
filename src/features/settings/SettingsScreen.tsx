@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ConfirmRow } from "../../components/ConfirmRow.tsx";
+import { Icon } from "../../components/Icon.tsx";
 import { ScreenHeader } from "../../components/ScreenHeader.tsx";
 import type { HanziDb, Strictness } from "../../db/db.ts";
 import type { Backup, BackupSummary } from "../../domain/backup.ts";
@@ -7,9 +8,9 @@ import { STRICTNESS_LABEL, STRICTNESS_LEVELS } from "../../domain/settings.ts";
 import { useSettings } from "./useSettings.ts";
 
 const STRICTNESS_HINT: Record<Strictness, string> = {
-  strict: "strokes must follow the target closely",
+  strict: "Strokes must follow the target closely",
   normal: "Hanzi Writer's usual tolerance",
-  lenient: "accepts rougher strokes, e.g. with a finger on a phone",
+  lenient: "Accepts rougher strokes, e.g. with a finger on a phone",
 };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -39,15 +40,15 @@ interface Props {
   /** Where focus starts: the heading, or About when coming back from it. */
   focus?: "about";
   onAbout(): void;
-  /** Back to home; with a notice after an import replaced the data. */
-  onDone(notice?: string): void;
+  /** An import replaced the data: to home, with a notice. */
+  onImported(notice: string): void;
 }
 
 /**
  * Settings (spec Flows 4 and 5): stroke strictness, saved as soon as it's chosen, and backup:
  * export everything to a dated file, or import one, which replaces all data after a confirm.
  */
-export function SettingsScreen({ db, focus, onAbout, onDone }: Props) {
+export function SettingsScreen({ db, focus, onAbout, onImported }: Props) {
   const { settings, loadError, retry, change, exportBackup, readFile, importBackup } = useSettings(db);
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -132,14 +133,14 @@ export function SettingsScreen({ db, focus, onAbout, onDone }: Props) {
       setImporting(false);
       return;
     }
-    onDone(`Imported the backup: ${plural(p.summary.decks, "deck")}, ${plural(p.summary.cards, "card")}.`);
+    onImported(
+      `Imported the backup: ${plural(p.summary.decks, "deck")}, ${plural(p.summary.cards, "card")}.`,
+    );
   }
 
   return (
     <main className="app settings">
-      <ScreenHeader headingRef={headingRef} onBack={() => onDone()}>
-        Settings
-      </ScreenHeader>
+      <ScreenHeader title="Settings" headingRef={headingRef} />
       <p role="status" className="notice">
         {status}
       </p>
@@ -161,7 +162,7 @@ export function SettingsScreen({ db, focus, onAbout, onDone }: Props) {
         <p aria-busy="true">Loading…</p>
       ) : (
         <>
-          <fieldset className="field">
+          <fieldset>
             <legend>Stroke strictness</legend>
             {STRICTNESS_LEVELS.map((s) => (
               <label key={s} className="radio">
@@ -173,27 +174,34 @@ export function SettingsScreen({ db, focus, onAbout, onDone }: Props) {
                   onChange={() => void chooseStrictness(s)}
                 />
                 <span>
-                  <strong>{STRICTNESS_LABEL[s]}</strong>: {STRICTNESS_HINT[s]}
+                  <strong>{STRICTNESS_LABEL[s]}</strong> <span>{STRICTNESS_HINT[s]}</span>
                 </span>
               </label>
             ))}
           </fieldset>
 
-          <section aria-labelledby="backup-heading" className="card">
+          <section aria-labelledby="backup-heading" className="backup">
             <h2 id="backup-heading">Backup</h2>
-            <p>
+            <p className="note">
               Your words and progress live only in this browser. Export a backup now and then, and to move to
               another device.
             </p>
-            <p>
+            <p className="note">
               {settings.lastExportAt
                 ? `Last exported: ${formatDate(settings.lastExportAt)}.`
                 : "Never exported."}
             </p>
-            <button type="button" aria-disabled={exporting} onClick={() => void exportNow()}>
+            <button
+              type="button"
+              className="row-button"
+              aria-disabled={exporting}
+              onClick={() => void exportNow()}
+            >
+              <Icon name="export" />
               Export backup
             </button>
-            <label className="field">
+            <label className="row-button file-row">
+              <Icon name="import" />
               Import a backup
               <input
                 ref={fileRef}
@@ -217,11 +225,10 @@ export function SettingsScreen({ db, focus, onAbout, onDone }: Props) {
           </section>
         </>
       )}
-      <div className="actions">
-        <button type="button" ref={aboutRef} onClick={onAbout}>
-          About
-        </button>
-      </div>
+      <button type="button" className="row-button" ref={aboutRef} onClick={onAbout}>
+        About
+        <Icon name="forward" />
+      </button>
     </main>
   );
 }

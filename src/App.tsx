@@ -78,23 +78,20 @@ function ScreenView({
         <DeckScreen
           db={db}
           deckId={screen.deckId}
-          onDone={(notice) => home(notice, notice ? "heading" : `edit-${screen.deckId}`)}
+          onDone={(notice) => home(notice, notice ? "heading" : `deck-${screen.deckId}`)}
         />
       );
     case "weak":
-      return (
-        <WeakCharactersScreen db={db} onPractising={onPractising} onDone={() => home(undefined, "weak")} />
-      );
+      return <WeakCharactersScreen db={db} onPractising={onPractising} />;
     case "stats":
-      return <StatsScreen db={db} onDone={() => home(undefined, "stats")} />;
+      return <StatsScreen db={db} />;
     case "settings":
-      // After an import: the notice, focus on home's heading. Back: focus on Settings.
       return (
         <SettingsScreen
           db={db}
           focus={screen.focus}
           onAbout={() => setScreen({ kind: "about" })}
-          onDone={(notice) => home(notice, notice ? "heading" : "settings")}
+          onImported={(notice) => home(notice, "heading")}
         />
       );
     case "about":

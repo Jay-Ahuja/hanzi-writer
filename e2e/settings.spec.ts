@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures.ts";
+import { test, expect, goHome } from "./fixtures.ts";
 import { drawStroke, medians } from "./strokes.ts";
 import type { Page } from "@playwright/test";
 
@@ -16,15 +16,15 @@ async function setStrictness(page: Page, label: "Strict" | "Normal" | "Lenient")
   await expect(page.getByRole("status")).toHaveText(`Stroke strictness: ${label}.`);
 }
 
-test("strictness is saved, survives a reload, and Back returns focus to Settings", async ({ page, db }) => {
+test("strictness is saved, survives a reload, and Learn goes home", async ({ page, db }) => {
   await db.seed({ reviews: true });
   await page.goto("/");
   await openSettings(page);
   await expect(page.getByRole("radio", { name: /^Normal/ })).toBeChecked();
   await setStrictness(page, "Lenient");
 
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Settings" })).toBeFocused();
+  await goHome(page);
+  await expect(page.getByRole("heading", { name: "Hanzi Writer", level: 1 })).toBeFocused();
 
   await page.reload();
   await openSettings(page);
@@ -52,8 +52,8 @@ test("a stroke slightly off target is a mistake on Strict and accepted on Lenien
 
   await openSettings(page);
   await setStrictness(page, "Strict");
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await goHome(page);
+  await page.getByRole("button", { name: "Start writing" }).click();
   await drawShiftedFirstStroke(page, 200);
   await expect(grid(page)).toHaveAttribute("data-mistakes", "1");
   await expect(grid(page)).toHaveAttribute("data-strokes-done", "0");
@@ -61,8 +61,8 @@ test("a stroke slightly off target is a mistake on Strict and accepted on Lenien
   await page.getByRole("button", { name: "Leave session" }).click();
   await openSettings(page);
   await setStrictness(page, "Lenient");
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await goHome(page);
+  await page.getByRole("button", { name: "Start writing" }).click();
   await drawShiftedFirstStroke(page, 200);
   await expect(grid(page)).toHaveAttribute("data-strokes-done", "1");
   await expect(grid(page)).toHaveAttribute("data-mistakes", "0");

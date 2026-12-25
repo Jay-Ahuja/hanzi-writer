@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { test, expect } from "./fixtures.ts";
+import { test, expect, expectToday, goHome } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 
 // Milestone 7: export and import a backup (spec Flow 5, AC17).
@@ -34,7 +34,7 @@ test("export downloads a dated backup, and importing it into an empty app restor
 }) => {
   await db.seed({ reviews: true });
   await page.goto("/");
-  await expect(page.getByText("5 due · 0 new", { exact: true })).toBeVisible();
+  await expectToday(page, 5, 0);
   const before = await db.dump();
   await openSettings(page);
   await expect(page.getByText("Never exported.")).toBeVisible();
@@ -60,7 +60,7 @@ test("export downloads a dated backup, and importing it into an empty app restor
 
   await expect(page.getByRole("heading", { name: "Hanzi Writer", level: 1 })).toBeFocused();
   await expect(page.getByRole("status")).toHaveText("Imported the backup: 1 deck, 5 cards.");
-  await expect(page.getByText("5 due · 0 new", { exact: true })).toBeVisible();
+  await expectToday(page, 5, 0);
   expect(await db.dump()).toEqual(before);
 });
 
@@ -92,8 +92,8 @@ test("an invalid or newer-version file is rejected with a message and nothing ch
   await expect(page.getByRole("alert")).toContainText("newer version of the app");
   await expect(confirmImport(page)).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.getByText("5 due · 0 new", { exact: true })).toBeVisible();
+  await goHome(page);
+  await expectToday(page, 5, 0);
   expect(await db.dump()).toEqual(before);
 });
 
@@ -162,7 +162,7 @@ test("an import that can't be saved keeps the confirm with a message, and confir
   await db.openDb();
   await replace.click();
   await expect(page.getByRole("status")).toHaveText("Imported the backup: 1 deck, 5 cards.");
-  await expect(page.getByText("5 due · 0 new", { exact: true })).toBeVisible();
+  await expectToday(page, 5, 0);
 });
 
 test("an export that fails shows a message, and Export again downloads", async ({ page, db }) => {

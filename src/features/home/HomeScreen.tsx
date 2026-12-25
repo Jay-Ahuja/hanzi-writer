@@ -1,19 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon.tsx";
-import { Mascot } from "../../components/Mascot.tsx";
-import { Meter } from "../../components/Meter.tsx";
+import { useDisclosure } from "../../components/useDisclosure.ts";
 import type { HanziDb, PromptMode, Script } from "../../db/db.ts";
 import type { DeckRow } from "../../db/queue.ts";
 import { HSK_LEVELS, hskDeckId, hskLevelName } from "../../domain/hsk.ts";
 import { PROMPT_MODES } from "../../domain/prompt.ts";
-import { DeckPath } from "./DeckPath.tsx";
+import { Hero, NextWord } from "./Hero.tsx";
 import { isInstalled } from "./installed.ts";
 import { useHome } from "./useHome.ts";
 
-/** How many unit colours index.css has (`.unit[data-colour]`). */
-const UNIT_COLOURS = 6;
+/** On the grid before there are any decks: "write". */
+const FIRST_RUN_CHARACTER = "写";
 
-const counts = (due: number, fresh: number) => `${due} due · ${fresh} new`;
 const words = (n: number) => `${n} ${n === 1 ? "word" : "words"}`;
 
 function formatNextDue(d: Date): string {
@@ -82,7 +80,11 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
   if (loadError && !summary) {
     return (
       <main className="app" ref={mainRef}>
-        <h1 tabIndex={-1}>Hanzi Writer</h1>
+        <header className="band hero">
+          <h1 tabIndex={-1} className="wordmark">
+            Hanzi Writer
+          </h1>
+        </header>
         {status}
         <p role="alert">Couldn't read your decks: {loadError}</p>
         {retry}
@@ -92,7 +94,11 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
   if (!summary) {
     return (
       <main className="app" ref={mainRef}>
-        <h1 tabIndex={-1}>Hanzi Writer</h1>
+        <header className="band hero">
+          <h1 tabIndex={-1} className="wordmark">
+            Hanzi Writer
+          </h1>
+        </header>
         {status}
         <p aria-busy="true">Loading…</p>
       </main>
@@ -102,26 +108,72 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
   const active = summary.decks.filter((d) => d.active);
   const inactive = summary.decks.filter((d) => !d.active);
   const toDo = summary.due + summary.new;
+  const streak = stats?.streak ?? 0;
 
   return (
     <main className="app home" ref={mainRef}>
-      <header className="home-header">
-        <h1 tabIndex={-1} className="wordmark">
-          Hanzi Writer
-        </h1>
-        {stats && summary.decks.length > 0 && (
-          <ul className="chips" aria-label="Your progress">
-            <li className="chip chip-streak">
-              <Icon name="flame" />
-              {stats.streak} <span className="visually-hidden">day streak</span>
-            </li>
-            <li className="chip chip-today">
-              <Icon name="bolt" />
-              {stats.today} <span className="visually-hidden">reviewed today</span>
-            </li>
-          </ul>
-        )}
-      </header>
+      {summary.decks.length === 0 ? (
+        <Hero
+          streak={0}
+          hanzi={FIRST_RUN_CHARACTER}
+          action={
+            <div className="stacked-actions">
+              <button
+                type="button"
+                className="primary"
+                aria-disabled={busy !== null}
+                onClick={() => void act(home.addHskDeck(1, "simplified"), "study")}
+              >
+                Start HSK 1
+              </button>
+              <button type="button" className="quiet" data-focus="new-deck" onClick={onNewDeck}>
+                New deck
+              </button>
+            </div>
+          }
+        >
+          <p className="hero-english">Start with HSK 1: about 500 everyday words, 10 new ones a day.</p>
+        </Hero>
+      ) : active.length === 0 ? (
+        <Hero streak={streak} hanzi={null}>
+          <p className="hero-english">No decks turned on. Turn one on below to study.</p>
+        </Hero>
+      ) : toDo > 0 ? (
+        <Hero
+          streak={streak}
+          hanzi={summary.nextNew?.hanzi ?? null}
+          action={
+            <button type="button" className="primary wide" data-focus="study" onClick={() => onStudy()}>
+              Start writing
+            </button>
+          }
+        >
+          {summary.nextNew ? (
+            <NextWord word={summary.nextNew} />
+          ) : (
+            <p className="hero-english">
+              {summary.due === 1 ? "One word to review today." : `${summary.due} words to review today.`}
+            </p>
+          )}
+        </Hero>
+      ) : (
+        <Hero streak={streak} hanzi={null}>
+          <h2>All done for today</h2>
+          <p>
+            {summary.nextDue ? `Next review: ${formatNextDue(summary.nextDue)}.` : "No reviews scheduled."}
+          </p>
+        </Hero>
+      )}
+      {toDo > 0 && (
+        <ul className="today" aria-label="Today">
+          <li>
+            <strong>{summary.due}</strong> to review
+          </li>
+          <li>
+            <strong>{summary.new}</strong> new today
+          </li>
+        </ul>
+      )}
       {status}
       {actionError && (
         <p role="alert" className="notice notice-error">
@@ -137,64 +189,24 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
         </div>
       )}
 
-      {summary.decks.length === 0 ? (
-        <section className="first-run" aria-label="Get started">
-          <Mascot mood="cheer" />
-          <p className="bubble">Start with HSK 1: about 500 everyday words, 10 new ones a day.</p>
-          <div className="stacked-actions">
-            <button
-              type="button"
-              className="primary"
-              aria-disabled={busy !== null}
-              onClick={() => void act(home.addHskDeck(1, "simplified"), "study")}
-            >
-              Start HSK 1
-            </button>
-            <button type="button" data-focus="new-deck" onClick={onNewDeck}>
-              New deck
-            </button>
-          </div>
-        </section>
-      ) : active.length === 0 ? (
-        <div className="mascot-says">
-          <Mascot mood="sleep" />
-          <p className="bubble">No decks turned on. Turn one on below to study.</p>
-        </div>
-      ) : toDo > 0 ? (
-        <div className="today">
-          <span className="due-count">{counts(summary.due, summary.new)}</span>
-          <button type="button" className="primary" data-focus="study" onClick={() => onStudy()}>
-            Study
-          </button>
-        </div>
-      ) : (
-        <section className="all-done mascot-says" aria-label="Today">
-          <Mascot mood="sleep" />
-          <div className="bubble">
-            <h2>All done for today</h2>
-            <p>
-              {summary.nextDue ? `Next review: ${formatNextDue(summary.nextDue)}.` : "No reviews scheduled."}
-            </p>
-          </div>
-        </section>
-      )}
-
       {active.length > 0 && (
-        <ul className="units" aria-label="Decks">
-          {active.map((d, i) => (
-            <ActiveDeck
-              key={d.id}
-              deck={d}
-              place={i}
-              learned={stats?.decks.find((s) => s.id === d.id)?.learned ?? 0}
-              busy={busy !== null}
-              onStudy={() => onStudy(d.id)}
-              onPromptMode={(mode) => void home.changePromptMode(d.id, mode)}
-              onTurnOff={() => void act(home.setActive(d.id, false), `on-${d.id}`)}
-              onEdit={() => onEditDeck(d.id)}
-            />
-          ))}
-        </ul>
+        <>
+          <h2>Decks</h2>
+          <ul className="decks" aria-label="Decks">
+            {active.map((d) => (
+              <ActiveDeck
+                key={d.id}
+                deck={d}
+                learned={stats?.decks.find((s) => s.id === d.id)?.learned ?? null}
+                busy={busy !== null}
+                onStudy={() => onStudy(d.id)}
+                onPromptMode={(mode) => void home.changePromptMode(d.id, mode)}
+                onTurnOff={() => void act(home.setActive(d.id, false), `on-${d.id}`)}
+                onEdit={() => onEditDeck(d.id)}
+              />
+            ))}
+          </ul>
+        </>
       )}
 
       {summary.decks.length > 0 && (exportReminder || !installed) && (
@@ -207,14 +219,15 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
           <ul className="decks" aria-label="Turned-off decks">
             {inactive.map((d) => (
               <li key={d.id} className="deck">
-                <span className="deck-name">{d.name}</span>
-                <span className="deck-count">{words(d.wordCount)}</span>
+                <span className="row-text">
+                  <strong>{d.name}</strong> <span>{words(d.wordCount)}</span>
+                </span>
                 <div className="deck-actions">
                   {d.kind === "custom" && (
                     <button
                       type="button"
                       aria-label={`Edit ${d.name}`}
-                      data-focus={`edit-${d.id}`}
+                      data-focus={`deck-${d.id}`}
                       onClick={() => onEditDeck(d.id)}
                     >
                       Edit
@@ -225,7 +238,7 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
                     aria-label={`Turn on ${d.name}`}
                     aria-disabled={busy !== null}
                     data-focus={`on-${d.id}`}
-                    onClick={() => void act(home.setActive(d.id, true), `off-${d.id}`)}
+                    onClick={() => void act(home.setActive(d.id, true), `deck-${d.id}`)}
                   >
                     Turn on
                   </button>
@@ -241,11 +254,11 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
           decks={summary.decks}
           busy={busy !== null}
           onAdd={(level, script) => void home.addHskDeck(level, script)}
-          onTurnOn={(deckId) => void act(home.setActive(deckId, true), `off-${deckId}`)}
+          onTurnOn={(deckId) => void act(home.setActive(deckId, true), `deck-${deckId}`)}
         />
       )}
       {summary.decks.length > 0 && (
-        <section className="add-hsk" aria-label="Your own decks">
+        <section className="add-own" aria-label="Your own decks">
           <h2>Your own decks</h2>
           <p>Paste Chinese words, one per line; pinyin and English fill in from the dictionary.</p>
           <button type="button" data-focus="new-deck" onClick={onNewDeck}>
@@ -293,10 +306,8 @@ function Reminders({
 
 interface ActiveDeckProps {
   deck: DeckRow;
-  /** Its place among the active decks: picks its colour, and the first one gets the mascot. */
-  place: number;
-  /** Its words reviewed at least once. */
-  learned: number;
+  /** Its words reviewed at least once; null if that couldn't be read. */
+  learned: number | null;
   busy: boolean;
   onStudy(): void;
   onPromptMode(mode: PromptMode): void;
@@ -304,73 +315,69 @@ interface ActiveDeckProps {
   onEdit(): void;
 }
 
-/** One deck as a unit: its banner, the path through its words, and its settings. */
-function ActiveDeck({
-  deck,
-  place,
-  learned,
-  busy,
-  onStudy,
-  onPromptMode,
-  onTurnOff,
-  onEdit,
-}: ActiveDeckProps) {
+/** One deck as a row: press it to study only that deck; its options open below it. */
+function ActiveDeck({ deck, learned, busy, onStudy, onPromptMode, onTurnOff, onEdit }: ActiveDeckProps) {
+  const { open, toggle, openerRef, panelRef, onKeyDown } = useDisclosure<HTMLDivElement>();
   const toDo = deck.due + deck.new;
   return (
-    <li className="unit" data-colour={place % UNIT_COLOURS}>
-      <div className="unit-banner">
-        <span className="deck-name">{deck.name}</span>
-        <span className="deck-count">
-          {counts(deck.due, deck.new)} · {words(deck.wordCount)}
+    <li className="deck">
+      <button
+        type="button"
+        className="row-button"
+        aria-disabled={toDo === 0}
+        onClick={() => toDo > 0 && onStudy()}
+      >
+        <span className="row-text">
+          <span className="visually-hidden">Study </span>
+          <strong>{deck.name}</strong>{" "}
+          <span>{learned === null ? words(deck.wordCount) : `${learned} of ${deck.wordCount} learned`}</span>
         </span>
-        <Meter value={learned} max={deck.wordCount} />
-        <span className="unit-learned">{learned} learned</span>
-      </div>
-      <DeckPath
-        name={deck.name}
-        words={deck.wordCount}
-        learned={learned}
-        ready={toDo > 0}
-        mascot={place === 0}
-        onStudy={onStudy}
-      />
-      <div className="deck-settings">
-        <label>
-          Prompt{" "}
-          <select
-            aria-label={`Prompt for ${deck.name}`}
-            value={deck.promptMode}
-            onChange={(e) => onPromptMode(e.target.value as PromptMode)}
-          >
-            {PROMPT_MODES.map((m) => (
-              <option key={m.mode} value={m.mode}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="deck-actions">
-          <button
-            type="button"
-            aria-label={`Turn off ${deck.name}`}
-            aria-disabled={busy}
-            data-focus={`off-${deck.id}`}
-            onClick={onTurnOff}
-          >
-            Turn off
-          </button>
-          {deck.kind === "custom" && (
+        <span className="deck-today">{toDo > 0 ? `${toDo} today` : "Done today"}</span>
+      </button>
+      <button
+        type="button"
+        className="icon-button"
+        ref={openerRef}
+        aria-label={`Options for ${deck.name}`}
+        aria-expanded={open}
+        data-focus={`deck-${deck.id}`}
+        onClick={toggle}
+      >
+        <Icon name="more" />
+      </button>
+      {open && (
+        <div className="deck-options" ref={panelRef} onKeyDown={onKeyDown}>
+          <label className="field">
+            Prompt
+            <select
+              aria-label={`Prompt for ${deck.name}`}
+              value={deck.promptMode}
+              onChange={(e) => onPromptMode(e.target.value as PromptMode)}
+            >
+              {PROMPT_MODES.map((m) => (
+                <option key={m.mode} value={m.mode}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="deck-actions">
+            {deck.kind === "custom" && (
+              <button type="button" aria-label={`Edit ${deck.name}`} onClick={onEdit}>
+                Edit
+              </button>
+            )}
             <button
               type="button"
-              aria-label={`Edit ${deck.name}`}
-              data-focus={`edit-${deck.id}`}
-              onClick={onEdit}
+              aria-label={`Turn off ${deck.name}`}
+              aria-disabled={busy}
+              onClick={onTurnOff}
             >
-              Edit
+              Turn off
             </button>
-          )}
+          </div>
         </div>
-      </div>
+      )}
     </li>
   );
 }
@@ -394,8 +401,8 @@ function AddHskDeck({
     <section className="add-hsk" aria-label="Add an HSK deck">
       <h2>Add an HSK deck</h2>
       <div className="add-hsk-row">
-        <label>
-          Level{" "}
+        <label className="field">
+          Level
           <select value={level} onChange={(e) => setLevel(Number(e.target.value))}>
             {HSK_LEVELS.map((l) => (
               <option key={l} value={l}>
@@ -404,8 +411,8 @@ function AddHskDeck({
             ))}
           </select>
         </label>
-        <label>
-          Script{" "}
+        <label className="field">
+          Script
           <select value={script} onChange={(e) => setScript(e.target.value as Script)}>
             <option value="simplified">Simplified</option>
             <option value="traditional">Traditional</option>

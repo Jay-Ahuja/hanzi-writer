@@ -75,6 +75,7 @@ export function StrokeAnimation({ char, size, label, onDone, onLoadError }: Prop
         {!ready && <GridSpinner />}
         <div ref={target} className="grid-writer" />
       </div>
+      <p className="tip tip-stroke" />
       {/* Keeps the grid where the quiz's Hint/Reveal row will put it, so nothing jumps. */}
       <div className="quiz-actions" style={{ width: size }} aria-hidden="true" />
     </>

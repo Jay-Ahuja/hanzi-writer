@@ -1,4 +1,4 @@
-import { test as base, expect } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
 import type { E2eDump } from "../src/dev/testHooks.ts";
 import type { SeedOptions } from "../src/db/seed.ts";
 
@@ -102,3 +102,19 @@ export const test = base.extend<{ db: Db; consoleErrors: string[] }>({
 });
 
 export { expect };
+
+/** What home says there is to do today. */
+export async function expectToday(page: Page, due: number, fresh: number) {
+  const today = page.getByRole("list", { name: "Today" }).getByRole("listitem");
+  await expect(today).toHaveText([`${due} to review`, `${fresh} new today`]);
+}
+
+/** Home, by its tab: the main screens have no Back. */
+export async function goHome(page: Page) {
+  await page.getByRole("button", { name: "Learn", exact: true }).click();
+}
+
+/** Open a deck's options on home: its prompt, Edit and Turn off. */
+export async function openDeck(page: Page, name: string) {
+  await page.getByRole("button", { name: `Options for ${name}` }).click();
+}

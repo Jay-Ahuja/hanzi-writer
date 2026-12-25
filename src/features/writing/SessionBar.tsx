@@ -2,36 +2,33 @@ import type { ReactNode } from "react";
 import { Icon } from "../../components/Icon.tsx";
 import { Meter } from "../../components/Meter.tsx";
 
-/** From how many reviews in a row the bar turns gold and says so. */
-const SHOW_IN_A_ROW = 3;
-
 /** The top of a session: leave (✕), how far along it is, and room for one more button (Undo). */
 export function SessionBar({
   leaveLabel,
   onLeave,
-  value,
-  max,
-  inARow = 0,
+  done,
+  position,
+  total,
   children,
 }: {
   leaveLabel: string;
   onLeave(): void;
-  /** Words finished, of `max`. The prompt says the same in numbers. */
-  value: number;
-  max: number;
-  inARow?: number;
+  /** Words finished, of `total`: the bar. */
+  done: number;
+  /** The word on screen, of `total`: the numbers. */
+  position: number;
+  total: number;
   children?: ReactNode;
 }) {
-  const hot = inARow >= SHOW_IN_A_ROW;
   return (
-    <div className={hot ? "session-bar session-hot" : "session-bar"}>
+    <div className="session-bar">
       <button type="button" className="icon-button" aria-label={leaveLabel} onClick={onLeave}>
-        <Icon name="cross" />
+        <Icon name="close" />
       </button>
-      <div className="session-meter">
-        {hot && <span className="in-a-row">{inARow} in a row</span>}
-        <Meter value={value} max={max} />
-      </div>
+      <Meter value={done} max={total} />
+      <span className="session-position">
+        {position} / {total}
+      </span>
       {children}
     </div>
   );

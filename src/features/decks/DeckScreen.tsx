@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CardTextForm } from "../../components/CardTextForm.tsx";
 import { ConfirmRow } from "../../components/ConfirmRow.tsx";
+import { Icon } from "../../components/Icon.tsx";
 import { ScreenHeader } from "../../components/ScreenHeader.tsx";
+import { useDisclosure } from "../../components/useDisclosure.ts";
 import type { Deck, HanziDb, PromptMode } from "../../db/db.ts";
 import type { DeckWord } from "../../db/decks.ts";
 import { cardKey, type CardText } from "../../domain/card.ts";
@@ -14,7 +16,10 @@ import { WordPaste } from "./WordPaste.tsx";
 const WORDS_HEADING = "deck-words-heading";
 const countWords = (n: number) => `${n} ${n === 1 ? "word" : "words"}`;
 
-/** Edit a custom deck (Flow 4): settings, its words (add, remove), delete. */
+/**
+ * Edit a custom deck (Flow 4): its words, with its settings behind one row, and adding words and
+ * deleting the deck at the foot of the screen.
+ */
 export function DeckScreen({
   db,
   deckId,
@@ -37,7 +42,7 @@ export function DeckScreen({
   if (!deck) {
     return (
       <main className="app">
-        <ScreenHeader onBack={() => onDone()}>Deck</ScreenHeader>
+        <ScreenHeader title="Deck" onBack={() => onDone()} />
         {loadError ? (
           <>
             <p role="alert">Couldn't read this deck: {loadError}</p>
@@ -56,9 +61,7 @@ export function DeckScreen({
 
   return (
     <main className="app deck-editor">
-      <ScreenHeader headingRef={headingRef} onBack={() => onDone()}>
-        {deck.name}
-      </ScreenHeader>
+      <ScreenHeader title={deck.name} headingRef={headingRef} onBack={() => onDone()} />
       <p role="status" className="notice">
         {status}
       </p>
@@ -84,29 +87,75 @@ export function DeckScreen({
         busy={editor.busy}
         onSave={async (change) => {
           setStatus("");
-          if (await editor.saveSettings(change)) setStatus("Saved.");
+          if (!(await editor.saveSettings(change))) return false;
+          setStatus("Saved.");
+          return true;
         }}
       />
 
-      <h2 id={WORDS_HEADING} tabIndex={-1}>
-        Words
-      </h2>
+      <div className="list-heading">
+        <h2 id={WORDS_HEADING} tabIndex={-1}>
+          Words
+        </h2>
+        <span>
+          {words.filter((w) => w.card.introducedAt !== null).length} of {words.length} learned
+        </span>
+      </div>
       <WordList words={words} busy={editor.busy} onRemove={editor.remove} onEditText={editor.editText} />
-      <AddWords deck={deck} words={words} busy={editor.busy} add={editor.add} onStatus={setStatus} />
-
-      <DeleteDeck
-        deck={deck}
-        words={words}
-        busy={editor.busy}
-        onDelete={async () => {
-          if (await editor.destroy()) onDone(`Deleted ${deck.name}.`);
-        }}
-      />
+      <AddWords deck={deck} words={words} busy={editor.busy} add={editor.add} onStatus={setStatus}>
+        <DeleteDeck
+          deck={deck}
+          words={words}
+          busy={editor.busy}
+          onDelete={async () => {
+            if (await editor.destroy()) onDone(`Deleted ${deck.name}.`);
+          }}
+        />
+      </AddWords>
     </main>
   );
 }
 
 function Settings({
+  deck,
+  busy,
+  onSave,
+}: {
+  deck: Deck;
+  busy: boolean;
+  /** Resolves whether it was saved. */
+  onSave(change: { name: string; promptMode: PromptMode; newPerDay: number }): Promise<boolean>;
+}) {
+  const { open, toggle, close, openerRef, panelRef, onKeyDown } = useDisclosure<HTMLDivElement>();
+  const mode = PROMPT_MODES.find((m) => m.mode === deck.promptMode)?.label;
+  return (
+    <section aria-label="Deck settings">
+      <button type="button" className="row-button" ref={openerRef} aria-expanded={open} onClick={toggle}>
+        <span className="row-text">
+          <strong>Deck settings</strong>{" "}
+          <span>
+            {mode}, {deck.newPerDay} new {deck.newPerDay === 1 ? "word" : "words"} per day
+          </span>
+        </span>
+        <Icon name={open ? "down" : "forward"} />
+      </button>
+      {open && (
+        <div ref={panelRef} onKeyDown={onKeyDown}>
+          <SettingsForm
+            deck={deck}
+            busy={busy}
+            onSave={async (change) => {
+              if (await onSave(change)) close();
+            }}
+          />
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Starts from the saved settings each time it opens; what wasn't saved is dropped on closing. */
+function SettingsForm({
   deck,
   busy,
   onSave,
@@ -160,9 +209,8 @@ function Settings({
         </p>
       )}
       <div className="deck-settings">
-        <span>Script: {deck.script}</span>
-        <label>
-          Prompt{" "}
+        <label className="field field-wide">
+          Prompt
           <select value={promptMode} onChange={(e) => setPromptMode(e.target.value as PromptMode)}>
             {PROMPT_MODES.map((m) => (
               <option key={m.mode} value={m.mode}>
@@ -171,8 +219,8 @@ function Settings({
             ))}
           </select>
         </label>
-        <label>
-          New words per day{" "}
+        <label className="field">
+          New words per day
           <input
             className="per-day"
             type="number"
@@ -192,7 +240,8 @@ function Settings({
         </p>
       )}
       <div className="study-row">
-        <button type="submit" aria-disabled={busy}>
+        <span className="note">Script: {deck.script}</span>
+        <button type="submit" className="primary" aria-disabled={busy}>
           Save settings
         </button>
       </div>
@@ -262,16 +311,17 @@ function WordRow({
   const editOpener = useRef<HTMLButtonElement>(null);
   return (
     <li className="deck">
-      <div className="deck-head">
-        <span className="deck-name">
-          <span lang="zh">{card.hanzi}</span> <span className="word-pinyin">{card.pinyin}</span>
-        </span>
-        <span className="deck-count">
+      <span className="word-hanzi" lang="zh">
+        {card.hanzi}
+      </span>
+      <span className="row-text">
+        <strong>{card.pinyin}</strong>{" "}
+        <span>
           {card.english}
           {card.contextNote && ` ${card.contextNote}`}
           {shared && " · also in another deck"}
         </span>
-      </div>
+      </span>
       <div className="deck-actions">
         <button
           type="button"
@@ -317,32 +367,49 @@ function WordRow({
   );
 }
 
+/**
+ * The foot of the screen: Add words, beside `children` (Delete deck). It opens the form, whose
+ * own Cancel and Add words then take the foot's place. Closing keeps what was pasted.
+ */
 function AddWords({
   deck,
   words,
   busy,
   add,
   onStatus,
+  children,
 }: {
   deck: Deck;
   words: readonly DeckWord[];
   busy: boolean;
   add: ReturnType<typeof useDeckEditor>["add"];
   onStatus(status: string): void;
+  children: ReactNode;
 }) {
   const paste = usePasteDrafts(deck.script);
-  const formRef = useRef<HTMLFormElement>(null);
+  const { open, toggle, close, openerRef, panelRef: formRef, onKeyDown } = useDisclosure<HTMLFormElement>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (attempt) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [attempt]);
+  }, [attempt, formRef]);
 
+  if (!open) {
+    return (
+      <div className="screen-footer">
+        {children}
+        <button type="button" className="primary" ref={openerRef} aria-expanded={false} onClick={toggle}>
+          Add words
+        </button>
+      </div>
+    );
+  }
   return (
     <form
       ref={formRef}
       noValidate
       aria-label="Add words"
       className="add-words"
+      onKeyDown={onKeyDown}
       onSubmit={(e) => {
         e.preventDefault();
         if (busy) return;
@@ -361,12 +428,16 @@ function AddWords({
           paste.clear();
           const note = already ? ` ${already} ${already === 1 ? "was" : "were"} already in this deck.` : "";
           onStatus(`Added ${addedMessage(result)}${note}`);
+          close();
         });
       }}
     >
       <h2>Add words</h2>
       <WordPaste paste={paste} />
-      <div className="study-row">
+      <div className="screen-footer">
+        <button type="button" onClick={close}>
+          Cancel
+        </button>
         <button type="submit" className="primary" aria-disabled={busy}>
           Add words
         </button>
@@ -391,16 +462,7 @@ function DeleteDeck({
   const shared = words.filter((w) => w.shared).length;
   const lost = words.length - shared;
   return (
-    <section aria-label="Delete deck" className="delete-deck">
-      <button
-        type="button"
-        ref={opener}
-        className="danger"
-        aria-expanded={confirming}
-        onClick={() => setConfirming(true)}
-      >
-        Delete deck
-      </button>
+    <>
       {confirming && (
         <ConfirmRow
           question={`Delete ${deck.name}?`}
@@ -415,6 +477,15 @@ function DeleteDeck({
             ` ${countWords(shared)} ${shared === 1 ? "is" : "are"} also in another deck and ${shared === 1 ? "keeps it" : "keep it"}.`}
         </ConfirmRow>
       )}
-    </section>
+      <button
+        type="button"
+        ref={opener}
+        className="danger"
+        aria-expanded={confirming}
+        onClick={() => setConfirming(true)}
+      >
+        Delete deck
+      </button>
+    </>
   );
 }

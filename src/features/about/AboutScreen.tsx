@@ -62,13 +62,9 @@ export function AboutScreen({ onDone }: { onDone(): void }) {
 
   return (
     <main className="app">
-      <ScreenHeader headingRef={headingRef} onBack={onDone}>
-        About
-      </ScreenHeader>
-      <p>
-        Hanzi Writer is a free, personal app for practising handwritten Chinese. Your words and progress stay
-        in this browser.
-      </p>
+      <ScreenHeader title="About" headingRef={headingRef} onBack={onDone} />
+      <p className="lede">Hanzi Writer is a free, personal app for practising handwritten Chinese.</p>
+      <p>Your words and progress stay in this browser.</p>
       <h2>Data sources</h2>
       <p>
         The app is built on other people's work. Word lists and meanings were shortened and corrected for it;

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
-import { test, expect } from "./fixtures.ts";
+import { test, expect, expectToday } from "./fixtures.ts";
 import { waitForOffline, writeCharacter } from "./strokes.ts";
 import { HSK_LEVELS, type HskWord } from "../src/domain/hsk.ts";
 import { hskCharacters } from "../scripts/lib/precache.ts";
@@ -22,8 +22,8 @@ test("after the first load, a review session on an HSK deck completes with the n
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByText("5 due · 0 new", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await expectToday(page, 5, 0);
+  await page.getByRole("button", { name: "Start writing" }).click();
   const grid = page.getByTestId("writing-grid");
   await writeCharacter(page, grid, "老");
   await writeCharacter(page, grid, "师");
@@ -101,14 +101,14 @@ test("with the app installed, the licence files open offline as themselves, and 
   expect(files).toBeGreaterThan(128);
   expect(files).toBeLessThan(200);
   expect(await cached("/404.html")).toBe(false);
-  // The font is the app's own, so offline looks the same.
+  // The fonts are the app's own, so offline looks the same.
   const fonts = await page.evaluate(async () => {
     const urls = await Promise.all(
       (await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url)),
     );
     return urls.flat().filter((u) => u.includes(".woff2")).length;
   });
-  expect(fonts).toBe(2);
+  expect(fonts).toBe(4);
   // The service worker answers page loads with the app; the licence files must be themselves,
   // offline too.
   await context.setOffline(true);

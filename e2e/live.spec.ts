@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures.ts";
+import { test, expect, expectToday } from "./fixtures.ts";
 import { passIntro, waitForOffline, writeCharacter } from "./strokes.ts";
 import type { Page } from "@playwright/test";
 
@@ -11,12 +11,12 @@ const FIRST = "爱"; // the first HSK 1 word (public/data/hsk-1.json)
 async function startHsk1(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Start HSK 1" }).click();
-  await expect(page.getByText("0 due · 10 new", { exact: true })).toBeVisible();
+  await expectToday(page, 0, 10);
 }
 
 /** Study's first new word, watched, traced, written from memory and graded. */
 async function writeFirstWord(page: Page) {
-  await page.getByRole("button", { name: "Study", exact: true }).click();
+  await page.getByRole("button", { name: "Start writing" }).click();
   const grid = page.getByTestId("writing-grid");
   await passIntro(page, grid, FIRST);
   await writeCharacter(page, grid, FIRST);
@@ -35,7 +35,7 @@ test(
     await writeFirstWord(page);
     await page.reload();
     await page.getByRole("button", { name: "Stats" }).click();
-    await expect(page.getByText("Reviews today").locator("..")).toContainText("1");
+    await expect(page.getByText("review today").locator("..")).toContainText("1");
   },
 );
 
@@ -48,7 +48,7 @@ test(
     await waitForOffline(page);
     await context.setOffline(true);
     await page.reload();
-    await expect(page.getByText("0 due · 10 new", { exact: true })).toBeVisible();
+    await expectToday(page, 0, 10);
     await writeFirstWord(page);
   },
 );
