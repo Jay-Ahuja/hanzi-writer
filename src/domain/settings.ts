@@ -1,8 +1,14 @@
-import type { Settings, Strictness } from "../db/db.ts";
+import type { Settings, Strictness, WritingMode } from "../db/db.ts";
+import type { Tolerance } from "./recognition.ts";
 
 export const STRICTNESS_LEVELS: readonly Strictness[] = ["strict", "normal", "lenient"];
+export const WRITING_MODES: readonly WritingMode[] = ["freehand", "strokes"];
 
-export const DEFAULT_SETTINGS: Settings = { strictness: "normal", lastExportAt: null };
+export const DEFAULT_SETTINGS: Settings = {
+  strictness: "normal",
+  writingMode: "freehand",
+  lastExportAt: null,
+};
 
 /**
  * The tolerance passed to Hanzi Writer as `leniency` (AC20). Normal is the library's own default
@@ -13,11 +19,28 @@ export function leniencyFor(strictness: Strictness): number {
   return { strict: 0.7, normal: 1, lenient: 1.5 }[strictness];
 }
 
+/**
+ * How close freehand ink must come to the character (`Recognizer.matches`). Tuned on real
+ * handwriting (spec decision #80).
+ */
+export function toleranceFor(strictness: Strictness): Tolerance {
+  return {
+    strict: { margin: 1, maxCost: 0.62, maxGap: 0.17 },
+    normal: { margin: 1.1, maxCost: 0.65, maxGap: 0.2 },
+    lenient: { margin: 1.2, maxCost: 0.66, maxGap: 0.25 },
+  }[strictness];
+}
+
 /** Labels for the settings screen. */
 export const STRICTNESS_LABEL: Record<Strictness, string> = {
   strict: "Strict",
   normal: "Normal",
   lenient: "Lenient",
+};
+
+export const WRITING_MODE_LABEL: Record<WritingMode, string> = {
+  freehand: "Freehand",
+  strokes: "Stroke by stroke",
 };
 
 /** What the export reminder needs to know. */

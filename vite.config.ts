@@ -5,7 +5,7 @@ import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { STROKE_PACKS, strokeFromPack } from "./scripts/lib/precache.ts";
 
-// Precached under a revision, so an update downloads only what changed. The packs are written by
+// Precached under a revision, so an update downloads only what changed. Packs and shapes are written by
 // scripts/copy-strokes.mts, which runs before dev and build.
 const revisioned = (url: string) => ({
   url,
@@ -15,6 +15,7 @@ const revisioned = (url: string) => ({
 });
 const strokeFiles = [
   "strokes/ARPHICPL.TXT",
+  "strokes/shapes.json", // what freehand writing is recognised with
   ...Array.from({ length: STROKE_PACKS }, (_, n) => `strokes/packs/${n}.json`),
 ];
 

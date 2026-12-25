@@ -58,7 +58,7 @@ beforeEach(async () => {
     [{ script: "simplified", hanzi: "老师", pinyin: "lǎo shī", english: "teacher", contextNote: "" }],
     NOW,
   );
-  await updateSettings(db, { strictness: "lenient" });
+  await updateSettings(db, { strictness: "lenient", writingMode: "strokes" });
 });
 
 afterEach(async () => {
@@ -109,7 +109,11 @@ describe("export then import (AC17)", () => {
     expect(after.decks[0].createdAt).toBeInstanceOf(Date);
     expect(after.charStats).toEqual([{ script: "simplified", char: "老", events: [NOW] }]);
     // Exporting counts as the last export: the imported copy was backed up at that moment.
-    expect(await getSettings(target)).toEqual({ strictness: "lenient", lastExportAt: NOW });
+    expect(await getSettings(target)).toEqual({
+      strictness: "lenient",
+      writingMode: "strokes",
+      lastExportAt: NOW,
+    });
   });
 
   it("an imported database studies like the original (dates indexed as dates)", async () => {
@@ -157,7 +161,12 @@ describe("export then import (AC17)", () => {
     const logs = await target.reviewLogs.orderBy("reviewedAt").toArray();
     expect(logs).toHaveLength(6);
     expect(logs[5]).toMatchObject({ reviewedAt: NOW, mistakes: [1, 0], hinted: true });
-    expect(await getSettings(target)).toEqual({ strictness: "lenient", lastExportAt: NOW });
+    // Writing modes came later: a file without one gets the default.
+    expect(await getSettings(target)).toEqual({
+      strictness: "lenient",
+      writingMode: "freehand",
+      lastExportAt: NOW,
+    });
     // Format 1 has no character stats: 老's mistake comes from the review; its hint, logged for the
     // whole word, can't be given to a character.
     expect(await target.charStats.toArray()).toEqual([{ script: "simplified", char: "老", events: [NOW] }]);
@@ -271,6 +280,17 @@ describe("parseBackup refuses a file that isn't a valid backup", () => {
     const json = await exportedJson();
     (json.settings as unknown as Record<string, unknown>).strictness = "loose";
     expect(rejection(json)).toMatch(/settings\.strictness/);
+  });
+
+  it("an unknown writing mode, though a format-2 file from before writing modes is fine", async () => {
+    const json = await exportedJson();
+    const settings = json.settings as unknown as Record<string, unknown>;
+    settings.writingMode = "typed";
+    expect(rejection(json)).toMatch(/settings\.writingMode/);
+    settings.writingMode = null;
+    expect(rejection(json)).toMatch(/settings\.writingMode/);
+    delete settings.writingMode;
+    expect(parsed(JSON.stringify(json)).settings.writingMode).toBe("freehand");
   });
 
   it("character stats that are missing, twice for one character, or not dates", async () => {
