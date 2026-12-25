@@ -31,7 +31,6 @@ Audio pronunciation (`docs/specs/02-audio.md`): milestone 1 is in pull request #
   1. practising a weak **traditional** character can be ambiguous: 31 groups share meaning and pinyin (後/后, 麵/面). Show a studied word with the character blanked out? (spec #73)
   2. the install reminder shows Safari's steps in every browser and can't be dismissed (spec #69)
   3. the grid's size is fixed when a session starts (rotating doesn't resize it) and capped at 480 px
-  4. audio: may one recording serve a word's two spellings when only a neutral tone differs (小心 xiǎoxin / xiǎoxīn)? Built as yes (spec 02 #16)
 
 - **Smaller:** Remove on the edit-deck screen can't be undone (it asks first); long English is cut off in the paste review; errors show the database's own wording; 呢's prompt pushes a new word's grid slightly off a 375×667 screen.
 - **Data quality:** about 380 long HSK glosses, 36 fallback meanings, 224 toneless matches (fixes go in `scripts/lib/hskOverrides.ts`). 43 context notes say little (decision #64).

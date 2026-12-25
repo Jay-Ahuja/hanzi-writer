@@ -73,20 +73,20 @@ Unhappy paths: no recording, or it isn't ready within 1.5 s → the device voice
 
 ## Rules and edge cases
 
-| Situation                                               | Expected behaviour                                                                  |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Review with an English-only prompt                      | No sound and no speaker button until the result screen                              |
-| Traditional card                                        | Same recording as its simplified form with the same reading; mainland pronunciation |
-| Card's reading differs from the recording's             | Never play that recording                                                           |
-| Next word is a new word                                 | The old sound stops, then the new word's plays                                      |
-| Word graded Again comes back                            | Plays on its result screen as usual                                                 |
-| Undo returns to a result screen                         | No autoplay; the speaker button works                                               |
-| Editing English and note                                | Doesn't play or stop the sound                                                      |
-| Recording arrives after the learner moved on            | Dropped, never played over another word                                             |
-| Leaving the session, or the app going to the background | Sound stops and doesn't resume                                                      |
-| Several Chinese device voices                           | Prefer zh-CN, then zh-TW; never Cantonese (zh-HK)                                   |
-| Offline, recording not saved yet                        | Device voice                                                                        |
-| Recording file missing or damaged                       | Device voice; the session goes on                                                   |
+| Situation                                               | Expected behaviour                                                                                   |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Review with an English-only prompt                      | No sound and no speaker button until the result screen                                               |
+| Traditional card                                        | Same recording as its simplified form with the same reading; mainland pronunciation                  |
+| Card's reading differs from the recording's             | Never play that recording (a neutral-tone spelling of the same word is not a different reading, #16) |
+| Next word is a new word                                 | The old sound stops, then the new word's plays                                                       |
+| Word graded Again comes back                            | Plays on its result screen as usual                                                                  |
+| Undo returns to a result screen                         | No autoplay; the speaker button works                                                                |
+| Editing English and note                                | Doesn't play or stop the sound                                                                       |
+| Recording arrives after the learner moved on            | Dropped, never played over another word                                                              |
+| Leaving the session, or the app going to the background | Sound stops and doesn't resume                                                                       |
+| Several Chinese device voices                           | Prefer zh-CN, then zh-TW; never Cantonese (zh-HK)                                                    |
+| Offline, recording not saved yet                        | Device voice                                                                                         |
+| Recording file missing or damaged                       | Device voice; the session goes on                                                                    |
 
 ## States and UX
 
@@ -170,7 +170,7 @@ After milestone 1 is live, try it on the iPad before building milestone 2: wheth
 | 13 | Undo | Returning to a result screen doesn't autoplay | Claude |
 | 14 | Slow recording | Device voice after 1.5 s | Claude |
 | 15 | Silent switch | Respected | Claude |
-| 16 | One reading written two ways | 140 recorded HSK words differ between the HSK list and CC-CEDICT. Where they differ only by a neutral tone (小心 xiǎoxin / xiǎoxīn) it is one reading and both get the recording; where full tones differ (高涨), or the neutral tone makes another word (用人 yòngren / yòngrén; 20 such words, listed by Claude in `scripts/lib/recordings.ts`), the word counts as ambiguous. This relaxes "never play that recording" for spelling differences | Claude (building milestone 1); **to be confirmed by the user** |
+| 16 | One reading written two ways | 140 recorded HSK words differ between the HSK list and CC-CEDICT. Where they differ only by a neutral tone (小心 xiǎoxin / xiǎoxīn) it is one reading and both get the recording; where full tones differ (高涨), or the neutral tone makes another word (用人 yòngren / yòngrén; 20 such words, listed by Claude in `scripts/lib/recordings.ts`), the word counts as ambiguous. This relaxes "never play that recording" for spelling differences | user (2026-12-25; proposed by Claude while building milestone 1) |
 | 17 | A recording that won't load, before the device voice exists | Autoplay is silent; after a tap the status line says "Couldn't play the word. Tap the speaker to try again." Milestone 2 replaces it with the device voice | Claude (building milestone 1) |
 | 18 | A slow recording, before the device voice exists | It plays when it arrives, if the word is still on its result screen; the 1.5 s limit comes with milestone 2, and must cover waiting for the device to allow sound (`ready` in `speaker.ts`), or a tap could show the playing icon forever | Claude (building milestone 1) |
 
