@@ -1,4 +1,4 @@
-import { test, expect, expectToday, openDeck } from "./fixtures.ts";
+import { test, expect, addHskDeck, expectToday, openDeck } from "./fixtures.ts";
 import { writeCharacter } from "./strokes.ts";
 
 // The app's real viewports: phone, iPad (portrait) and desktop. Each run saves screenshots of
@@ -53,15 +53,15 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await page.setViewportSize(viewport);
     await page.goto("/");
     await expect(page.getByRole("button", { name: "Start HSK 1" })).toBeVisible();
+    await expect(page.locator(".cover-glyph svg")).toHaveCount(7);
     await page.screenshot({ path: `test-results/screenshots/home-first-run-${name}.png` });
 
     await page.getByRole("button", { name: "Start HSK 1" }).click();
-    const add = page.getByRole("region", { name: "Add an HSK deck" });
-    await add.getByLabel("Script").selectOption({ label: "Traditional" });
-    await add.getByRole("button", { name: "Add" }).click();
-    await add.getByLabel("Level").selectOption({ label: "HSK 2" });
-    await add.getByLabel("Script").selectOption({ label: "Simplified" });
-    await add.getByRole("button", { name: "Add" }).click();
+    await expect(page.getByRole("button", { name: "Start writing" })).toBeFocused();
+    await addHskDeck(page, "HSK 1", "Traditional");
+    await expect(page.getByRole("button", { name: "Options for HSK 1 · traditional" })).toBeFocused();
+    await addHskDeck(page, "HSK 2", "Simplified");
+    await expect(page.getByRole("button", { name: "Options for HSK 2 · simplified" })).toBeFocused();
     // Wait until HSK 2 is added: Playwright's retries on a disabled button scroll it to the top of
     // the page, which pushes Start writing off screen.
     await openDeck(page, "HSK 1 · traditional");
@@ -69,6 +69,7 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await expect(turnOff).toBeEnabled();
     await turnOff.click();
     await expect(page.getByRole("list", { name: "Turned-off decks" })).toContainText("HSK 1 · traditional");
+    await page.evaluate(() => window.scrollTo(0, 0));
     await expect(page.getByRole("button", { name: "Start writing" })).toBeInViewport();
     // Nothing wider than the screen.
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

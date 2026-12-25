@@ -1,8 +1,8 @@
-import { test, expect, expectToday, openDeck, type Db } from "./fixtures.ts";
-import type { Page } from "@playwright/test";
+import { test, expect, addHskDeck, expectToday, openDeck, type Db } from "./fixtures.ts";
+import type { Locator, Page } from "@playwright/test";
 import { drawStroke, medians, WRONG_STROKE, writeCharacter } from "./strokes.ts";
 
-// The navy front end (spec #83): tabs, home's next word and deck rows, hints in words, and the end
+// The navy front end (spec #83): tabs, home's next word and deck covers, hints in words, and the end
 // of a session.
 
 const SHOTS = "test-results/screenshots";
@@ -95,7 +95,7 @@ test("home shows the next new word as text when its strokes can't be loaded", as
   consoleErrors.length = 0; // the browser logs the deliberate 503
 });
 
-test("a deck's row studies it, by keyboard too, and does nothing when nothing is due", async ({
+test("a deck's cover studies it, by keyboard too, and does nothing when nothing is due", async ({
   page,
   db,
 }) => {
@@ -103,7 +103,8 @@ test("a deck's row studies it, by keyboard too, and does nothing when nothing is
   for (const word of ["学生", "中国", "谢谢", "你好"]) await db.deleteCard(word);
   await page.goto("/");
   const row = page.getByRole("button", { name: "Study HSK 1 sample" });
-  await expect(row).toContainText("1 of 5 learned"); // deleteCard leaves the deck's links
+  // deleteCard leaves the deck's links
+  await expect(page.getByRole("list", { name: "Decks" })).toContainText("1 of 5 learned");
   await expect(row).toContainText("1 today");
   await row.focus();
   await page.keyboard.press("Enter");
@@ -128,6 +129,78 @@ test("a deck's options take focus when they open, and give it back on Escape", a
   await expect(page.getByLabel("Prompt for HSK 1 sample")).toHaveCount(0);
   await expect(options).toBeFocused();
 });
+
+const box = async (l: Locator) => (await l.boundingBox())!;
+
+test("a cover draws its deck's character, which no name reads out, and a failed one leaves the title", async ({
+  page,
+  db,
+  consoleErrors,
+}) => {
+  await db.seed();
+  await page.route("**/strokes/%E4%B9%A6.json", (route) => route.fulfill({ status: 503 })); // 书
+  await page.goto("/");
+  await addHskDeck(page, "HSK 1", "Simplified");
+  const cover = (name: string) => page.getByRole("button", { name, exact: true });
+  await expect(cover("Study HSK 1 sample 5 today").locator("svg")).toHaveCount(1);
+  await expect(cover("Study HSK 1 · simplified 10 today")).toBeVisible();
+  await expect(cover("Study HSK 1 · simplified 10 today").locator("svg")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add HSK 2" }).locator("svg.glyph")).toHaveCount(1);
+  consoleErrors.length = 0; // the browser logs the deliberate 503
+});
+
+test("on a phone two covers share a row, and options open under it across the page", async ({ page, db }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await db.seed();
+  await page.goto("/");
+  await addHskDeck(page, "HSK 1", "Simplified");
+  const covers = page.getByRole("list", { name: "Decks" }).getByRole("button", { name: /^Study/ });
+  await expect(covers).toHaveCount(2);
+  const [left, right] = [await box(covers.nth(0)), await box(covers.nth(1))];
+  expect(right.y).toBe(left.y);
+  expect(right.x).toBeGreaterThan(left.x + left.width);
+
+  await page
+    .getByRole("button", { name: /^Options for/ })
+    .first()
+    .click();
+  const panel = await box(page.locator(".deck-options"));
+  expect((await box(covers.nth(1))).y).toBe(left.y); // the right-hand deck stayed in its place
+  expect(panel.y).toBeGreaterThan(left.y + left.height);
+  expect(panel.x).toBe(left.x);
+  expect(panel.x + panel.width).toBeCloseTo(right.x + right.width, 0);
+});
+
+for (const [width, perRow] of [
+  [320, 2],
+  [820, 4],
+  [1280, 4],
+] as const) {
+  test(`home at ${width}px has ${perRow} decks in a row, nothing off the side and level names on one line`, async ({
+    page,
+    db,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await db.seed();
+    await page.goto("/");
+    await addHskDeck(page, "HSK 1", "Simplified");
+    await addHskDeck(page, "HSK 1", "Traditional");
+    const covers = page.getByRole("list", { name: "Decks" }).getByRole("button", { name: /^Study/ });
+    await expect(covers).toHaveCount(3);
+    const tops = await covers.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+    const first = await box(page.getByRole("button", { name: "New deck" }));
+    const y = [...tops, first.y].map(Math.round);
+    expect(y.filter((t) => t === y[0])).toHaveLength(perRow);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(over).toBeLessThanOrEqual(0);
+    // The longest level name stays on one line, inside its book.
+    const book = page.getByRole("button", { name: "Add HSK 7–9" });
+    const [cover, name] = [await box(book), await box(book.locator("strong"))];
+    expect(name.height).toBeLessThan(30);
+    const nameWidth = await book.locator("strong").evaluate((e) => e.scrollWidth);
+    expect(name.x + nameWidth).toBeLessThanOrEqual(cover.x + cover.width);
+  });
+}
 
 /** Open a session at phone size on the sample deck, without the words given. */
 async function startSession(page: Page, db: Db, without: string[] = []) {

@@ -114,6 +114,12 @@ export async function goHome(page: Page) {
   await page.getByRole("button", { name: "Learn", exact: true }).click();
 }
 
+/** Take a level's book off home's shelf: its deck is added. */
+export async function addHskDeck(page: Page, level: string, script: "Simplified" | "Traditional") {
+  await page.getByRole("group", { name: "Script" }).getByRole("button", { name: script }).click();
+  await page.getByRole("button", { name: `Add ${level}`, exact: true }).click();
+}
+
 /** Open a deck's options on home: its prompt, Edit and Turn off. */
 export async function openDeck(page: Page, name: string) {
   await page.getByRole("button", { name: `Options for ${name}` }).click();

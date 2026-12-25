@@ -1,4 +1,4 @@
-import { test, expect, expectToday, goHome, openDeck } from "./fixtures.ts";
+import { test, expect, addHskDeck, expectToday, goHome, openDeck } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { drawStroke, medians, WRONG_STROKE, writeCharacter } from "./strokes.ts";
 
@@ -208,6 +208,28 @@ for (const scheme of ["light", "dark"] as const) {
         );
         await expect(page.getByRole("button", { name: "Reload" })).toBeVisible();
         await shoot(page, "home-outdated");
+      });
+
+      test("bookshelf: HSK and own decks, options open, decks turned off, all done", async ({ page, db }) => {
+        await db.seed({ reviews: true });
+        for (const word of ["老师", "学生", "中国", "谢谢", "你好"]) await db.deleteCard(word);
+        await page.goto("/");
+        await expect(page.getByRole("heading", { name: "All done for today" })).toBeVisible();
+        await shoot(page, "home-all-done");
+        await addHskDeck(page, "HSK 1", "Simplified");
+        await expect(page.getByRole("button", { name: "Options for HSK 1 · simplified" })).toBeFocused();
+        await addHskDeck(page, "HSK 2", "Traditional");
+        await expect(page.getByRole("button", { name: "Options for HSK 2 · traditional" })).toBeFocused();
+        await openDeck(page, "HSK 2 · traditional");
+        await openHome(page, "Turn off HSK 2 · traditional");
+        await expect(page.getByRole("button", { name: "Turn on HSK 2 · traditional" })).toBeFocused();
+        await makeDeck(page, "Food", "茶\n水");
+        await openDeck(page, "Food");
+        await openHome(page, "Turn off Food");
+        await expect(page.getByRole("button", { name: "Turn on Food" })).toBeFocused();
+        await openDeck(page, "HSK 1 · simplified");
+        await expect(page.locator(".cover-glyph svg")).toHaveCount(9); // 1 on (the sample deck has no words left), 2 off, 6 on the shelf
+        await shoot(page, "home-bookshelf", { tab: true });
       });
 
       test("weak: empty, loading, normal, error, practice", async ({ page, db }) => {

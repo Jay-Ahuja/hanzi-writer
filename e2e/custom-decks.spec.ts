@@ -74,7 +74,7 @@ test("pasting words fills pinyin and English, asks for a reading, rejects with r
 
   await expect(page.getByRole("heading", { level: 1, name: "Hanzi Writer" })).toBeFocused();
   await expect(page.getByRole("status")).toHaveText("Saved Food: 3 new words.");
-  await expect(deckRow(page, "Food")).toContainText("0 of 3 learned3 today");
+  await expect(deckRow(page, "Food")).toContainText("3 today0 of 3 learned");
   const cards = (await db.dump()).cards.map((c) => [c.key, c.english, c.contextNote]);
   expect(cards.sort()).toEqual(
     [
@@ -230,7 +230,7 @@ test("a word already in another deck is linked with its progress, not duplicated
   const laoshi = (await db.dump()).cards.filter((c) => c.hanzi === "老师");
   expect(laoshi).toEqual([before]);
   // Due in both decks, counted once at the top.
-  await expect(deckRow(page, "Review")).toContainText("1 of 2 learned2 today");
+  await expect(deckRow(page, "Review")).toContainText("2 today1 of 2 learned");
   await expect(deckRow(page, "HSK 1 sample")).toContainText("5 today");
   await expectToday(page, 5, 1);
 });
@@ -309,7 +309,7 @@ test("a custom deck's settings and words can be edited (Flow 4)", async ({ page,
   expect((await db.dump()).cards.map((c) => c.hanzi).sort()).toEqual(["了", "水", "老师"].sort());
 
   await page.getByRole("button", { name: "Back" }).click();
-  await expect(deckRow(page, "Drinks")).toContainText("0 of 3 learned3 today");
+  await expect(deckRow(page, "Drinks")).toContainText("3 today0 of 3 learned");
   await expect(page.getByRole("button", { name: "Options for Drinks" })).toBeFocused();
 });
 
