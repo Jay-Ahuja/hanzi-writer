@@ -9,5 +9,6 @@ docs/reference
 public/strokes
 public/data/*.json
 public/data/cedict
+public/data/audio
 .data-cache
 src/db/fixtures

@@ -14,7 +14,8 @@ const REFERENCE = /(?:[^\s|[\]():,]+\|)?([^\s|[\]():,]*\p{Script=Han}[^\s|[\]():
 // "erhua variant of 一點|一点[yi1 dian3]": the whole sense points at another reading.
 const ERHUA = /^erhua (?:variant|form) of (?:[^\s|[]+\|)?([^\s|[]+)\[([^\]]+)\]$/;
 
-interface Entry {
+/** One CC-CEDICT line: traditional, simplified, numbered pinyin ("lao3 shi1") and senses. */
+export interface Entry {
   t: string;
   s: string;
   numbered: string;
@@ -40,6 +41,19 @@ function englishOf(entry: Entry, byKey: ReadonlyMap<string, Entry>, resolve = tr
   return joinMeanings(senses, [entry.s, entry.t]);
 }
 
+/** Every entry of the CC-CEDICT file, comments and unreadable lines left out. */
+export function parseCedict(lines: readonly string[]): Entry[] {
+  const entries: Entry[] = [];
+  for (const line of lines) {
+    if (line.startsWith("#")) continue;
+    const m = LINE.exec(line);
+    if (!m) continue;
+    const [, t, s, numbered, senses] = m;
+    entries.push({ t, s, numbered, senses: senses.split("/") });
+  }
+  return entries;
+}
+
 /**
  * Every usable reading, filed under the shard of its simplified first character and, when that
  * differs, of its traditional one too. Left out: comments, words that aren't pure hanzi or are
@@ -50,14 +64,7 @@ export function buildDictionary(
   lines: readonly string[],
   hasStrokes: (char: string) => boolean,
 ): DictionaryRow[][] {
-  const entries: Entry[] = [];
-  for (const line of lines) {
-    if (line.startsWith("#")) continue;
-    const m = LINE.exec(line);
-    if (!m) continue;
-    const [, t, s, numbered, senses] = m;
-    entries.push({ t, s, numbered, senses: senses.split("/") });
-  }
+  const entries = parseCedict(lines);
   const byKey = new Map<string, Entry>();
   for (const e of entries) if (!byKey.has(entryKey(e.s, e.numbered))) byKey.set(entryKey(e.s, e.numbered), e);
 
