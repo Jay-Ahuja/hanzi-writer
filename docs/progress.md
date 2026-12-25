@@ -52,4 +52,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-25, branch `feat/bookshelf-learn`: format, lint, typecheck and unit tests (438/438) passed with no warnings; e2e run twice through: 380 passed, 2 skipped (191 tests; the skipped one needs the real host). The new look and the bookshelf are not tried on a real iPad or iPhone.
+2026-12-25, branch `feat/bookshelf-learn`: format, lint, typecheck and unit tests (438/438) passed with no warnings; e2e run twice through: 384 passed, 2 skipped (193 tests; the skipped one needs the real host). The new look and the bookshelf are not tried on a real iPad or iPhone.

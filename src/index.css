@@ -380,7 +380,8 @@ button.row-button,
   color: var(--muted);
 }
 
-.app > .notice {
+.app > .notice,
+.errors {
   margin-top: 0.75rem;
 }
 

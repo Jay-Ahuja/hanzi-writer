@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Icon } from "../../components/Icon.tsx";
 import type { Script } from "../../db/db.ts";
 import { HSK_LEVELS, hskDeckId, hskLevelName, hskWordCount } from "../../domain/hsk.ts";
@@ -18,6 +17,7 @@ export function HskLibrary({
   script,
   deckIds,
   busy,
+  adding,
   onScript,
   onAdd,
 }: {
@@ -26,11 +26,11 @@ export function HskLibrary({
   /** Every deck there is, turned off or on. */
   deckIds: ReadonlySet<string>;
   busy: boolean;
+  /** The id of the deck being added, if one is. */
+  adding: string | null;
   onScript(script: Script): void;
   onAdd(level: number): void;
 }) {
-  /** The book pressed last; it is being added while `busy`. */
-  const [pressed, setPressed] = useState<string | null>(null);
   const levels = HSK_LEVELS.filter((level) => !deckIds.has(hskDeckId(level, script)));
   return (
     <section className="library" aria-label={title}>
@@ -63,14 +63,10 @@ export function HskLibrary({
                   className="book"
                   aria-label={`Add ${hskLevelName(level)}`}
                   aria-disabled={busy}
-                  onClick={() => {
-                    if (busy) return;
-                    setPressed(id);
-                    onAdd(level);
-                  }}
+                  onClick={() => onAdd(level)}
                 >
                   <HskCover level={level} script={script}>
-                    {busy && pressed === id ? (
+                    {adding === id ? (
                       <span className="cover-badge">Adding…</span>
                     ) : (
                       <span className="cover-add">

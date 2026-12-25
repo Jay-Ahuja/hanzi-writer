@@ -275,7 +275,38 @@ test("a double tap on Start HSK 1 loads the word list once and makes one deck", 
   await page.goto("/");
   await page.getByRole("button", { name: "Start HSK 1" }).dblclick();
   await expect(decks(page).getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Start writing" })).toBeFocused();
   expect(fetched).toHaveLength(1);
+});
+
+test("a double tap on Turn off or Turn on keeps the keyboard's place", async ({ page, db }) => {
+  await db.seed();
+  await page.goto("/");
+  await openDeck(page, "HSK 1 sample");
+  await page.getByRole("button", { name: "Turn off HSK 1 sample" }).dblclick();
+  const turnOn = page.getByRole("button", { name: "Turn on HSK 1 sample" });
+  await expect(turnOn).toBeFocused();
+  await turnOn.dblclick();
+  await expect(page.getByRole("button", { name: "Options for HSK 1 sample" })).toBeFocused();
+});
+
+test("after a failed add, only the book being added says Adding", async ({ page, consoleErrors }) => {
+  await page.route("**/data/hsk-2.json", (route) => route.fulfill({ status: 500, body: "down" }));
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route("**/data/hsk-1.json", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Add HSK 2" }).click();
+  await expect(page.getByRole("alert")).toContainText("Couldn't add HSK 2.");
+  await page.getByRole("button", { name: "Start HSK 1" }).click();
+  await expect(page.getByRole("button", { name: "Add HSK 1", exact: true })).toContainText("Adding…");
+  await expect(page.getByRole("button", { name: "Add HSK 2" })).not.toContainText("Adding…");
+  answer();
+  await expect(decks(page)).toContainText("HSK 1 · simplified");
+  consoleErrors.length = 0; // the browser logs the deliberate 500
 });
 
 test("a turned-off HSK deck is not on the shelf, and turning it on doesn't download its word list again", async ({

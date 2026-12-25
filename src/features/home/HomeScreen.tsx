@@ -42,7 +42,7 @@ interface HomeProps {
 /** Study one deck or all, turn decks on and off, pick each deck's prompt, add HSK and custom decks. */
 export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, onSettings }: HomeProps) {
   const home = useHome(db);
-  const { summary, stats, exportReminder, loadError, actionError, busy, acted } = home;
+  const { summary, stats, exportReminder, loadError, actionError, busy, adding, acted } = home;
   const [installed] = useState(isInstalled);
   /** The script of the HSK levels on the shelf; kept while the learner adds decks. */
   const [script, setScript] = useState<Script>("simplified");
@@ -63,11 +63,11 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
     )?.focus();
   }, [summary]);
 
-  // The button that failed may be far down the page.
-  const errorRef = useRef<HTMLParagraphElement>(null);
+  // The button pressed may be far down the page from the message.
+  const errorsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (actionError) errorRef.current?.scrollIntoView({ block: "center" });
-  }, [actionError]);
+    if (actionError || loadError) errorsRef.current?.scrollIntoView({ block: "center" });
+  }, [actionError, loadError]);
 
   // Every view keeps the status line second in <main>, so it is one live region from the first
   // render: the notice arrives as a change once decks load and is announced.
@@ -78,6 +78,8 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
   );
 
   async function act(action: Promise<boolean>, focusKey: string) {
+    // A second tap while an action runs does nothing: the first one's focus target stays.
+    if (busy !== null) return;
     focusNext.current = focusKey;
     if (!(await action)) focusNext.current = null;
   }
@@ -186,17 +188,21 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
         </Hero>
       )}
       {status}
-      {actionError && (
-        <p role="alert" className="notice notice-error" ref={errorRef}>
-          {actionError}
-        </p>
-      )}
-      {loadError && (
-        <div className="study-row">
-          <p role="alert" className="notice notice-error">
-            Couldn't refresh your decks: {loadError}
-          </p>
-          {retry}
+      {(actionError || loadError) && (
+        <div className="errors" ref={errorsRef}>
+          {actionError && (
+            <p role="alert" className="notice notice-error">
+              {actionError}
+            </p>
+          )}
+          {loadError && (
+            <div className="study-row">
+              <p role="alert" className="notice notice-error">
+                Couldn't refresh your decks: {loadError}
+              </p>
+              {retry}
+            </div>
+          )}
         </div>
       )}
 
@@ -280,6 +286,7 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
         script={script}
         deckIds={new Set(summary.decks.map((d) => d.id))}
         busy={busy !== null}
+        adding={adding}
         onScript={setScript}
         onAdd={(level) =>
           void act(
