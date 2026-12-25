@@ -6,7 +6,7 @@ Rewritten by /handoff and updated by /build. Keep it short.
 
 All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27), and freehand writing (AC28–AC32), live.
 
-- **Freehand writing (new default):** write the whole character on a blank grid in any stroke order, then **Check**. Erase last, Clear, Reveal; a refusal keeps the ink and counts a mistake, and **I wrote it right** takes it back. In Study and practice. **Settings → Writing** switches back to stroke by stroke. New words are still watched and traced first. Check looks at every stroke: one missing, too many or far out of place is refused (spec #86; on branch `fix/freehand-accuracy`, not merged). Recognition runs in the browser, offline (`src/domain/recognition.ts`, spec #78–#81).
+- **Freehand writing (new default):** write the whole character on a blank grid in any stroke order, then **Check**. Erase last, Clear, Reveal; a refusal keeps the ink and counts a mistake, and **I wrote it right** takes it back. In Study and practice. **Settings → Writing** switches back to stroke by stroke. New words are still watched and traced first. Check looks at every stroke: one missing, too many or clearly out of place is refused (spec #86; on branch `fix/freehand-accuracy`, not merged). Recognition runs in the browser, offline (`src/domain/recognition.ts`, spec #78–#81).
 - **Stroke by stroke and results:** stroke-by-stroke quiz with mistakes, auto hint after 3, Hint and Reveal; new words go through watch → trace → write from memory. Result screen with tone colours, replay, breakdown, grade override, one-level Undo; Again cards return in the session.
 - **Decks:** HSK 3.0 decks (1–6, 7–9, either script, from `npm run data:build`), custom decks from pasted words with CC-CEDICT auto-fill, linking of shared words, editing and deleting. 04:00 study day, reviews before new words, per-deck new-per-day.
 - **Prompts:** English (with a context note for every HSK word, written in Claude chats via `npm run data:notes`) and/or pinyin; English and note editable on the result screen and a deck's word list.
@@ -53,4 +53,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-25, branch `fix/freehand-accuracy`: format, lint, typecheck and unit tests (437/437) passed with no warnings; e2e run twice, 358 passed and 2 skipped (one test, which needs the real host). Freehand was also measured on 21,990 cases from real handwriting (spec #86). Neither the stricter check nor the new look is tried on a real iPad or iPhone.
+2026-12-25, branch `fix/freehand-accuracy`: format, lint, typecheck and unit tests (445/445) passed with no warnings; e2e run twice, 358 passed and 2 skipped (one test, which needs the real host). Freehand was also measured on 32,544 cases from real handwriting (spec #86). Neither the stricter check nor the new look is tried on a real iPad or iPhone.

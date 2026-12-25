@@ -420,7 +420,7 @@ test("a palm on the grid doesn't draw: the pen takes over from it, and touches a
 test("strictness decides how close freehand writing must be", async ({ page, db }) => {
   // 老, narrow and leaning hard: readable, but far from the model. Its error (`Recognizer.measure`) is
   // 1.05, between what Strict (0.95) and Lenient (1.12) accept.
-  const LEAN = 2;
+  const LEAN = 1.9;
   const leaning = medians("老").map((s) =>
     s.map(([x, y]) => [x * 0.6 + (450 - y) * LEAN * 0.4 + 200, y] as [number, number]),
   );

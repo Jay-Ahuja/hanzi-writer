@@ -9,7 +9,7 @@ export interface Tolerance {
   maxError: number;
   /** The error may be at most this many times that of what else it could be (`Measure.bestOther`). */
   margin: number;
-  /** Refuse any other number of strokes than the character's, even strokes joined or drawn in two pieces. */
+  /** Refuse fewer strokes than the character has, even if two were only joined. More are always refused. */
   exactStrokes: boolean;
 }
 
@@ -33,10 +33,11 @@ export interface Recognizer {
 // How it works (spec decision #86). The character asked for is known, so the ink is checked against it
 // stroke by stroke, not only compared with other characters:
 // 1. every stroke drawn is paired with one stroke of the character, in whatever order they were drawn.
-//    A stroke too many has no partner. With too few, either some were joined or some are missing:
-//    neighbouring strokes of the character are joined up the same way, and that must fit better than
-//    leaving strokes out;
-// 2. the ink is moved, scaled and slanted onto the character, going by the pairs that fit;
+//    A stroke too many has no partner, so it is refused. With too few, either some were joined or some
+//    are missing: neighbouring strokes of the character are joined up the same way, and that must fit
+//    better than leaving strokes out;
+// 2. the ink is moved, scaled and slanted onto the character, going by the pairs that fit. Having to go
+//    far for that is a mistake too: a character on its side is not written right;
 // 3. each stroke is judged on its place, its shape, and its place next to the strokes around it. What
 //    counts as far off depends on how steady the rest of the character is;
 // 4. the characters most like the ink go through the same: none of them may fit clearly better (未 / 末).
@@ -47,13 +48,9 @@ const POINTS = 16;
 const BAND = 2;
 /** Rounds of pairing strokes and moving the ink; early ones trust badly fitting pairs more. */
 const TRUST = [0.064, 0.032, 0.016, 0.008, 0.004];
-/** Drawing a stroke from its end costs this much when pairing. The error itself ignores direction. */
-const BACKWARDS = 0.01;
-/** How much scaling and slanting the ink are held back, so that a stroke or two can't be bent to fit. */
+/** How much scaling and slanting the ink are held back. Without it a straight line (一) has no single best move. */
 const KEEP_SCALE = 0.004;
 const KEEP_UPRIGHT = 0.01;
-/** Pieces of a stroke, if the pen was lifted on the way: from one's end to the next one's start. */
-const LIFT = 0.06;
 /** Strokes about this far apart or less are next to each other. */
 const NEXT_TO = 0.12;
 /** How many other characters to compare with. */
@@ -75,6 +72,8 @@ const ALONE = 0.52;
 const ALONE_UNSTEADY = 2.2;
 /** The average error of all strokes. */
 const AVERAGE = 0.185;
+/** How far the whole ink is turned, slanted or mirrored: degrees, on average along its strokes. */
+const TURNED = 18;
 /** How much the worst stroke counts over the others: 1 adds them all up, a large number takes only the worst. */
 const WORST = 3.2;
 
@@ -107,23 +106,22 @@ export function createRecognizer(): Recognizer {
 
   const strokesOf = (t: Template) => (t.strokes ??= t.ink.map(sample));
 
-  function errorAs(template: Template, ink: Ink): number {
-    const count = template.ink.length;
-    const drawn = (ink.length > count ? mend(ink, count) : ink)?.map(sample);
-    if (!drawn) return Infinity;
-    return errorOf(align(drawn, drawn.length < count ? joinUp(drawn, template.ink) : strokesOf(template)));
-  }
+  /** The template has at least as many strokes as were drawn. */
+  const errorAs = (template: Template, drawn: Stroke[]) =>
+    errorOf(
+      align(drawn, drawn.length < template.ink.length ? joinUp(drawn, template.ink) : strokesOf(template)),
+    );
 
   /** With fewer strokes than the character: the error if none are joined and the rest were left out. */
-  const errorIfMissing = (template: Template, ink: Ink) =>
-    ink.length < template.ink.length ? errorOf(align(ink.map(sample), strokesOf(template))) : Infinity;
+  const errorIfMissing = (template: Template, drawn: Stroke[]) =>
+    drawn.length < template.ink.length ? errorOf(align(drawn, strokesOf(template))) : Infinity;
 
   function measure(raw: Ink, char: string): Measure {
     const target = templates.get(char);
     if (!target) throw new Error(`The recognizer doesn't know ${char}`);
-    const drawn = raw.filter((s) => s.length > 0);
-    if (drawn.length === 0) return { error: Infinity, bestOther: Infinity };
-    const ink = toUnitSize(drawn);
+    const ink = toUnitSize(raw.filter((s) => s.length > 0));
+    if (ink.length === 0 || ink.length > target.ink.length) return { error: Infinity, bestOther: Infinity };
+    const drawn = ink.map(sample);
     const map = directionMap(ink);
     const counts = [drawn.length, target.ink.length];
     const rivals = [...templates.values()]
@@ -132,8 +130,8 @@ export function createRecognizer(): Recognizer {
       .sort((a, b) => b.likeness - a.likeness)
       .slice(0, RIVALS);
     return {
-      error: errorAs(target, ink),
-      bestOther: Math.min(errorIfMissing(target, ink), ...rivals.map(({ t }) => errorAs(t, ink))),
+      error: errorAs(target, drawn),
+      bestOther: Math.min(errorIfMissing(target, drawn), ...rivals.map(({ t }) => errorAs(t, drawn))),
     };
   }
 
@@ -268,17 +266,16 @@ function withMiddle(at: Float64Array, length: number): Stroke {
 }
 
 /** Average squared distance between two strokes put on top of each other, matched elastically. */
-function shapeGap(a: Stroke, b: Stroke, backwards: boolean): number {
+function shapeGap(a: Stroke, b: Stroke): number {
   const dx = a.x - b.x;
   const dy = a.y - b.y;
   let previous = new Float64Array(POINTS).fill(Infinity);
   let current = new Float64Array(POINTS);
   for (let i = 0; i < POINTS; i++) {
     current.fill(Infinity);
-    const from = 2 * (backwards ? POINTS - 1 - i : i);
     for (let j = Math.max(0, i - BAND); j <= Math.min(POINTS - 1, i + BAND); j++) {
-      const x = a.at[from] - b.at[2 * j] - dx;
-      const y = a.at[from + 1] - b.at[2 * j + 1] - dy;
+      const x = a.at[2 * i] - b.at[2 * j] - dx;
+      const y = a.at[2 * i + 1] - b.at[2 * j + 1] - dy;
       const reached =
         i === 0 && j === 0
           ? 0
@@ -297,6 +294,13 @@ function shapeGap(a: Stroke, b: Stroke, backwards: boolean): number {
  * than shapeGap but far quicker, and pairing strokes takes thousands of these.
  */
 function pairCost(drawn: Stroke, stroke: Stroke): number {
+  const { forwards, backwards } = pointGaps(drawn, stroke);
+  const place = (drawn.x - stroke.x) ** 2 + (drawn.y - stroke.y) ** 2;
+  return place / 2 + Math.min(forwards, backwards);
+}
+
+/** The average squared distance point by point, put on top of each other: from the same end, or the other. */
+function pointGaps(drawn: Stroke, stroke: Stroke): { forwards: number; backwards: number } {
   const dx = drawn.x - stroke.x;
   const dy = drawn.y - stroke.y;
   let forwards = 0;
@@ -308,7 +312,19 @@ function pairCost(drawn: Stroke, stroke: Stroke): number {
     forwards += (drawn.at[k] - x) ** 2 + (drawn.at[k + 1] - y) ** 2;
     backwards += (drawn.at[last] - x) ** 2 + (drawn.at[last + 1] - y) ** 2;
   }
-  return (dx * dx + dy * dy) / 2 + Math.min(forwards / POINTS, backwards / POINTS + BACKWARDS);
+  return { forwards: forwards / POINTS, backwards: backwards / POINTS };
+}
+
+/** The character's stroke, from its other end if that is how it was drawn. */
+function drawnWay(stroke: Stroke, drawn: Stroke): Stroke {
+  const { forwards, backwards } = pointGaps(drawn, stroke);
+  if (forwards <= backwards) return stroke;
+  const at = new Float64Array(2 * POINTS);
+  for (let k = 0; k < 2 * POINTS; k += 2) {
+    at[k] = stroke.at[2 * POINTS - 2 - k];
+    at[k + 1] = stroke.at[2 * POINTS - 1 - k];
+  }
+  return { ...stroke, at };
 }
 
 /**
@@ -366,9 +382,14 @@ function assign(cost: number[][]): number[] {
 type Move = [a: number, b: number, c: number, d: number, e: number, f: number];
 
 interface Aligned {
-  /** The strokes drawn, moved onto the character, and the character's stroke each is paired with. */
+  /**
+   * The strokes drawn, moved onto the character, and the character's stroke each is paired with, from the
+   * end it was drawn from.
+   */
   drawn: Stroke[];
   target: Stroke[];
+  /** How many degrees the move turned the ink (`turnedBy`). */
+  turned: number;
   /** The strokes drawn, moved onto the character going by all of them but stroke i. */
   without(i: number): Stroke[];
 }
@@ -384,18 +405,39 @@ function align(ink: Stroke[], character: Stroke[]): Aligned {
     const pairs = assign(cost);
     // A pair that fits badly hardly counts, or a stroke in the wrong place would drag the rest along.
     weights = pairs.map((k, i) => Math.sqrt(character[k].length) / (1 + cost[i][k] / trust) ** 2);
-    target = pairs.map((k) => character[k]);
+    target = pairs.map((k, i) => drawnWay(character[k], drawn[i]));
     move = bestMove(ink, target, weights);
     drawn = ink.map((s) => moved(s, move));
   }
   return {
     drawn,
     target,
+    turned: turnedBy(move, ink),
     without(i) {
       const others = bestMove(ink, target, weights.with(i, 0));
       return ink.map((s) => moved(s, others));
     },
   };
+}
+
+/**
+ * How many degrees the move turns the strokes, on average along them. Narrow or flat writing hardly turns;
+ * in a mirrored character whole lines turn round.
+ */
+function turnedBy([a, b, , d, e]: Move, strokes: Stroke[]): number {
+  let turned = 0;
+  let length = 0;
+  for (const { at } of strokes) {
+    for (let k = 2; k < 2 * POINTS; k += 2) {
+      const x = at[k] - at[k - 2];
+      const y = at[k + 1] - at[k - 1];
+      const [X, Y] = [a * x + b * y, d * x + e * y];
+      const piece = Math.hypot(x, y);
+      turned += piece * Math.abs(Math.atan2(x * Y - y * X, x * X + y * Y));
+      length += piece;
+    }
+  }
+  return length ? ((turned / length) * 180) / Math.PI : 0;
 }
 
 function moved(s: Stroke, [a, b, c, d, e, f]: Move): Stroke {
@@ -441,21 +483,6 @@ function bestMove(from: Stroke[], to: Stroke[], weights: number[]): Move {
   return [a, b, tx - a * fx - b * fy, d, e, ty - d * fx - e * fy];
 }
 
-/** Ink with more strokes than the character, with pieces of one stroke put together; null if that isn't enough. */
-function mend(ink: Ink, count: number): Ink | null {
-  const strokes = [...ink];
-  while (strokes.length > count) {
-    const gaps = strokes.slice(1).map(([start], i) => {
-      const end = strokes[i][strokes[i].length - 1];
-      return Math.hypot(start[0] - end[0], start[1] - end[1]);
-    });
-    const k = gaps.indexOf(Math.min(...gaps));
-    if (gaps[k] > LIFT) return null;
-    strokes.splice(k, 2, [...strokes[k], ...strokes[k + 1]]);
-  }
-  return strokes;
-}
-
 /** The character in as many strokes as were drawn: neighbours joined, wherever that fits the ink best. */
 function joinUp(drawn: Stroke[], character: Ink): Stroke[] {
   let ink = character;
@@ -477,13 +504,12 @@ function joinUp(drawn: Stroke[], character: Ink): Stroke[] {
 }
 
 /** One number for how wrong the strokes are, mostly the worst one's. */
-function errorOf({ drawn, target, without }: Aligned): number {
+function errorOf({ drawn, target, turned, without }: Aligned): number {
   const n = drawn.length;
-  const backwards = drawn.map((d, i) => shapeGap(d, target[i], true) < shapeGap(d, target[i], false));
   const placeOf = (d: Stroke, i: number) => Math.hypot(d.x - target[i].x, d.y - target[i].y);
-  const shapeOf = (d: Stroke, i: number) => Math.sqrt(shapeGap(d, target[i], backwards[i]));
+  const shapeOf = (d: Stroke, i: number) => Math.sqrt(shapeGap(d, target[i]));
   const offBy = (d: Stroke, i: number) => Math.hypot(placeOf(d, i), shapeOf(d, i));
-  const beside = besideNeighbours(drawn, target, backwards);
+  const beside = besideNeighbours(drawn, target);
   const offs = drawn.map(offBy);
   const total = sum(offs);
   const strokes = drawn.map((d, i) => {
@@ -501,11 +527,12 @@ function errorOf({ drawn, target, without }: Aligned): number {
     const others = without(i).map(offBy);
     return others[i] / (ALONE + (ALONE_UNSTEADY * (sum(others) - others[i])) / (n - 1));
   });
-  return Math.hypot(
+  const error = Math.hypot(
     sum(strokes.map((e) => e ** WORST)) ** (1 / WORST),
     Math.max(...alone),
     total / n / AVERAGE,
   );
+  return Math.max(error, turned / TURNED);
 }
 
 function sum(values: number[]): number {
@@ -517,13 +544,13 @@ function sum(values: number[]): number {
  * the character. A part written higher or wider as a whole moves together, so this stays small; a
  * line that should touch or cross another and doesn't is caught.
  */
-function besideNeighbours(drawn: Stroke[], target: Stroke[], backwards: boolean[]): number[] {
+function besideNeighbours(drawn: Stroke[], target: Stroke[]): number[] {
   const worst = drawn.map(() => 0);
   /** How far point k of the character's stroke i is from where it was drawn. */
-  const off = (i: number, k: number) => {
-    const from = 2 * (backwards[i] ? POINTS - 1 - k : k);
-    return [drawn[i].at[from] - target[i].at[2 * k], drawn[i].at[from + 1] - target[i].at[2 * k + 1]];
-  };
+  const off = (i: number, k: number) => [
+    drawn[i].at[2 * k] - target[i].at[2 * k],
+    drawn[i].at[2 * k + 1] - target[i].at[2 * k + 1],
+  ];
   for (let i = 0; i < target.length; i++) {
     for (let j = i + 1; j < target.length; j++) {
       const a = target[i].at;
