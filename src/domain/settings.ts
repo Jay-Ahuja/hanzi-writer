@@ -21,13 +21,13 @@ export function leniencyFor(strictness: Strictness): number {
 
 /**
  * How close freehand ink must come to the character (`Recognizer.matches`). Tuned on real
- * handwriting (spec decision #80).
+ * handwriting (spec decision #86).
  */
 export function toleranceFor(strictness: Strictness): Tolerance {
   return {
-    strict: { margin: 1, maxCost: 0.62, maxGapRatio: 2 },
-    normal: { margin: 1.1, maxCost: 0.65, maxGapRatio: 2.5 },
-    lenient: { margin: 1.2, maxCost: 0.66, maxGapRatio: 3 },
+    strict: { maxError: 0.95, margin: 0.95, exactStrokes: true },
+    normal: { maxError: 1, margin: 0.95, exactStrokes: false },
+    lenient: { maxError: 1.12, margin: 1, exactStrokes: false },
   }[strictness];
 }
 
