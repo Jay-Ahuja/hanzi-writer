@@ -1,6 +1,6 @@
 # Hanzi Writer
 
-A personal, offline-first web app for practising handwritten Chinese. You write each word stroke by stroke with a finger or Apple Pencil, every stroke is checked against the real character as you draw, and FSRS schedules the next review. Everything stays on your device.
+A personal, offline-first web app for practising handwritten Chinese. You write each character freehand with a finger or Apple Pencil, as on paper, and the app recognises it (or, as a setting, checks every stroke as you draw); FSRS schedules the next review. Everything stays on your device.
 
 The full spec is in [docs/specs/01-handwriting-srs.md](docs/specs/01-handwriting-srs.md).
 
