@@ -5,7 +5,7 @@ Written by /interview. /build, /parallel-plan and the reviewer read it. If somet
 
 ## Summary
 
-A personal, offline-first web app (PWA) for practising handwritten Chinese with a finger or Apple Pencil. Each **card** is a word: the **prompt** shows English (with a short **context note**) and/or pinyin, the learner writes the word character by character, and every **stroke** is checked against the known target as it is drawn (Skritter-style). The app proposes a **grade** from mistakes and hints, the learner can override it, and FSRS schedules the next review. Built for one learner (the owner), for daily study on iPad and phone.
+A personal, offline-first web app (PWA) for practising handwritten Chinese with a finger or Apple Pencil. Each **card** is a word: the **prompt** shows English (with a short **context note**) and/or pinyin, the learner writes the word character by character. By default each character is written freehand, as on paper, and recognised when the learner taps **Check**; a setting brings back the first design, where every **stroke** is checked against the known target as it is drawn (Skritter-style, #78). The app proposes a **grade** from mistakes and hints, the learner can override it, and FSRS schedules the next review. Built for one learner (the owner), for daily study on iPad and phone.
 
 ## Goals and success signal
 
@@ -19,6 +19,7 @@ A personal, offline-first web app (PWA) for practising handwritten Chinese with 
 
 **In this version**
 
+- Freehand writing: a blank grid, any stroke order, recognised on Check (added 2026-12-24, #78–#81).
 - Stroke-by-stroke writing with live feedback, hints and reveal (Hanzi Writer + Make Me a Hanzi stroke data).
 - Words written character by character; simplified or traditional, chosen per deck.
 - New-word intro: watch, trace, write from memory.
@@ -35,7 +36,6 @@ A personal, offline-first web app (PWA) for practising handwritten Chinese with 
 
 - Accounts, cloud sync, merging progress between devices.
 - Audio pronunciation.
-- Whole-character (free-write) recognition, Pleco-style.
 - Reading/listening/tone cards; anything other than writing.
 - HSK 2.0 lists; dictionary search by English/pinyin when adding words.
 - Scheduling individual characters; rich statistics (graphs, heatmaps).
@@ -48,6 +48,8 @@ One learner (the owner), no login. All data stays on the device. The hosted site
 ## Core flows
 
 ### Flow 1: Review a due word
+
+Steps 2, 3 and 5 describe stroke-by-stroke mode; Flow 1b replaces them in freehand mode, the default (#78).
 
 1. Home shows active decks with due-review and new counts, plus a **Study** button for all active decks. Tapping a deck studies only that deck.
 2. The writing screen shows the prompt card (deck name, position e.g. 12/40, English with context note and/or pinyin per the deck's prompt mode), one **slot** per character, the 田字格 grid, and **Hint** and **Reveal** buttons.
@@ -67,6 +69,18 @@ One learner (the owner), no login. All data stays on the device. The hosted site
 11. The session ends when nothing is due and no new words remain for today; a summary shows words reviewed and how many were Again.
 
 Unhappy paths: the learner leaves mid-word (progress on that word is discarded, nothing graded); a character's stroke data fails to load (card is skipped with a message, not graded); the device sleeps mid-session (session resumes from the current word).
+
+### Flow 1b: Write a character freehand (default writing mode, #78–#81)
+
+1. The grid is blank and keeps the ink exactly as drawn. Nothing is judged while writing. Buttons: **Erase last**, **Clear**, **Reveal**, **Check**.
+2. **Check** compares the whole character, in any stroke order, with the character asked for:
+   - a match pauses briefly on the grid, fills its slot and the next character starts;
+   - otherwise a message says so without naming the character, the ink stays, and it counts as one **mistake**. The same ink can't be checked twice.
+3. After a refusal the learner changes the ink and checks again, or taps **I wrote it right**: the character is accepted and that one mistake is taken back.
+4. **Reveal** plays the character's strokes, then gives a blank grid to write it from memory. It marks the word as hinted. There is no Hint: the app doesn't know which stroke comes next.
+5. Grades follow the same rule as Flow 1 step 6.
+
+Unhappy paths: the shapes used for checking don't load (a message with Try again; the ink is kept); the character's own strokes don't load on Reveal (the word is skipped, not graded).
 
 ### Flow 2: Learn a new word
 
@@ -89,7 +103,7 @@ Unhappy paths: the learner leaves mid-word (progress on that word is discarded, 
 - Edit a custom deck's name, prompt mode and new-per-day limit; add/remove words.
 - Delete a custom deck: a confirm shows how many words will lose their progress; words that are also in another deck keep their card and history. Built-in HSK decks can only be deactivated.
 - Edit a card's English and context note from the result screen or the deck's word list.
-- Settings: stroke strictness (strict/normal/lenient).
+- Settings: writing mode (freehand/stroke by stroke) and strictness (strict/normal/lenient).
 
 ### Flow 5: Export and import
 
@@ -120,7 +134,7 @@ Stored in IndexedDB via Dexie. IDs are generated strings.
 - **DeckCard**: deckId, cardId (unique pair). A card exists while at least one DeckCard points to it.
 - **ReviewLog**: id, cardId, reviewedAt, proposedGrade, finalGrade, overridden (bool), mistakes per character, hinted (bool), FSRS state before the review (for undo).
 - **CharStat**: script + char (unique), list of mistake/hint event dates: one per mistake and one per hinted writing (pruned to 90 days; #72).
-- **Settings**: strictness, lastExportAt (one row; defaults when missing). The study day's 04:00 start is fixed (#27), not a setting (#68).
+- **Settings**: strictness, writingMode (`freehand` | `strokes`, #78), lastExportAt (one row; defaults when missing). The study day's 04:00 start is fixed (#27), not a setting (#68).
 
 Deletion: deleting a deck deletes its DeckCards, then any card with no DeckCard left, together with its ReviewLogs; character stats stay (#72). Import replaces every table. No existing data to migrate.
 
@@ -203,6 +217,11 @@ Deletion: deleting a deck deletes its DeckCards, then any card with no DeckCard 
 - [x] AC25: HSK words have context notes (none containing a character of the word, decision #61), and editing a card's English or note persists and appears in its next prompt. [unit + e2e]
 - [x] AC26: When another tab upgrades the database, a tab running the older version can't save until it reloads, and says so. [e2e]
 - [x] AC27: An About screen, opened from Settings, lists the data sources and their licences with links. [e2e]
+- [x] AC28: In freehand mode nothing is judged until Check; the right character, in any stroke order, then fills its slot, and a word with no mistakes proposes Good. [unit + e2e]
+- [x] AC29: Ink that is another character is refused: it stays on the grid, counts one mistake, and can't be checked again until it changes. [unit + e2e]
+- [x] AC30: "I wrote it right" accepts refused ink and takes back the mistake it counted. [e2e]
+- [x] AC31: In freehand mode Reveal plays the strokes, then a blank grid follows, and the word proposes Again. [e2e]
+- [x] AC32: The writing mode setting is saved, exported and imported, and applies to Study and practice; freehand is the default. [unit + e2e]
 
 ## Milestones
 
@@ -226,7 +245,8 @@ Tracer bullets: **milestone 1 is the thinnest end-to-end path** (UI → logic �
 - **Safari storage eviction**: data can be lost if the app isn't installed or the device clears site data; mitigated by install and export reminders.
 - **Data licences**: stroke data (Arphic Public License), CC-CEDICT (CC BY-SA). Fine for a personal, free app with attribution; revisit before any public or paid release.
 - **Context-note quality**: LLM-written notes may be wrong; spot-check a sample before committing; editable in the app.
-- **Precache size**: stroke data for 4,081 HSK characters, both scripts (~12.8 MB uncompressed), on first install (#70).
+- **Freehand recognition** can refuse correct writing or accept a near miss (measured rates: #80), and it doesn't check stroke order. Mitigated by "I wrote it right", the grade override, strictness and the stroke-by-stroke mode. The rates come from other people's handwriting: check on the owner's iPad.
+- **Precache size**: stroke data for 4,081 HSK characters, both scripts (~12.8 MB uncompressed), and the shapes for freehand writing (1.7 MB, #81), on first install (#70).
 - **Undo is one level only** and **tablet layout is the same single column** (Claude's calls; revisit in /polish).
 
 ## Decision log
@@ -311,6 +331,10 @@ Tracer bullets: **milestone 1 is the thinnest end-to-end path** (UI → logic �
 | 75 | How an old tab is stopped | On another tab's upgrade, or on opening a database newer than itself, the tab closes its database for good, so every read and write fails, and a notice with Reload shows above the screen it was on (text there can still be copied) | user (milestone 8 plan) |
 | 76 | Hosting | Cloudflare Workers static assets (free; Pages was the first choice, but its dashboard no longer offers it), built from GitHub on every push to main; served from the root of its own address. GitHub Pages may rate-limit the ~4,100-file first download and serves under a subpath. Asks search engines not to index it | user (approved at /deploy) |
 | 77 | Offline stroke files | The HSK characters' 4,081 stroke files are precached as 128 packs (refines #70), because 4,103 single files took about 7 minutes from the real host; other characters are still cached one by one on first use | Claude (live test at /deploy) |
+| 78 | Freehand writing | Reverses the "free-write recognition" non-goal: characters are written whole on a blank grid and recognised. A setting keeps stroke-by-stroke mode. Freehand is the default, for existing data too. New words are still watched and traced first in both modes, so stroke order is still taught, but freehand never checks it | user (setting, 2026-12-24); default and intro: Claude |
+| 79 | Checking freehand | Only on a Check button, never by itself, which could accept an unfinished character. A refusal is a mistake (proposes Hard); "I wrote it right" takes back that refusal's mistake only; Reveal proposes Again | user (2026-12-24) |
+| 80 | How freehand is recognised | In the browser, with no model or service: a direction map picks a shortlist from every HSK character, then the pen's path, the distances between strokes and whether any stroke is missing decide (`src/domain/recognition.ts`). Strictness sets how close it must be. Measured on 2026-12-24 at Normal, with real handwriting from the Tegaki and Tomoe projects (used to measure, not shipped): correct writing accepted 97.6% (a native writer), 95.7% (a learner), 99.0% (a neat simplified set, 98.7% with two strokes joined); a different look-alike character accepted about 5% (mostly 己/已, 于/干, 未/末); one missing stroke accepted 0.7% in neat writing and 25% in quick writing; scribbles 0%. The limits were tuned on the same samples, so expect somewhat worse | Claude (/build) |
+| 81 | Data for recognition | The HSK characters' stroke centre lines in one precached file, `/strokes/shapes.json` (1.7 MB, 0.6 MB gzipped), made from the stroke files at build time; other characters use their own stroke file. Backups stay format 2: a file without a writing mode gets the default, and an older app ignores it | Claude (/build) |
 
 ## Open questions
 

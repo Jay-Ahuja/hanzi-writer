@@ -14,8 +14,12 @@ describe("leniencyFor (AC20)", () => {
 });
 
 describe("DEFAULT_SETTINGS", () => {
-  it("starts on normal strictness and never exported", () => {
-    expect(DEFAULT_SETTINGS).toEqual({ strictness: "normal", lastExportAt: null });
+  it("starts on normal strictness, freehand writing and never exported", () => {
+    expect(DEFAULT_SETTINGS).toEqual({
+      strictness: "normal",
+      writingMode: "freehand",
+      lastExportAt: null,
+    });
   });
 });
 

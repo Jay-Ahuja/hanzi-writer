@@ -4,9 +4,10 @@ Rewritten by /handoff and updated by /build. Keep it short.
 
 ## Working now
 
-All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27):
+All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27), live. On the branch `feat/freehand-writing`, not merged: freehand writing (AC28–AC32).
 
-- **Writing and results:** stroke-by-stroke quiz with mistakes, auto hint after 3, Hint and Reveal; new words go through watch → trace → write from memory. Result screen with tone colours, replay, breakdown, grade override, one-level Undo; Again cards return in the session.
+- **Freehand writing (new default):** write the whole character on a blank grid in any stroke order, then **Check**. Erase last, Clear, Reveal; a refusal keeps the ink and counts a mistake, and **I wrote it right** takes it back. In Study and practice. **Settings → Writing** switches back to stroke by stroke. New words are still watched and traced first. Recognition runs in the browser, offline (`src/domain/recognition.ts`, spec #78–#81).
+- **Stroke by stroke and results:** stroke-by-stroke quiz with mistakes, auto hint after 3, Hint and Reveal; new words go through watch → trace → write from memory. Result screen with tone colours, replay, breakdown, grade override, one-level Undo; Again cards return in the session.
 - **Decks:** HSK 3.0 decks (1–6, 7–9, either script, from `npm run data:build`), custom decks from pasted words with CC-CEDICT auto-fill, linking of shared words, editing and deleting. 04:00 study day, reviews before new words, per-deck new-per-day.
 - **Prompts:** English (with a context note for every HSK word, written in Claude chats via `npm run data:notes`) and/or pinyin; English and note editable on the result screen and a deck's word list.
 - **Milestone 7:** **Settings** (stroke strictness → Hanzi Writer leniency 0.7 / 1 / 1.5; **Export backup**; **Import a backup**, checked by `parseBackup`, confirmed, then every table replaced in one transaction). Home reminds to install the app and to back up. Dark theme follows the system. Offline PWA: app, HSK lists, character table and the 4,081 HSK characters' strokes (in 128 packs, spec #77) precached; CC-CEDICT and other strokes cached on first use.
@@ -16,11 +17,12 @@ All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27):
 
 ## In progress
 
-Nothing. Work goes on a branch and through a pull request; merging needs the user's OK (docs/guardrails.md). No other worktrees.
+`feat/freehand-writing`: built, tested and reviewed locally; not pushed, no pull request yet. Merging deploys it and needs the user's OK (docs/guardrails.md). No other worktrees.
 
 ## Blockers / known bugs
 
 - **Waiting on the user, on the real iPad or iPhone at the live address:** install the app (home's reminder should disappear), try it offline after a minute or two, export a backup and import it again. Writing with a finger or Pencil already works (2026-12-23); the rest is **unverified** in Safari.
+- **Freehand on a real iPad is unverified:** how often correct writing is refused, and whether a resting palm is ignored with the Pencil. Limits: `toleranceFor` in `src/domain/settings.ts`. Known: in quick writing a missing stroke passes about one time in four, about 5% of look-alikes pass (己/已, 未/末), and stroke order isn't checked. Quick strokes selecting text on the iPad is fixed, confirmed there by the user (2026-12-24).
 - **Decisions waiting on the user:**
 
   1. practising a weak **traditional** character can be ambiguous: 31 groups share meaning and pinyin (後/后, 麵/面). Show a studied word with the character blanked out? (spec #73)
@@ -33,9 +35,11 @@ Nothing. Work goes on a branch and through a pull request; merging needs the use
 
 ## Next step
 
-Type: `/retro`
+Merge the freehand writing pull request (merging deploys: needs approval and green CI). `t3/redesign-writing-practice-ui` changes many of the same screens, so whichever merges second has conflicts to resolve. If it refuses correct writing or accepts wrong characters: `/debug <what you wrote and what happened>`.
 
-It covers milestone 8, `/polish` and `/deploy`, all since the last one. Then `/architecture-review` is due (last one after milestone 6). Bugs found on the iPad come first: `/debug <symptom>`.
+After it is merged, type: `/retro`
+
+It covers milestone 8, `/polish`, `/deploy` and freehand writing, all since the last one. Then `/architecture-review` is due (last one after milestone 6).
 
 Assumption to watch: the first database schema change now meets real installed apps, and "Reload brings the new version" was never tested with a real newer build (docs/architecture.md).
 
@@ -48,4 +52,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-24, 899cfee (`main`, live): `npm run check` passed (385/385 unit tests, no warnings); `npm run e2e` 141 passed, 1 skipped (it needs the real host); live tests 4/4; GitHub CI and Cloudflare's build passed on PR #1.
+2026-12-24, `feat/freehand-writing` (not deployed): `npm run check` passed (417/417 unit tests, no warnings); `npm run e2e -- --repeat-each=2` 332 passed, 2 skipped (one test, twice; it needs the real host). `main` (7d96d20) is live and unchanged.

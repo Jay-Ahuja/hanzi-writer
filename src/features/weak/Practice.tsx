@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { proposeGrade, type CharacterResult } from "../../domain/grade.ts";
-import { CharacterQuiz } from "../writing/CharacterQuiz.tsx";
 import { describeResult } from "../writing/grades.ts";
 import { gridSize } from "../writing/gridSize.ts";
 import { promptSize } from "../writing/promptSize.ts";
+import { WriteFromMemory, type WritingSettings } from "../writing/WriteFromMemory.tsx";
 import type { WeakRow } from "./useWeakCharacters.ts";
 
 interface Props {
   rows: readonly WeakRow[];
-  leniency: number;
+  writing: WritingSettings;
   onLeave(): void;
 }
 
@@ -16,7 +16,7 @@ interface Props {
  * Write each weak character once from its meaning and pinyin, weakest first. Nothing is saved:
  * no grade, no schedule, no character stats (spec Flow 6, AC22), so it takes no database.
  */
-export function Practice({ rows, leniency, onLeave }: Props) {
+export function Practice({ rows, writing, onLeave }: Props) {
   const [size] = useState(gridSize);
   const [index, setIndex] = useState(0);
   const [round, setRound] = useState(0);
@@ -95,11 +95,11 @@ export function Practice({ rows, leniency, onLeave }: Props) {
             </h1>
             {row.meaning && <p className="prompt-pinyin">{row.pinyin}</p>}
           </section>
-          <CharacterQuiz
+          <WriteFromMemory
             key={`${round}-${index}`}
             char={row.char}
             size={size}
-            leniency={leniency}
+            writing={writing}
             label={`Writing grid, character ${index + 1} of ${rows.length}`}
             onComplete={written}
             onLoadError={skip}

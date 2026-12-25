@@ -4,7 +4,7 @@ import { loadWeakCharacters } from "../../db/charStats.ts";
 import type { HanziDb } from "../../db/db.ts";
 import { getSettings } from "../../db/settings.ts";
 import type { WeakCharacter } from "../../domain/charStats.ts";
-import { leniencyFor } from "../../domain/settings.ts";
+import type { WritingSettings } from "../writing/WriteFromMemory.tsx";
 
 /** A weak character with its own meaning and pinyin, which practice prompts with. */
 export type WeakRow = WeakCharacter & Pick<CharacterInfo, "pinyin" | "meaning">;
@@ -15,7 +15,8 @@ export type WeakState =
   | {
       kind: "ready";
       rows: WeakRow[];
-      /** Hanzi Writer's stroke tolerance, for practice. */ leniency: number;
+      /** How practice is written. */
+      writing: WritingSettings;
     };
 
 /**
@@ -33,7 +34,7 @@ export function useWeakCharacters(db: HanziDb): { state: WeakState; retry(): voi
             const info = characterInfo(table, w.char);
             return { ...w, pinyin: info?.pinyin ?? "", meaning: info?.meaning ?? "" };
           });
-          setState({ kind: "ready", rows, leniency: leniencyFor(settings.strictness) });
+          setState({ kind: "ready", rows, writing: settings });
         },
         (e: unknown) => setState({ kind: "error", message: e instanceof Error ? e.message : String(e) }),
       ),
