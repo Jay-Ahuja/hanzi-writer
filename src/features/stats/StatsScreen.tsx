@@ -1,4 +1,7 @@
 import { useEffect, useRef } from "react";
+import { Icon } from "../../components/Icon.tsx";
+import { Meter } from "../../components/Meter.tsx";
+import { ScreenHeader } from "../../components/ScreenHeader.tsx";
 import type { HanziDb } from "../../db/db.ts";
 import type { Stats } from "../../db/stats.ts";
 import { useStats } from "./useStats.ts";
@@ -22,9 +25,9 @@ export function StatsScreen({ db, onDone }: { db: HanziDb; onDone(): void }) {
 
   return (
     <main className="app">
-      <h1 tabIndex={-1} ref={headingRef}>
+      <ScreenHeader headingRef={headingRef} onBack={onDone}>
         Stats
-      </h1>
+      </ScreenHeader>
       {state.kind === "loading" ? (
         <p aria-busy="true">Loading…</p>
       ) : state.kind === "error" ? (
@@ -39,29 +42,34 @@ export function StatsScreen({ db, onDone }: { db: HanziDb; onDone(): void }) {
       ) : (
         <StatsView stats={state.stats} />
       )}
-      <div className="actions">
-        <button type="button" onClick={onDone}>
-          Back
-        </button>
-      </div>
     </main>
   );
 }
 
 function StatsView({ stats }: { stats: Stats }) {
+  const busiest = Math.max(...stats.forecast.map((f) => f.due));
   return (
     <>
-      <dl className="stat-rows">
+      <dl className="stat-cards">
         <div>
-          <dt>Reviews today</dt>
+          <dt>
+            <Icon name="bolt" />
+            Reviews today
+          </dt>
           <dd>{stats.today}</dd>
         </div>
         <div>
-          <dt>Streak</dt>
+          <dt>
+            <Icon name="flame" />
+            Streak
+          </dt>
           <dd>{plural(stats.streak, "day")}</dd>
         </div>
         <div>
-          <dt>Grades you changed</dt>
+          <dt>
+            <Icon name="target" />
+            Grades you changed
+          </dt>
           <dd>{overrideText(stats)}</dd>
         </div>
       </dl>
@@ -70,6 +78,7 @@ function StatsView({ stats }: { stats: Stats }) {
         {stats.decks.map((d) => (
           <li key={d.id}>
             <span>{d.name}</span>
+            <Meter value={d.learned} max={d.words} />
             <span>
               {d.learned} of {d.words}
             </span>
@@ -77,10 +86,11 @@ function StatsView({ stats }: { stats: Stats }) {
         ))}
       </ul>
       <h2>Reviews due</h2>
-      <ul className="stat-rows" aria-label="Reviews due">
+      <ul className="stat-rows stat-forecast" aria-label="Reviews due">
         {stats.forecast.map(({ day, due }, i) => (
           <li key={day.getTime()}>
             <span>{i === 0 ? "Today" : dayName(day)}</span>
+            <Meter value={due} max={busiest} />
             <span>{due}</span>
           </li>
         ))}

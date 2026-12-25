@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ScreenHeader } from "../../components/ScreenHeader.tsx";
 import type { HanziDb, PromptMode, Script } from "../../db/db.ts";
 import { createDeck } from "../../db/decks.ts";
 import { DEFAULT_NEW_PER_DAY, newDeck } from "../../domain/deck.ts";
@@ -59,9 +60,7 @@ export function NewDeckScreen({ db, onDone }: { db: HanziDb; onDone(notice?: str
 
   return (
     <main className="app deck-editor">
-      <h1 ref={headingRef} tabIndex={-1}>
-        New deck
-      </h1>
+      <ScreenHeader headingRef={headingRef}>New deck</ScreenHeader>
       <form
         ref={formRef}
         noValidate

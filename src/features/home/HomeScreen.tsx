@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "../../components/Icon.tsx";
+import { Mascot } from "../../components/Mascot.tsx";
+import { Meter } from "../../components/Meter.tsx";
 import type { HanziDb, PromptMode, Script } from "../../db/db.ts";
 import type { DeckRow } from "../../db/queue.ts";
 import { HSK_LEVELS, hskDeckId, hskLevelName } from "../../domain/hsk.ts";
 import { PROMPT_MODES } from "../../domain/prompt.ts";
+import { DeckPath } from "./DeckPath.tsx";
 import { isInstalled } from "./installed.ts";
 import { useHome } from "./useHome.ts";
+
+/** How many unit colours index.css has (`.unit[data-colour]`). */
+const UNIT_COLOURS = 6;
 
 const counts = (due: number, fresh: number) => `${due} due · ${fresh} new`;
 const words = (n: number) => `${n} ${n === 1 ? "word" : "words"}`;
@@ -28,25 +35,13 @@ interface HomeProps {
   onStudy(deckId?: string): void;
   onNewDeck(): void;
   onEditDeck(deckId: string): void;
-  onWeakCharacters(): void;
-  onStats(): void;
   onSettings(): void;
 }
 
 /** Study one deck or all, turn decks on and off, pick each deck's prompt, add HSK and custom decks. */
-export function HomeScreen({
-  db,
-  notice,
-  focus,
-  onStudy,
-  onNewDeck,
-  onEditDeck,
-  onWeakCharacters,
-  onStats,
-  onSettings,
-}: HomeProps) {
+export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, onSettings }: HomeProps) {
   const home = useHome(db);
-  const { summary, exportReminder, loadError, actionError, busy, acted } = home;
+  const { summary, stats, exportReminder, loadError, actionError, busy, acted } = home;
   const [installed] = useState(isInstalled);
   // After an action that unmounts the control that started it (Turn off, Turn on, Start HSK 1),
   // or on coming back from another screen (`focus`), focus moves to the control named by its
@@ -57,10 +52,11 @@ export function HomeScreen({
     const key = focusNext.current;
     if (!key || !summary) return;
     focusNext.current = null;
-    // A key with no control ("heading", after a save or delete) focuses the heading.
-    const root = mainRef.current;
+    // The tabs are outside <main>. A key with no control ("heading", after a save or delete)
+    // focuses the heading.
     (
-      root?.querySelector<HTMLElement>(`[data-focus="${key}"]`) ?? root?.querySelector<HTMLElement>("h1")
+      document.querySelector<HTMLElement>(`[data-focus="${key}"]`) ??
+      mainRef.current?.querySelector<HTMLElement>("h1")
     )?.focus();
   }, [summary]);
 
@@ -109,7 +105,23 @@ export function HomeScreen({
 
   return (
     <main className="app home" ref={mainRef}>
-      <h1 tabIndex={-1}>Hanzi Writer</h1>
+      <header className="home-header">
+        <h1 tabIndex={-1} className="wordmark">
+          Hanzi Writer
+        </h1>
+        {stats && summary.decks.length > 0 && (
+          <ul className="chips" aria-label="Your progress">
+            <li className="chip chip-streak">
+              <Icon name="flame" />
+              {stats.streak} <span className="visually-hidden">day streak</span>
+            </li>
+            <li className="chip chip-today">
+              <Icon name="bolt" />
+              {stats.today} <span className="visually-hidden">reviewed today</span>
+            </li>
+          </ul>
+        )}
+      </header>
       {status}
       {actionError && (
         <p role="alert" className="notice notice-error">
@@ -125,14 +137,11 @@ export function HomeScreen({
         </div>
       )}
 
-      {summary.decks.length > 0 && (exportReminder || !installed) && (
-        <Reminders exportReminder={exportReminder} installed={installed} onBackUp={onSettings} />
-      )}
-
       {summary.decks.length === 0 ? (
         <section className="first-run" aria-label="Get started">
-          <p>Start with HSK 1: about 500 everyday words, 10 new ones a day.</p>
-          <div className="add-hsk-row">
+          <Mascot mood="cheer" />
+          <p className="bubble">Start with HSK 1: about 500 everyday words, 10 new ones a day.</p>
+          <div className="stacked-actions">
             <button
               type="button"
               className="primary"
@@ -147,29 +156,37 @@ export function HomeScreen({
           </div>
         </section>
       ) : active.length === 0 ? (
-        <p>No decks turned on. Turn one on below to study.</p>
+        <div className="mascot-says">
+          <Mascot mood="sleep" />
+          <p className="bubble">No decks turned on. Turn one on below to study.</p>
+        </div>
       ) : toDo > 0 ? (
-        <div className="study-row">
+        <div className="today">
           <span className="due-count">{counts(summary.due, summary.new)}</span>
           <button type="button" className="primary" data-focus="study" onClick={() => onStudy()}>
             Study
           </button>
         </div>
       ) : (
-        <section className="all-done" aria-label="Today">
-          <h2>All done for today</h2>
-          <p>
-            {summary.nextDue ? `Next review: ${formatNextDue(summary.nextDue)}.` : "No reviews scheduled."}
-          </p>
+        <section className="all-done mascot-says" aria-label="Today">
+          <Mascot mood="sleep" />
+          <div className="bubble">
+            <h2>All done for today</h2>
+            <p>
+              {summary.nextDue ? `Next review: ${formatNextDue(summary.nextDue)}.` : "No reviews scheduled."}
+            </p>
+          </div>
         </section>
       )}
 
       {active.length > 0 && (
-        <ul className="decks" aria-label="Decks">
-          {active.map((d) => (
+        <ul className="units" aria-label="Decks">
+          {active.map((d, i) => (
             <ActiveDeck
               key={d.id}
               deck={d}
+              place={i}
+              learned={stats?.decks.find((s) => s.id === d.id)?.learned ?? 0}
               busy={busy !== null}
               onStudy={() => onStudy(d.id)}
               onPromptMode={(mode) => void home.changePromptMode(d.id, mode)}
@@ -178,6 +195,10 @@ export function HomeScreen({
             />
           ))}
         </ul>
+      )}
+
+      {summary.decks.length > 0 && (exportReminder || !installed) && (
+        <Reminders exportReminder={exportReminder} installed={installed} onBackUp={onSettings} />
       )}
 
       {inactive.length > 0 && (
@@ -232,21 +253,6 @@ export function HomeScreen({
           </button>
         </section>
       )}
-      <div className="actions home-footer">
-        {summary.decks.length > 0 && (
-          <>
-            <button type="button" data-focus="weak" onClick={onWeakCharacters}>
-              Weak characters
-            </button>
-            <button type="button" data-focus="stats" onClick={onStats}>
-              Stats
-            </button>
-          </>
-        )}
-        <button type="button" data-focus="settings" onClick={onSettings}>
-          Settings
-        </button>
-      </div>
     </main>
   );
 }
@@ -287,6 +293,10 @@ function Reminders({
 
 interface ActiveDeckProps {
   deck: DeckRow;
+  /** Its place among the active decks: picks its colour, and the first one gets the mascot. */
+  place: number;
+  /** Its words reviewed at least once. */
+  learned: number;
   busy: boolean;
   onStudy(): void;
   onPromptMode(mode: PromptMode): void;
@@ -294,24 +304,36 @@ interface ActiveDeckProps {
   onEdit(): void;
 }
 
-function ActiveDeck({ deck, busy, onStudy, onPromptMode, onTurnOff, onEdit }: ActiveDeckProps) {
+/** One deck as a unit: its banner, the path through its words, and its settings. */
+function ActiveDeck({
+  deck,
+  place,
+  learned,
+  busy,
+  onStudy,
+  onPromptMode,
+  onTurnOff,
+  onEdit,
+}: ActiveDeckProps) {
   const toDo = deck.due + deck.new;
   return (
-    <li className="deck">
-      <div className="deck-head">
-        <button
-          type="button"
-          className="deck-study"
-          aria-label={`Study ${deck.name}`}
-          aria-disabled={toDo === 0}
-          onClick={() => toDo > 0 && onStudy()}
-        >
-          <span className="deck-name">{deck.name}</span>
-        </button>
+    <li className="unit" data-colour={place % UNIT_COLOURS}>
+      <div className="unit-banner">
+        <span className="deck-name">{deck.name}</span>
         <span className="deck-count">
           {counts(deck.due, deck.new)} · {words(deck.wordCount)}
         </span>
+        <Meter value={learned} max={deck.wordCount} />
+        <span className="unit-learned">{learned} learned</span>
       </div>
+      <DeckPath
+        name={deck.name}
+        words={deck.wordCount}
+        learned={learned}
+        ready={toDo > 0}
+        mascot={place === 0}
+        onStudy={onStudy}
+      />
       <div className="deck-settings">
         <label>
           Prompt{" "}

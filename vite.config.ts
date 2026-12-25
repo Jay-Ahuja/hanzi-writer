@@ -35,7 +35,7 @@ export default defineConfig({
         display: "standalone",
         start_url: "/",
         background_color: "#ffffff",
-        theme_color: "#2f5fd0",
+        theme_color: "#58cc02",
         icons: [
           { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" },
@@ -46,7 +46,7 @@ export default defineConfig({
         // Control the page on the first visit too, so what it fetches is cached from the start.
         clientsClaim: true,
         globPatterns: [
-          "**/*.{js,css,html,svg,png,webmanifest}",
+          "**/*.{js,css,html,svg,png,webmanifest,woff2}",
           "data/hsk-*.json",
           "data/characters.json",
           "data/LICENSES.txt",

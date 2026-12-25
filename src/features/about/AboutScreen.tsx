@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { ScreenHeader } from "../../components/ScreenHeader.tsx";
 
 interface Link {
   name: string;
@@ -61,9 +62,9 @@ export function AboutScreen({ onDone }: { onDone(): void }) {
 
   return (
     <main className="app">
-      <h1 tabIndex={-1} ref={headingRef}>
+      <ScreenHeader headingRef={headingRef} onBack={onDone}>
         About
-      </h1>
+      </ScreenHeader>
       <p>
         Hanzi Writer is a free, personal app for practising handwritten Chinese. Your words and progress stay
         in this browser.
@@ -90,11 +91,6 @@ export function AboutScreen({ onDone }: { onDone(): void }) {
         app is named after but not made by. <NewTabLink name="Software licences" url={LICENSES_URL} /> has the
         notices of every library in it.
       </p>
-      <div className="actions">
-        <button type="button" onClick={onDone}>
-          Back
-        </button>
-      </div>
     </main>
   );
 }

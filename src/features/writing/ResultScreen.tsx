@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CardTextForm } from "../../components/CardTextForm.tsx";
+import { Icon } from "../../components/Icon.tsx";
+import { Mascot } from "../../components/Mascot.tsx";
 import { characterInfo } from "../../data/characters.ts";
 import { charactersOf, type CardText } from "../../domain/card.ts";
 import type { CharacterResult, Grade } from "../../domain/grade.ts";
@@ -8,6 +10,14 @@ import type { Card } from "../../db/db.ts";
 import { describeResult, GRADE_LABEL, GRADES } from "./grades.ts";
 import { StrokeReplay } from "./StrokeReplay.tsx";
 import { useCharacterTable } from "./useCharacterTable.ts";
+
+/** What the panel says for each proposed grade (Easy is never proposed). */
+const PRAISE: Record<Grade, string> = {
+  again: "Needs more practice",
+  hard: "So close!",
+  good: "Nicely done!",
+  easy: "Nicely done!",
+};
 
 interface Props {
   card: Card;
@@ -40,7 +50,8 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
   });
 
   useEffect(() => {
-    proposedButton.current?.focus();
+    // The grades stick to the bottom, always in view: scrolling to them would only hide the word.
+    proposedButton.current?.focus({ preventScroll: true });
   }, []);
 
   // A clean word continues as Good on a tap anywhere on the page outside a button. A pointer
@@ -147,23 +158,32 @@ export function ResultScreen({ card, characters, proposed, saving, onGrade, onEd
         })}
       </ul>
 
-      <div className="grades" role="group" aria-label="Grade">
-        {GRADES.map((g) => (
-          <button
-            key={g}
-            type="button"
-            ref={g === proposed ? proposedButton : undefined}
-            className={g === proposed ? "grade grade-proposed" : "grade"}
-            // aria-disabled, not disabled: the clicked button keeps focus through a failed save.
-            aria-disabled={saving || editing}
-            onClick={() => grade(g)}
-          >
-            {GRADE_LABEL[g]}
-            {g === proposed && <span className="grade-tag">proposed</span>}
-          </button>
-        ))}
+      <div className={`feedback feedback-${proposed}`}>
+        <p className="feedback-title">
+          <span className="feedback-icon">
+            <Icon name={proposed === "again" ? "cross" : "check"} />
+          </span>
+          {PRAISE[proposed]}
+          <Mascot mood={clean ? "cheer" : proposed === "again" ? "sad" : "happy"} />
+        </p>
+        <div className="grades" role="group" aria-label="Grade">
+          {GRADES.map((g) => (
+            <button
+              key={g}
+              type="button"
+              ref={g === proposed ? proposedButton : undefined}
+              className={g === proposed ? "grade grade-proposed" : "grade"}
+              // aria-disabled, not disabled: the clicked button keeps focus through a failed save.
+              aria-disabled={saving || editing}
+              onClick={() => grade(g)}
+            >
+              {GRADE_LABEL[g]}
+              {g === proposed && <span className="grade-tag">proposed</span>}
+            </button>
+          ))}
+        </div>
+        {clean && !editing && <p className="result-continue">Tap anywhere to continue</p>}
       </div>
-      {clean && !editing && <p className="result-continue">Tap anywhere to continue</p>}
     </section>
   );
 }

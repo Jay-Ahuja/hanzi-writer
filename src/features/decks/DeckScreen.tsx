@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CardTextForm } from "../../components/CardTextForm.tsx";
 import { ConfirmRow } from "../../components/ConfirmRow.tsx";
+import { ScreenHeader } from "../../components/ScreenHeader.tsx";
 import type { Deck, HanziDb, PromptMode } from "../../db/db.ts";
 import type { DeckWord } from "../../db/decks.ts";
 import { cardKey, type CardText } from "../../domain/card.ts";
@@ -33,20 +34,14 @@ export function DeckScreen({
     if (loaded) headingRef.current?.focus();
   }, [loaded]);
 
-  const back = (
-    <button type="button" onClick={() => onDone()}>
-      Back
-    </button>
-  );
   if (!deck) {
     return (
       <main className="app">
-        <h1>Deck</h1>
+        <ScreenHeader onBack={() => onDone()}>Deck</ScreenHeader>
         {loadError ? (
           <>
             <p role="alert">Couldn't read this deck: {loadError}</p>
             <div className="study-row">
-              {back}
               <button type="button" onClick={() => void editor.retry()}>
                 Try again
               </button>
@@ -61,12 +56,9 @@ export function DeckScreen({
 
   return (
     <main className="app deck-editor">
-      <div className="study-row">
-        <h1 ref={headingRef} tabIndex={-1}>
-          {deck.name}
-        </h1>
-        {back}
-      </div>
+      <ScreenHeader headingRef={headingRef} onBack={() => onDone()}>
+        {deck.name}
+      </ScreenHeader>
       <p role="status" className="notice">
         {status}
       </p>

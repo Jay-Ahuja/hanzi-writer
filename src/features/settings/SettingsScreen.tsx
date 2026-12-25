@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ConfirmRow } from "../../components/ConfirmRow.tsx";
+import { ScreenHeader } from "../../components/ScreenHeader.tsx";
 import type { HanziDb, Strictness } from "../../db/db.ts";
 import type { Backup, BackupSummary } from "../../domain/backup.ts";
 import { STRICTNESS_LABEL, STRICTNESS_LEVELS } from "../../domain/settings.ts";
@@ -136,9 +137,9 @@ export function SettingsScreen({ db, focus, onAbout, onDone }: Props) {
 
   return (
     <main className="app settings">
-      <h1 tabIndex={-1} ref={headingRef}>
+      <ScreenHeader headingRef={headingRef} onBack={() => onDone()}>
         Settings
-      </h1>
+      </ScreenHeader>
       <p role="status" className="notice">
         {status}
       </p>
@@ -171,12 +172,14 @@ export function SettingsScreen({ db, focus, onAbout, onDone }: Props) {
                   checked={(choosing ?? settings.strictness) === s}
                   onChange={() => void chooseStrictness(s)}
                 />
-                {STRICTNESS_LABEL[s]}: {STRICTNESS_HINT[s]}
+                <span>
+                  <strong>{STRICTNESS_LABEL[s]}</strong>: {STRICTNESS_HINT[s]}
+                </span>
               </label>
             ))}
           </fieldset>
 
-          <section aria-labelledby="backup-heading">
+          <section aria-labelledby="backup-heading" className="card">
             <h2 id="backup-heading">Backup</h2>
             <p>
               Your words and progress live only in this browser. Export a backup now and then, and to move to
@@ -215,9 +218,6 @@ export function SettingsScreen({ db, focus, onAbout, onDone }: Props) {
         </>
       )}
       <div className="actions">
-        <button type="button" onClick={() => onDone()}>
-          Back
-        </button>
         <button type="button" ref={aboutRef} onClick={onAbout}>
           About
         </button>

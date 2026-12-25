@@ -311,6 +311,7 @@ Tracer bullets: **milestone 1 is the thinnest end-to-end path** (UI → logic �
 | 75 | How an old tab is stopped | On another tab's upgrade, or on opening a database newer than itself, the tab closes its database for good, so every read and write fails, and a notice with Reload shows above the screen it was on (text there can still be copied) | user (milestone 8 plan) |
 | 76 | Hosting | Cloudflare Workers static assets (free; Pages was the first choice, but its dashboard no longer offers it), built from GitHub on every push to main; served from the root of its own address. GitHub Pages may rate-limit the ~4,100-file first download and serves under a subpath. Asks search engines not to index it | user (approved at /deploy) |
 | 77 | Offline stroke files | The HSK characters' 4,081 stroke files are precached as 128 packs (refines #70), because 4,103 single files took about 7 minutes from the real host; other characters are still cached one by one on first use | Claude (live test at /deploy) |
+| 78 | Look and navigation | Duolingo-style, writing screen included (Pleco was considered and dropped): main tabs, a path per deck, ✕ and a progress bar in a session, a coloured panel for the result, a celebration at the end, and our own panda mascot (no Duolingo artwork or name). Layout C's order (prompt, slots, grid, buttons) stays. No hearts, gems or XP: every number shown is real progress. A path step is 5 words and only shows progress. Install and backup reminders (#69) now sit below the decks | user (2026-12-24); details Claude |
 
 ## Open questions
 

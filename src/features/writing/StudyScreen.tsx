@@ -1,4 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
+import { Icon } from "../../components/Icon.tsx";
+import { Mascot } from "../../components/Mascot.tsx";
 import type { HanziDb } from "../../db/db.ts";
 import type { DueCard } from "../../domain/queue.ts";
 import type { CharacterResult } from "../../domain/grade.ts";
@@ -10,6 +12,8 @@ import { gridSize } from "./gridSize.ts";
 import { StrokeAnimation } from "./StrokeAnimation.tsx";
 import { promptSize } from "./promptSize.ts";
 import { ResultScreen } from "./ResultScreen.tsx";
+import { SessionBar } from "./SessionBar.tsx";
+import { SessionDone, type DoneCard } from "./SessionDone.tsx";
 import type { Summary } from "../../domain/session.ts";
 import { useStudySession, type Notice } from "./useStudySession.ts";
 
@@ -17,14 +21,26 @@ export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: stri
   const { state, notice, canUndo, leniency, finishWord, confirmGrade, undo, skipWord, editCardText } =
     useStudySession(db, deckId);
   const [size] = useState(gridSize);
-  const undoButton = canUndo && (
-    <button type="button" onClick={() => void undo()}>
-      Undo
-    </button>
-  );
+  const onWord = state.kind === "writing" || state.kind === "result";
 
   return (
     <main className="app study">
+      {onWord && (
+        <SessionBar
+          leaveLabel="Leave session"
+          onLeave={onExit}
+          // A written word already counts: the bar moves as its result shows.
+          value={state.position - (state.kind === "writing" ? 1 : 0)}
+          max={state.total}
+          inARow={state.inARow}
+        >
+          {canUndo && (
+            <button type="button" className="icon-button" aria-label="Undo" onClick={() => void undo()}>
+              <Icon name="undo" />
+            </button>
+          )}
+        </SessionBar>
+      )}
       <NoticeLine notice={notice} />
       {state.kind === "loading" ? (
         <p aria-busy="true">Loading…</p>
@@ -36,16 +52,20 @@ export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: stri
           </button>
         </>
       ) : state.kind === "done" ? (
-        <section className="done">
-          <h1>All done for now</h1>
-          <p>{summaryText(state.summary)}</p>
-          <div className="actions">
-            {undoButton}
-            <button type="button" onClick={onExit}>
-              Home
+        <SessionDone
+          title="All done for now"
+          text={summaryText(state.summary)}
+          cards={doneCards(state.summary)}
+        >
+          <button type="button" className="primary" onClick={onExit}>
+            Home
+          </button>
+          {canUndo && (
+            <button type="button" onClick={() => void undo()}>
+              Undo
             </button>
-          </div>
-        </section>
+          )}
+        </SessionDone>
       ) : state.kind === "result" ? (
         <>
           <PromptMeta deckName={state.current.deck.name} position={state.position} total={state.total} />
@@ -57,9 +77,6 @@ export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: stri
             onGrade={(grade) => void confirmGrade(state, grade)}
             onEditText={(text) => editCardText(state, text)}
           />
-          <div className="actions">
-            <LeaveButton onExit={onExit} />
-          </div>
         </>
       ) : (
         <WordWriting
@@ -69,10 +86,8 @@ export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: stri
           total={state.total}
           size={size}
           leniency={leniency}
-          undoButton={undoButton}
           onFinish={(chars) => finishWord(state, chars)}
           onLoadError={(char) => void skipWord(state.current, char)}
-          onExit={onExit}
         />
       )}
     </main>
@@ -85,6 +100,21 @@ function summaryText({ words, reviews, again }: Summary): string {
   return `${w}${r}, ${again} graded Again.`;
 }
 
+/** The session in three numbers; none when no word was reviewed. */
+function doneCards({ words, reviews, again }: Summary): DoneCard[] {
+  if (reviews === 0) return [];
+  return [
+    { label: "Words", value: String(words), icon: "bolt", colour: "gold" },
+    { label: "Reviews", value: String(reviews), icon: "book", colour: "blue" },
+    {
+      label: "Remembered",
+      value: `${Math.round((100 * (reviews - again)) / reviews)}%`,
+      icon: "target",
+      colour: "green",
+    },
+  ];
+}
+
 function PromptMeta({ deckName, position, total }: { deckName: string; position: number; total: number }) {
   return (
     <div className="prompt-meta">
@@ -93,14 +123,6 @@ function PromptMeta({ deckName, position, total }: { deckName: string; position:
         {position} / {total}
       </span>
     </div>
-  );
-}
-
-function LeaveButton({ onExit }: { onExit(): void }) {
-  return (
-    <button type="button" className="leave" onClick={onExit}>
-      Leave session
-    </button>
   );
 }
 
@@ -126,10 +148,8 @@ interface WordProps {
   size: number;
   /** Hanzi Writer's stroke tolerance (strictness setting). */
   leniency: number;
-  undoButton: ReactNode;
   onFinish(characters: CharacterResult[]): void;
   onLoadError(char: string): void;
-  onExit(): void;
 }
 
 const STEP_TEXT: Record<IntroStep, (char: string) => string> = {
@@ -143,17 +163,7 @@ const STEP_TEXT: Record<IntroStep, (char: string) => string> = {
  * word's characters each go through the intro (watch, trace, then from memory); only the
  * from-memory results are kept for the grade.
  */
-function WordWriting({
-  current,
-  position,
-  total,
-  size,
-  leniency,
-  undoButton,
-  onFinish,
-  onLoadError,
-  onExit,
-}: WordProps) {
+function WordWriting({ current, position, total, size, leniency, onFinish, onLoadError }: WordProps) {
   const { card, deck } = current;
   const chars = charactersOf(card.hanzi);
   const { isNew } = current;
@@ -195,20 +205,25 @@ function WordWriting({
             </span>
           </p>
         )}
-        {showEnglish && (
-          <h1 className={promptSize(`${card.english} ${card.contextNote}`)}>
-            {card.english}
-            {card.contextNote && <span className="prompt-note"> {card.contextNote}</span>}
-          </h1>
-        )}
-        {showPinyin &&
-          (showEnglish ? <p className="prompt-pinyin">{card.pinyin}</p> : <h1>{card.pinyin}</h1>)}
+        <div className="mascot-says">
+          <Mascot />
+          <div className="bubble">
+            {showEnglish && (
+              <h1 className={promptSize(`${card.english} ${card.contextNote}`)}>
+                {card.english}
+                {card.contextNote && <span className="prompt-note"> {card.contextNote}</span>}
+              </h1>
+            )}
+            {showPinyin &&
+              (showEnglish ? <p className="prompt-pinyin">{card.pinyin}</p> : <h1>{card.pinyin}</h1>)}
+          </div>
+        </div>
       </section>
       <ol className="slots" aria-label="Word">
         {chars.map((c, i) => (
           <li
             key={i}
-            className={i === index ? "slot slot-current" : "slot"}
+            className={i === index ? "slot slot-current" : i < index ? "slot slot-done" : "slot"}
             aria-current={i === index ? "step" : undefined}
           >
             {i < index ? c : ""}
@@ -237,10 +252,6 @@ function WordWriting({
             onLoadError={onLoadError}
           />
         ))}
-      <div className="actions">
-        {undoButton}
-        <LeaveButton onExit={onExit} />
-      </div>
     </>
   );
 }

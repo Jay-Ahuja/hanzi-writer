@@ -10,6 +10,7 @@ import { LEARN_AHEAD_MS, type DueCard } from "../../domain/queue.ts";
 import { proposeGrade, type CharacterResult, type Grade } from "../../domain/grade.ts";
 import {
   emptyProgress,
+  inARow,
   place,
   recordSaved,
   recordSkipped,
@@ -24,6 +25,8 @@ interface OnScreen {
   current: DueCard;
   position: number;
   total: number;
+  /** Reviews in a row, before this word, graded better than Again. */
+  inARow: number;
 }
 
 export type ResultState = OnScreen & {
@@ -98,7 +101,7 @@ export function useStudySession(db: HanziDb, deckId?: string) {
       });
       const first = queue.at(0);
       next = first
-        ? { kind: "writing", current: first, ...place(p, queue.length) }
+        ? { kind: "writing", current: first, ...place(p, queue.length), inARow: inARow(p) }
         : { kind: "done", summary: summary(p) };
     } catch (e) {
       next = { kind: "error", message: message(e) };

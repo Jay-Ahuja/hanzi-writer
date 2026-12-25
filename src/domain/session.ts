@@ -55,3 +55,8 @@ export function summary(p: SessionProgress): Summary {
     again: p.saved.filter((s) => s.grade === "again").length,
   };
 }
+
+/** Reviews in a row, up to the latest, graded better than Again ("3 in a row"). */
+export function inARow(p: SessionProgress): number {
+  return p.saved.length - 1 - p.saved.findLastIndex((s) => s.grade === "again");
+}

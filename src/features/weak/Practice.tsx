@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { proposeGrade, type CharacterResult } from "../../domain/grade.ts";
+import { Mascot } from "../../components/Mascot.tsx";
 import { CharacterQuiz } from "../writing/CharacterQuiz.tsx";
 import { describeResult } from "../writing/grades.ts";
 import { gridSize } from "../writing/gridSize.ts";
 import { promptSize } from "../writing/promptSize.ts";
+import { SessionBar } from "../writing/SessionBar.tsx";
+import { SessionDone } from "../writing/SessionDone.tsx";
 import type { WeakRow } from "./useWeakCharacters.ts";
 
 interface Props {
@@ -55,6 +58,7 @@ export function Practice({ rows, leniency, onLeave }: Props) {
 
   return (
     <main className="app study">
+      {!done && <SessionBar leaveLabel="Leave practice" onLeave={onLeave} value={index} max={rows.length} />}
       <p role="status" className="notice">
         {status}
       </p>
@@ -64,23 +68,26 @@ export function Practice({ rows, leniency, onLeave }: Props) {
         </p>
       )}
       {done ? (
-        <section className="done">
-          <h1 tabIndex={-1} ref={headingRef}>
-            Practice done
-          </h1>
-          <p>
-            {results.length} {results.length === 1 ? "character" : "characters"} practised, {clean} without
-            mistakes or hints.
-          </p>
-          <div className="actions">
-            <button type="button" className="primary" onClick={again}>
-              Practise again
-            </button>
-            <button type="button" onClick={onLeave}>
-              Back to the list
-            </button>
-          </div>
-        </section>
+        <SessionDone
+          title="Practice done"
+          headingRef={headingRef}
+          text={`${results.length} ${results.length === 1 ? "character" : "characters"} practised, ${clean} without mistakes or hints.`}
+          cards={
+            results.length === 0
+              ? []
+              : [
+                  { label: "Practised", value: String(results.length), icon: "bolt", colour: "gold" },
+                  { label: "Clean", value: String(clean), icon: "target", colour: "green" },
+                ]
+          }
+        >
+          <button type="button" className="primary" onClick={again}>
+            Practise again
+          </button>
+          <button type="button" onClick={onLeave}>
+            Back to the list
+          </button>
+        </SessionDone>
       ) : (
         <>
           <section className="prompt" aria-label="Prompt">
@@ -90,10 +97,15 @@ export function Practice({ rows, leniency, onLeave }: Props) {
                 {index + 1} / {rows.length}
               </span>
             </div>
-            <h1 tabIndex={-1} ref={headingRef} className={promptSize(row.meaning)}>
-              {row.meaning || row.pinyin}
-            </h1>
-            {row.meaning && <p className="prompt-pinyin">{row.pinyin}</p>}
+            <div className="mascot-says">
+              <Mascot />
+              <div className="bubble">
+                <h1 tabIndex={-1} ref={headingRef} className={promptSize(row.meaning)}>
+                  {row.meaning || row.pinyin}
+                </h1>
+                {row.meaning && <p className="prompt-pinyin">{row.pinyin}</p>}
+              </div>
+            </div>
           </section>
           <CharacterQuiz
             key={`${round}-${index}`}
@@ -104,11 +116,6 @@ export function Practice({ rows, leniency, onLeave }: Props) {
             onComplete={written}
             onLoadError={skip}
           />
-          <div className="actions">
-            <button type="button" className="leave" onClick={onLeave}>
-              Leave practice
-            </button>
-          </div>
         </>
       )}
     </main>

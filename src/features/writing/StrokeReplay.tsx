@@ -1,5 +1,6 @@
 import type HanziWriter from "hanzi-writer";
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "../../components/Icon.tsx";
 import { createWriter } from "./writer.ts";
 
 const SIZE = 88;
@@ -47,7 +48,9 @@ export function StrokeReplay({ char }: { char: string }) {
       />
       {/* aria-disabled, not disabled, so the button keeps focus while it plays. */}
       <button type="button" onClick={() => void replay()} aria-disabled={playing || failed}>
-        Replay <span lang="zh">{char}</span>
+        <Icon name="play" />
+        <span className="visually-hidden">Replay </span>
+        <span lang="zh">{char}</span>
       </button>
     </div>
   );

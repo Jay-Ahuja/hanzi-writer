@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { Grade } from "./grade.ts";
 import {
   emptyProgress,
+  inARow,
   place,
   recordSaved,
   recordSkipped,
@@ -86,5 +88,21 @@ describe("progress is immutable", () => {
     recordSkipped(first, "a");
     expect(emptyProgress().skipped.size).toBe(0);
     expect(emptyProgress()).not.toBe(first);
+  });
+});
+
+describe("inARow", () => {
+  const graded = (...grades: Grade[]) =>
+    grades.reduce((p, g, i) => recordSaved(p, `c${i}`, g), emptyProgress());
+
+  it("counts the latest reviews graded better than Again", () => {
+    expect(inARow(emptyProgress())).toBe(0);
+    expect(inARow(graded("good", "hard", "easy"))).toBe(3);
+    expect(inARow(graded("good", "again", "good", "good"))).toBe(2);
+    expect(inARow(graded("good", "again"))).toBe(0);
+  });
+
+  it("goes back with Undo", () => {
+    expect(inARow(recordUndo(graded("good", "good"), "c1"))).toBe(1);
   });
 });

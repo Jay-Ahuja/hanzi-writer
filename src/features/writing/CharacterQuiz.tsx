@@ -1,5 +1,6 @@
 import type HanziWriter from "hanzi-writer";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Icon } from "../../components/Icon.tsx";
 import type { CharacterResult } from "../../domain/grade.ts";
 import { GridLines } from "./GridLines.tsx";
 import { GridSpinner } from "./GridSpinner.tsx";
@@ -157,7 +158,7 @@ export function CharacterQuiz({
   return (
     <>
       <div
-        className="grid"
+        className={complete ? "grid grid-complete" : "grid"}
         style={{ width: size, height: size }}
         data-testid="writing-grid"
         data-step={step}
@@ -175,6 +176,9 @@ export function CharacterQuiz({
       >
         <GridLines />
         {!ready && <GridSpinner />}
+        {/* Remounted by every mistake, so its red flash plays again. */}
+        {mistakes > 0 && <span key={mistakes} className="grid-miss" aria-hidden="true" />}
+        {complete && <span className="burst" aria-hidden="true" />}
         <div ref={target} className="grid-writer" />
       </div>
       {trace ? (
@@ -182,9 +186,11 @@ export function CharacterQuiz({
       ) : (
         <div className="quiz-actions" style={{ width: size }}>
           <button type="button" onClick={hint} aria-disabled={off}>
+            <Icon name="bulb" />
             Hint
           </button>
           <button type="button" onClick={() => void reveal()} aria-disabled={off}>
+            <Icon name="eye" />
             Reveal
           </button>
         </div>

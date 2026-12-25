@@ -31,6 +31,8 @@ One meaning per term. Code, UI copy, tests and docs all use these words. The gri
 | Weak character | A character with mistakes or hints in the last 30 days                                                                                           | —                                    |
 | Practice       | Writing weak characters one at a time, ungraded; saves nothing                                                                                   | "study", "review" (those are graded) |
 | Streak         | Study days in a row with at least one review                                                                                                     | —                                    |
+| Path           | A deck's words on home as a winding row of round steps, 5 words each; only the current step can be pressed, and it studies the deck              | "lesson path", "level"               |
+| In a row       | Reviews in this session since the last Again; shown from 3                                                                                       | "combo", "streak" (that is days)     |
 | Script         | Simplified or traditional                                                                                                                        | "variant"                            |
 | Strictness     | How closely a stroke must follow the target to be accepted: strict, normal or lenient (a setting)                                                | "tolerance", "difficulty" in UI      |
 | Backup         | One file with all decks, cards, reviews, character stats and settings; exporting writes it, importing replaces all data with it                  | "sync", "save file"                  |

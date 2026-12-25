@@ -101,6 +101,14 @@ test("with the app installed, the licence files open offline as themselves, and 
   expect(files).toBeGreaterThan(128);
   expect(files).toBeLessThan(200);
   expect(await cached("/404.html")).toBe(false);
+  // The font is the app's own, so offline looks the same.
+  const fonts = await page.evaluate(async () => {
+    const urls = await Promise.all(
+      (await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url)),
+    );
+    return urls.flat().filter((u) => u.includes(".woff2")).length;
+  });
+  expect(fonts).toBe(2);
   // The service worker answers page loads with the app; the licence files must be themselves,
   // offline too.
   await context.setOffline(true);
