@@ -8,7 +8,7 @@ import { createRecognizer, inkFromMedians, type Ink, type Point, type Recognizer
 import { toleranceFor } from "./settings.ts";
 
 // Ink here is made from Make Me a Hanzi medians, wobbled, moved and joined: it proves the rules,
-// not the accuracy on real handwriting (measured by hand: spec decision #80).
+// not the accuracy on real handwriting (measured by hand: spec decision #86).
 const strokeDir = dirname(createRequire(import.meta.url).resolve("hanzi-writer-data/package.json"));
 const template = (char: string): Ink =>
   inkFromMedians(
@@ -68,9 +68,20 @@ describe("matches", () => {
     expect(matches(written("老").toReversed(), "老")).toBe(true);
   });
 
-  it("accepts strokes joined without lifting the pen", () => {
-    const [a, b, ...rest] = written("师");
-    expect(matches([[...a, ...b], ...rest], "师")).toBe(true);
+  it("accepts strokes joined without lifting the pen, except on strict: there every stroke is drawn on its own", () => {
+    for (const c of "师老国学") {
+      const [a, b, ...rest] = written(c, 20);
+      for (const level of ["normal", "lenient"] as const) {
+        expect(matches([[...a, ...b], ...rest], c, toleranceFor(level)), `${c} ${level}`).toBe(true);
+      }
+      expect(matches([[...a, ...b], ...rest], c, toleranceFor("strict")), c).toBe(false);
+      expect(matches([a, b, ...rest], c, toleranceFor("strict")), c).toBe(true);
+    }
+  });
+
+  it("accepts joined strokes in another stroke order too", () => {
+    const [a, b, ...rest] = written("国", 20);
+    expect(matches([...rest.toReversed(), [...a, ...b]], "国")).toBe(true);
   });
 
   it.each([
@@ -108,6 +119,113 @@ describe("matches", () => {
     expect(passed).toEqual([]);
   }, 30_000); // about 300 checks among 4,081 characters: a few seconds
 
+  // Every kind of simple mistake, on one stroke at a time. Before 2026-12-25 most of these passed: only
+  // likeness to another real character refused ink, and these make no real character.
+  describe("one mistake is enough to refuse a character", () => {
+    const chars = [...CHARS].filter((c) => template(c).length > 2);
+    /** Which of `chars`, wrong in the way `spoil` makes them, still pass. All must pass unspoiled. */
+    function stillPass(spoil: (ink: Ink, k: number) => Ink | null): string[] {
+      return chars.flatMap((c, i) => {
+        const ink = written(c, 20, i + 1);
+        expect(matches(ink, c), `${c} written right`).toBe(true);
+        return ink.flatMap((_, k) => {
+          const spoiled = spoil(ink, k);
+          return spoiled && matches(spoiled, c) ? [`${c} stroke ${k}`] : [];
+        });
+      });
+    }
+    const shift = (stroke: Ink[number], dx: number, dy: number) =>
+      stroke.map(([x, y]): Point => [x + dx, y + dy]);
+    const swap = (ink: Ink, k: number, stroke: Ink[number]) => ink.map((s, i) => (i === k ? stroke : s));
+
+    it("a stroke too many: the same line twice", () => {
+      // Beside it, not further along: that would only make it longer.
+      const beside = (stroke: Ink[number]) => {
+        const [a, b] = [stroke[0], stroke[stroke.length - 1]];
+        const flat = Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]);
+        return flat ? shift(stroke, 0, 110) : shift(stroke, 110, 0);
+      };
+      expect(stillPass((ink, k) => [...ink, beside(ink[k])])).toEqual([]);
+    });
+
+    it("a stroke too many: a dot", () => {
+      expect(stillPass((ink, k) => [...ink, [ink[k][0], shift(ink[k], 50, 60)[0]]])).toEqual([]);
+    });
+
+    it("a stroke in the wrong place", () => {
+      expect(stillPass((ink, k) => swap(ink, k, shift(ink[k], 260, -260)))).toEqual([]);
+    });
+
+    it("a slanting stroke leaning the other way", () => {
+      const mirrored = (stroke: Ink[number]): Ink[number] | null => {
+        const [a, b] = [stroke[0], stroke[stroke.length - 1]];
+        const [w, h] = [Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])];
+        if (Math.min(w, h) < 180) return null; // too short or too upright to tell
+        return stroke.map(([x, y]): Point => [a[0] + b[0] - x, y]);
+      };
+      expect(
+        stillPass((ink, k) => {
+          const stroke = mirrored(ink[k]);
+          return stroke && swap(ink, k, stroke);
+        }),
+      ).toEqual([]);
+    });
+  });
+
+  // Here the strokes themselves are near enough: what is wrong is where they meet the ones around them.
+  it.each([
+    ["土", "the bottom line drawn through the upright", 2, 0, -180],
+    ["中", "the upright right of the middle", 3, 150, 0],
+    ["木", "the upright left of the middle", 1, -140, 0],
+  ])("refuses %s with %s", (char, _, stroke, dx, dy) => {
+    const ink = written(char, 20);
+    const moved = ink.map((s, i) => (i === stroke ? s.map(([x, y]): Point => [x + dx, y + dy]) : s));
+    expect(matches(ink, char)).toBe(true);
+    expect(matches(moved, char)).toBe(false);
+  });
+
+  it("accepts a whole part as far out of place, since its strokes still meet", () => {
+    const ink = written("好", 20); // 女, then 子 from the fourth stroke on
+    const wider = ink.map((s, i) => (i < 3 ? s : s.map(([x, y]): Point => [x + 140, y])));
+    expect(matches(wider, "好")).toBe(true);
+  });
+
+  it("refuses unsteady writing with a stroke missing, though it might be two strokes joined", () => {
+    const passed = [..."学谢爱是国"].flatMap((c, i) => {
+      const ink = written(c, 100, i + 1);
+      expect(matches(ink, c), c).toBe(true);
+      return ink.flatMap((_, k) => (matches(ink.toSpliced(k, 1), c) ? [`${c} without ${k}`] : []));
+    });
+    expect(passed).toEqual([]);
+  });
+
+  it("accepts any stroke drawn from its other end", () => {
+    const refused = [..."老师学生你"].flatMap((c, i) => {
+      const ink = written(c, 20, i + 1);
+      return ink.flatMap((s, k) => (matches(ink.with(k, s.toReversed()), c) ? [] : [`${c} stroke ${k}`]));
+    });
+    expect(refused).toEqual([]);
+  });
+
+  it.each([
+    ["好", "打", 3], // 扌 for 女
+    ["板", "社", 4], // 礻 for 木
+  ])("refuses %s written with the left part of %s, which makes no character", (char, other, strokes) => {
+    const part = template(other).slice(0, strokes);
+    expect(matches([...template(char).slice(0, strokes), ...template(char).slice(strokes)], char)).toBe(true);
+    expect(matches([...part, ...template(char).slice(strokes)], char)).toBe(false);
+  });
+
+  it("takes a stroke drawn in two pieces as one, but not a stroke added at the end of another", () => {
+    // 口's second stroke, across and down, with the pen lifted at the corner.
+    const [left, turn, close] = template("口");
+    const corner = turn.reduce((best, [x, y], i) => (x - y > turn[best][0] - turn[best][1] ? i : best), 0);
+    const pieces = [turn.slice(0, corner + 1), turn.slice(corner)];
+    expect(matches([left, ...pieces, close], "口")).toBe(true);
+    const [x, y] = close[close.length - 1];
+    expect(matches([left, turn, close, [[x, y], [x + 300, y - 20]]], "口")).toBe(false); // prettier-ignore
+  });
+
   it("refuses a character with a whole part missing", () => {
     expect(matches(written("好").slice(0, 3), "好")).toBe(false); // only 女
     expect(matches(written("国").slice(0, 2), "国")).toBe(false);
@@ -119,8 +237,11 @@ describe("matches", () => {
     ["天", 3],
   ])("refuses %s with stroke %i missing, though nothing else fits better", (char, missing) => {
     const ink = template(char).filter((_, i) => i !== missing);
-    const { cost, bestOther } = recognizer.measure(ink, char);
-    expect(cost).toBeLessThan(Math.min(bestOther, normal.maxCost)); // only the missing stroke refuses it
+    // No other character does: what fits better is this one with a stroke left out.
+    const alone = createRecognizer();
+    alone.add(char, template(char));
+    expect(alone.matches(ink, char, normal)).toBe(false);
+    expect(alone.matches(template(char), char, normal)).toBe(true);
     expect(matches(ink, char)).toBe(false);
     expect(matches(template(char), char)).toBe(true);
   });

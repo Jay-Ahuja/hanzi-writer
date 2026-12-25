@@ -5,26 +5,20 @@ export type Ink = readonly (readonly Point[])[];
 
 /** How close ink must come to a character (`toleranceFor` in settings.ts). */
 export interface Tolerance {
-  /** The character's cost may be at most this many times the best other character's. */
+  /** The highest error accepted. */
+  maxError: number;
+  /** The error may be at most this many times that of what else it could be (`Measure.bestOther`). */
   margin: number;
-  /** The highest cost accepted at all: a scribble is nearest to something, but not near it. */
-  maxCost: number;
-  /**
-   * With fewer strokes than the character has: how many times further from the ink its
-   * worst-covered stroke may be than a typical one. Joined strokes are covered; a missing one isn't.
-   */
-  maxGapRatio: number;
+  /** Refuse any other number of strokes than the character's, even strokes joined or drawn in two pieces. */
+  exactStrokes: boolean;
 }
 
-/** What `matches` decides on, for tuning. Costs are 0 for a perfect match. */
+/** What `matches` decides on, for tuning. Errors are 0 for a perfect match. */
 export interface Measure {
-  cost: number;
+  /** Infinity when the strokes drawn can't be the character's: one too many, or none. */
+  error: number;
+  /** The same for what else fits best: another character, or this one with a stroke missing. */
   bestOther: number;
-  /** Average distance from the ink of the character's worst-covered stroke, and of its middling one. */
-  gap: number;
-  typicalGap: number;
-  /** The ink has fewer strokes than the character: some are joined, or missing. */
-  fewerStrokes: boolean;
 }
 
 export interface Recognizer {
@@ -36,142 +30,138 @@ export interface Recognizer {
   measure(ink: Ink, char: string): Measure;
 }
 
-// How it works (spec decision #80). Three views of the same ink, all scaled to a unit square:
-// 1. direction map: how much ink runs in each of 8 directions in each of 8×8 cells. Cheap, so it
-//    picks a shortlist out of every character;
-// 2. pen path: the whole route of the pen, lifts included, matched elastically (dynamic time
-//    warping). Joined strokes hardly change it, but another stroke order does, so its cost is capped;
-// 3. point cloud: how far each point is from the nearest one running the same way, both ways round.
-//    Stroke order doesn't matter to it.
-// A character's cost is 3 plus PATH_WEIGHT × 2. The ink is accepted if no other character fits
-// clearly better, it is close enough in itself, and none of the character's strokes is missing.
+// How it works (spec decision #86). The character asked for is known, so the ink is checked against it
+// stroke by stroke, not only compared with other characters:
+// 1. every stroke drawn is paired with one stroke of the character, in whatever order they were drawn.
+//    A stroke too many has no partner. With too few, either some were joined or some are missing:
+//    neighbouring strokes of the character are joined up the same way, and that must fit better than
+//    leaving strokes out;
+// 2. the ink is moved, scaled and slanted onto the character, going by the pairs that fit;
+// 3. each stroke is judged on its place, its shape, and its place next to the strokes around it. What
+//    counts as far off depends on how steady the rest of the character is;
+// 4. the characters most like the ink go through the same: none of them may fit clearly better (未 / 末).
+
+/** Points per stroke, the same distance apart. */
+const POINTS = 16;
+/** How far matching two strokes may run ahead or behind, in points. */
+const BAND = 2;
+/** Rounds of pairing strokes and moving the ink; early ones trust badly fitting pairs more. */
+const TRUST = [0.064, 0.032, 0.016, 0.008, 0.004];
+/** Drawing a stroke from its end costs this much when pairing. The error itself ignores direction. */
+const BACKWARDS = 0.01;
+/** How much scaling and slanting the ink are held back, so that a stroke or two can't be bent to fit. */
+const KEEP_SCALE = 0.004;
+const KEEP_UPRIGHT = 0.01;
+/** Pieces of a stroke, if the pen was lifted on the way: from one's end to the next one's start. */
+const LIFT = 0.06;
+/** Strokes about this far apart or less are next to each other. */
+const NEXT_TO = 0.12;
+/** How many other characters to compare with. */
+const RIVALS = 24;
+
+/**
+ * What counts as far off, tuned on real handwriting (spec decision #86) so that an error of 1 is the most
+ * Normal accepts. Each of these reaches it by itself. Lengths: 1 is the character's longer side.
+ */
+const PLACE = 0.135;
+const NEIGHBOURS = 0.21;
+const SHAPE = 0.047;
+/** Added to SHAPE for each unit of the stroke's length. */
+const SHAPE_PER_LENGTH = 0.02;
+/** The average error of the writer's other strokes that makes all of those twice as large. */
+const UNSTEADY = 0.029;
+/** How far off one stroke is when the others alone say where it belongs, and what their own average error adds. */
+const ALONE = 0.52;
+const ALONE_UNSTEADY = 2.2;
+/** The average error of all strokes. */
+const AVERAGE = 0.185;
+/** How much the worst stroke counts over the others: 1 adds them all up, a large number takes only the worst. */
+const WORST = 3.2;
 
 const CELLS = 8;
 const DIRECTIONS = 8;
-/** Characters kept after the direction map, and then by each of the map and the pen path. */
-const SHORTLIST = 300;
-const FINALISTS = 30;
-const PATH_POINTS = 48;
-/** How far the pen path match may run ahead or behind, in points. */
-const PATH_BAND = 12;
-const PATH_WEIGHT = 2;
-const PATH_CAP = 0.2;
-/** Cost of matching pen down with pen up. */
-const PEN_COST = 0.08;
-/** What running the opposite way costs, as a squared distance (half of it at right angles). */
-const TURN_COST = 0.06;
-const CLOUD_STEP = 0.06;
-/** A gap this small never means a missing stroke, however well the rest is covered. */
-const SMALL_GAP = 0.07;
 
 /** Make Me a Hanzi medians (y up, 900 at the top) as ink. */
 export function inkFromMedians(medians: Ink): Ink {
   return medians.map((stroke) => stroke.map(([x, y]): Point => [x, 900 - y]));
 }
 
-/** Points with the direction the pen was moving at each. */
-interface Track {
-  x: number[];
-  y: number[];
-  dx: number[];
-  dy: number[];
-}
-
-interface Cloud extends Track {
-  /** Which stroke each point belongs to. */
-  stroke: number[];
-  strokes: number;
-}
-
-interface Path extends Track {
-  down: boolean[];
+/** A stroke as POINTS points: x0, y0, x1, y1, … */
+interface Stroke {
+  at: Float64Array;
+  /** Middle of the points. */
+  x: number;
+  y: number;
+  length: number;
 }
 
 interface Template {
   ink: Ink;
   map: Float32Array;
   // Worked out when first needed: most characters never reach a shortlist.
-  path?: Path;
-  cloud?: Cloud;
+  strokes?: Stroke[];
 }
 
 export function createRecognizer(): Recognizer {
   const templates = new Map<string, Template>();
-  const pathOf = (t: Template) => (t.path ??= penPath(t.ink));
-  const cloudOf = (t: Template) => (t.cloud ??= pointCloud(t.ink));
+
+  const strokesOf = (t: Template) => (t.strokes ??= t.ink.map(sample));
+
+  function errorAs(template: Template, ink: Ink): number {
+    const count = template.ink.length;
+    const drawn = (ink.length > count ? mend(ink, count) : ink)?.map(sample);
+    if (!drawn) return Infinity;
+    return errorOf(align(drawn, drawn.length < count ? joinUp(drawn, template.ink) : strokesOf(template)));
+  }
+
+  /** With fewer strokes than the character: the error if none are joined and the rest were left out. */
+  const errorIfMissing = (template: Template, ink: Ink) =>
+    ink.length < template.ink.length ? errorOf(align(ink.map(sample), strokesOf(template))) : Infinity;
 
   function measure(raw: Ink, char: string): Measure {
     const target = templates.get(char);
     if (!target) throw new Error(`The recognizer doesn't know ${char}`);
-    const strokes = raw.filter((s) => s.length > 0);
-    if (strokes.length === 0) {
-      return {
-        cost: Infinity,
-        bestOther: Infinity,
-        gap: Infinity,
-        typicalGap: Infinity,
-        fewerStrokes: true,
-      };
-    }
-
-    const ink = toUnitSquare(strokes);
+    const drawn = raw.filter((s) => s.length > 0);
+    if (drawn.length === 0) return { error: Infinity, bestOther: Infinity };
+    const ink = toUnitSize(drawn);
     const map = directionMap(ink);
-    const path = penPath(ink);
-    const cloud = pointCloud(ink);
-    const cost = (t: Template, pathCost = matchPaths(path, pathOf(t))) =>
-      matchClouds(cloud, cloudOf(t)) + PATH_WEIGHT * Math.min(PATH_CAP, pathCost);
-
-    const shortlist = [...templates.values()]
-      .filter((t) => t !== target)
+    const counts = [drawn.length, target.ink.length];
+    const rivals = [...templates.values()]
+      .filter((t) => t !== target && counts.includes(t.ink.length))
       .map((t) => ({ t, likeness: dot(map, t.map) }))
       .sort((a, b) => b.likeness - a.likeness)
-      .slice(0, SHORTLIST)
-      .map(({ t }) => ({ t, pathCost: matchPaths(path, pathOf(t)) }));
-    const finalists = new Set([
-      ...shortlist.slice(0, FINALISTS),
-      ...shortlist.toSorted((a, b) => a.pathCost - b.pathCost).slice(0, FINALISTS),
-    ]);
-    let bestOther = Infinity;
-    for (const { t, pathCost } of finalists) bestOther = Math.min(bestOther, cost(t, pathCost));
+      .slice(0, RIVALS);
     return {
-      cost: cost(target),
-      bestOther,
-      ...strokeGaps(cloudOf(target), cloud),
-      fewerStrokes: strokes.length < target.ink.length,
+      error: errorAs(target, ink),
+      bestOther: Math.min(errorIfMissing(target, ink), ...rivals.map(({ t }) => errorAs(t, ink))),
     };
   }
 
   return {
     add(char, strokes) {
-      const ink = toUnitSquare(strokes);
+      const ink = toUnitSize(strokes);
       templates.set(char, { ink, map: directionMap(ink) });
     },
     has: (char) => templates.has(char),
     measure,
-    matches(ink, char, { margin, maxCost, maxGapRatio }) {
-      const m = measure(ink, char);
-      if (m.cost > maxCost || m.cost > m.bestOther * margin) return false;
-      return !m.fewerStrokes || m.gap <= Math.max(SMALL_GAP, m.typicalGap * maxGapRatio);
+    matches(ink, char, { maxError, margin, exactStrokes }) {
+      const { error, bestOther } = measure(ink, char);
+      const strokes = ink.filter((s) => s.length > 0).length;
+      if (exactStrokes && strokes !== templates.get(char)?.ink.length) return false;
+      return error <= maxError && error <= bestOther * margin;
     },
   };
 }
 
-/**
- * Scale to a unit square, centred. A narrow or flat character is widened only partly, so 一 stays
- * flat and 日 stays narrower than 田.
- */
-function toUnitSquare(ink: Ink): Ink {
+/** Centred on 0, the longer side 1 long. */
+function toUnitSize(ink: Ink): Ink {
   const points = ink.flat();
   const [left, right] = range(points.map((p) => p[0]));
   const [top, bottom] = range(points.map((p) => p[1]));
-  const w = right - left || 1;
-  const h = bottom - top || 1;
-  const short = Math.sqrt(Math.sin((Math.PI / 2) * (Math.min(w, h) / Math.max(w, h))));
-  const sx = (w >= h ? 1 : short) / w;
-  const sy = (h >= w ? 1 : short) / h;
-  const ox = (1 - w * sx) / 2;
-  const oy = (1 - h * sy) / 2;
-  return ink.map((s) => s.map(([x, y]): Point => [(x - left) * sx + ox, (y - top) * sy + oy]));
+  const size = Math.max(right - left, bottom - top) || 1;
+  return ink.map((s) =>
+    s.map(([x, y]): Point => [(x - (left + right) / 2) / size, (y - (top + bottom) / 2) / size]),
+  );
 }
 
 function range(values: number[]): [number, number] {
@@ -216,8 +206,8 @@ function directionMap(ink: Ink): Float32Array {
       const turn = ((Math.atan2(dy, dx) / (2 * Math.PI)) * DIRECTIONS + DIRECTIONS) % DIRECTIONS;
       const d0 = Math.floor(turn) % DIRECTIONS;
       const part = turn - Math.floor(turn);
-      const cx = ((points[i][0] + points[i - 1][0]) / 2) * CELLS - 0.5;
-      const cy = ((points[i][1] + points[i - 1][1]) / 2) * CELLS - 0.5;
+      const cx = ((points[i][0] + points[i - 1][0]) / 2 + 0.5) * CELLS - 0.5;
+      const cy = ((points[i][1] + points[i - 1][1]) / 2 + 0.5) * CELLS - 0.5;
       for (let row = Math.floor(cy) - 1; row <= Math.floor(cy) + 2; row++) {
         if (row < 0 || row >= CELLS) continue;
         for (let col = Math.floor(cx) - 1; col <= Math.floor(cx) + 2; col++) {
@@ -246,190 +236,317 @@ function dot(a: Float32Array, b: Float32Array): number {
   return sum;
 }
 
-function track(points: readonly Point[]): Track {
-  const t: Track = { x: [], y: [], dx: [], dy: [] };
-  points.forEach(([x, y], i) => {
-    const a = points[Math.max(0, i - 1)];
-    const b = points[Math.min(points.length - 1, i + 1)];
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    t.x.push(x);
-    t.y.push(y);
-    t.dx.push((b[0] - a[0]) / length);
-    t.dy.push((b[1] - a[1]) / length);
-  });
-  return t;
-}
-
-/** From the cosine between two directions: 0 for the same way, 2 for opposite. Never below 0: rounding can make the cosine more than 1. */
-function turning(cosine: number): number {
-  return Math.max(0, 1 - cosine);
-}
-
-/** The pen's whole route, lifts included, as PATH_POINTS points the same distance apart. */
-function penPath(ink: Ink): Path {
-  const points = ink.flat();
-  /** down[i]: the pen was on the paper on the way to point i. */
-  const down = ink.flatMap((s) => s.map((_, i) => i > 0));
-  const lengths = points.map((p, i) =>
-    i === 0 ? 0 : Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]),
-  );
-  const total = lengths.reduce((a, b) => a + b, 0);
-  const at: Point[] = [];
-  const isDown: boolean[] = [];
-  let next = Math.min(1, points.length - 1);
-  let before = 0; // distance to point next - 1
-  for (let k = 0; k < PATH_POINTS; k++) {
-    const distance = (total * k) / (PATH_POINTS - 1);
-    while (next < points.length - 1 && before + lengths[next] < distance) before += lengths[next++];
+function sample(points: readonly Point[]): Stroke {
+  const at = new Float64Array(2 * POINTS);
+  const upTo = [0]; // distance from the start to each point
+  for (let i = 1; i < points.length; i++) {
+    upTo.push(upTo[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+  }
+  const total = upTo[upTo.length - 1];
+  let next = 0;
+  for (let k = 0; k < POINTS; k++) {
+    const distance = (total * k) / (POINTS - 1);
+    while (next < points.length - 1 && upTo[next] < distance) next++;
     const a = points[Math.max(0, next - 1)];
     const b = points[next];
-    const part = Math.min(1, (distance - before) / (lengths[next] || 1));
-    at.push([a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part]);
-    isDown.push(down[next]);
+    const step = next ? upTo[next] - upTo[next - 1] : 0;
+    const part = step ? Math.min(1, (distance - upTo[next - 1]) / step) : 1;
+    at[2 * k] = a[0] + (b[0] - a[0]) * part;
+    at[2 * k + 1] = a[1] + (b[1] - a[1]) * part;
   }
-  return { ...track(at), down: isDown };
+  return withMiddle(at, total);
 }
 
-function pointCloud(ink: Ink): Cloud {
-  const cloud: Cloud = { x: [], y: [], dx: [], dy: [], stroke: [], strokes: ink.length };
-  ink.forEach((s, stroke) => {
-    const t = track(evenly(s, CLOUD_STEP));
-    for (const key of ["x", "y", "dx", "dy"] as const) cloud[key].push(...t[key]);
-    for (let i = 0; i < t.x.length; i++) cloud.stroke.push(stroke);
-  });
-  return cloud;
+function withMiddle(at: Float64Array, length: number): Stroke {
+  let x = 0;
+  let y = 0;
+  for (let k = 0; k < POINTS; k++) {
+    x += at[2 * k] / POINTS;
+    y += at[2 * k + 1] / POINTS;
+  }
+  return { at, x, y, length };
 }
 
-/** Average distance between two pen paths, each allowed to run a little ahead of the other. */
-function matchPaths(a: Path, b: Path): number {
-  let previous = new Float64Array(PATH_POINTS).fill(Infinity);
-  let current = new Float64Array(PATH_POINTS);
-  for (let i = 0; i < PATH_POINTS; i++) {
+/** Average squared distance between two strokes put on top of each other, matched elastically. */
+function shapeGap(a: Stroke, b: Stroke, backwards: boolean): number {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  let previous = new Float64Array(POINTS).fill(Infinity);
+  let current = new Float64Array(POINTS);
+  for (let i = 0; i < POINTS; i++) {
     current.fill(Infinity);
-    const end = Math.min(PATH_POINTS - 1, i + PATH_BAND);
-    for (let j = Math.max(0, i - PATH_BAND); j <= end; j++) {
-      const x = a.x[i] - b.x[j];
-      const y = a.y[i] - b.y[j];
-      const turn = turning(a.dx[i] * b.dx[j] + a.dy[i] * b.dy[j]);
-      const here = Math.sqrt(x * x + y * y + TURN_COST * turn) + (a.down[i] === b.down[j] ? 0 : PEN_COST);
+    const from = 2 * (backwards ? POINTS - 1 - i : i);
+    for (let j = Math.max(0, i - BAND); j <= Math.min(POINTS - 1, i + BAND); j++) {
+      const x = a.at[from] - b.at[2 * j] - dx;
+      const y = a.at[from + 1] - b.at[2 * j + 1] - dy;
       const reached =
         i === 0 && j === 0
           ? 0
           : j === 0
             ? previous[0]
             : Math.min(previous[j], previous[j - 1], current[j - 1]);
-      current[j] = reached + here;
+      current[j] = reached + x * x + y * y;
     }
     [previous, current] = [current, previous];
   }
-  return previous[PATH_POINTS - 1] / PATH_POINTS;
-}
-
-interface Nearest {
-  /** Average distance per stroke, longer strokes counting more, and the worst stroke's. */
-  average: number;
-  worst: number;
-  /** For each point of `from`, the nearest point of `to`. */
-  index: number[];
-}
-
-/** From each point of one cloud to the nearest point of the other that runs the same way. */
-function nearest(from: Cloud, to: Cloud): Nearest {
-  const sums = new Float64Array(from.strokes);
-  const counts = new Float64Array(from.strokes);
-  const index: number[] = [];
-  for (let i = 0; i < from.x.length; i++) {
-    let best = Infinity;
-    let at = 0;
-    for (let j = 0; j < to.x.length; j++) {
-      const x = from.x[i] - to.x[j];
-      const y = from.y[i] - to.y[j];
-      const turn = turning(from.dx[i] * to.dx[j] + from.dy[i] * to.dy[j]);
-      const d = x * x + y * y + TURN_COST * turn;
-      if (d < best) {
-        best = d;
-        at = j;
-      }
-    }
-    index.push(at);
-    sums[from.stroke[i]] += Math.sqrt(best);
-    counts[from.stroke[i]]++;
-  }
-  let total = 0;
-  let weights = 0;
-  let worst = 0;
-  for (let k = 0; k < from.strokes; k++) {
-    const mean = sums[k] / counts[k];
-    const weight = Math.sqrt(counts[k]);
-    total += mean * weight;
-    weights += weight;
-    worst = Math.max(worst, mean);
-  }
-  return { average: total / weights, worst, index };
-}
-
-/** The ink nudged in place and size onto a character. */
-function moveOnto(ink: Cloud, target: Cloud): Cloud {
-  let moved = ink;
-  for (let round = 0; round < 2; round++) {
-    const { index } = nearest(moved, target);
-    const [sx, ox] = fit(
-      ink.x,
-      index.map((j) => target.x[j]),
-    );
-    const [sy, oy] = fit(
-      ink.y,
-      index.map((j) => target.y[j]),
-    );
-    moved = { ...ink, x: ink.x.map((x) => x * sx + ox), y: ink.y.map((y) => y * sy + oy) };
-  }
-  return moved;
-}
-
-/** Distance between ink and a character both ways, once moved onto it. */
-function matchClouds(ink: Cloud, target: Cloud): number {
-  const moved = moveOnto(ink, target);
-  const there = nearest(moved, target);
-  const back = nearest(target, moved);
-  return there.average + back.average + 0.1 * there.worst + 0.2 * back.worst;
-}
-
-/** The scale (kept near 1) and shift that best bring `from` onto `to`. */
-function fit(from: number[], to: number[]): [number, number] {
-  const n = from.length;
-  const meanFrom = from.reduce((a, b) => a + b, 0) / n;
-  const meanTo = to.reduce((a, b) => a + b, 0) / n;
-  const pull = n * 0.01; // towards 1, so a flat stroke's height isn't stretched
-  let both = pull;
-  let own = pull;
-  for (let i = 0; i < n; i++) {
-    both += (from[i] - meanFrom) * (to[i] - meanTo);
-    own += (from[i] - meanFrom) ** 2;
-  }
-  const scale = Math.min(1.3, Math.max(0.75, both / own));
-  return [scale, meanTo - scale * meanFrom];
+  return previous[POINTS - 1] / POINTS;
 }
 
 /**
- * How far the character's strokes are from the ink, once moved onto it: the worst-covered stroke
- * and the middling one. Which way the ink runs counts half as much as elsewhere, and not which end
- * it started from.
+ * How badly two strokes go together: squared distance in place, and in shape point by point. Rougher
+ * than shapeGap but far quicker, and pairing strokes takes thousands of these.
  */
-function strokeGaps(target: Cloud, raw: Cloud): { gap: number; typicalGap: number } {
-  const ink = moveOnto(raw, target);
-  const sums = new Float64Array(target.strokes);
-  const counts = new Float64Array(target.strokes);
-  for (let i = 0; i < target.x.length; i++) {
-    let best = Infinity;
-    for (let j = 0; j < ink.x.length; j++) {
-      const x = target.x[i] - ink.x[j];
-      const y = target.y[i] - ink.y[j];
-      const turn = turning(Math.abs(target.dx[i] * ink.dx[j] + target.dy[i] * ink.dy[j]));
-      best = Math.min(best, x * x + y * y + (TURN_COST / 2) * turn);
-    }
-    sums[target.stroke[i]] += Math.sqrt(best);
-    counts[target.stroke[i]]++;
+function pairCost(drawn: Stroke, stroke: Stroke): number {
+  const dx = drawn.x - stroke.x;
+  const dy = drawn.y - stroke.y;
+  let forwards = 0;
+  let backwards = 0;
+  for (let k = 0; k < 2 * POINTS; k += 2) {
+    const x = stroke.at[k] + dx;
+    const y = stroke.at[k + 1] + dy;
+    const last = 2 * POINTS - 2 - k;
+    forwards += (drawn.at[k] - x) ** 2 + (drawn.at[k + 1] - y) ** 2;
+    backwards += (drawn.at[last] - x) ** 2 + (drawn.at[last + 1] - y) ** 2;
   }
-  const gaps = [...sums].map((sum, k) => sum / counts[k]).sort((a, b) => a - b);
-  return { gap: gaps[gaps.length - 1], typicalGap: gaps[Math.floor((gaps.length - 1) / 2)] };
+  return (dx * dx + dy * dy) / 2 + Math.min(forwards / POINTS, backwards / POINTS + BACKWARDS);
+}
+
+/**
+ * The cheapest way to give each row a column of its own (the Hungarian algorithm; at least as many
+ * columns as rows): the column of each row.
+ */
+function assign(cost: number[][]): number[] {
+  const rows = cost.length;
+  const columns = cost[0].length;
+  const u = new Float64Array(rows + 1);
+  const v = new Float64Array(columns + 1);
+  const rowOf = new Int32Array(columns + 1); // from 1; 0 is none, and column 0 holds the row being placed
+  const cameFrom = new Int32Array(columns + 1);
+  for (let row = 1; row <= rows; row++) {
+    rowOf[0] = row;
+    let column = 0;
+    const least = new Float64Array(columns + 1).fill(Infinity);
+    const seen = new Uint8Array(columns + 1);
+    do {
+      seen[column] = 1;
+      const r = rowOf[column];
+      let step = Infinity;
+      let nextColumn = 0;
+      for (let j = 1; j <= columns; j++) {
+        if (seen[j]) continue;
+        const reduced = cost[r - 1][j - 1] - u[r] - v[j];
+        if (reduced < least[j]) {
+          least[j] = reduced;
+          cameFrom[j] = column;
+        }
+        if (least[j] < step) {
+          step = least[j];
+          nextColumn = j;
+        }
+      }
+      for (let j = 0; j <= columns; j++) {
+        if (seen[j]) {
+          u[rowOf[j]] += step;
+          v[j] -= step;
+        } else least[j] -= step;
+      }
+      column = nextColumn;
+    } while (rowOf[column] !== 0);
+    while (column) {
+      rowOf[column] = rowOf[cameFrom[column]];
+      column = cameFrom[column];
+    }
+  }
+  const result = new Array<number>(rows).fill(-1);
+  for (let j = 1; j <= columns; j++) if (rowOf[j]) result[rowOf[j] - 1] = j - 1;
+  return result;
+}
+
+/** x' = a·x + b·y + c, y' = d·x + e·y + f */
+type Move = [a: number, b: number, c: number, d: number, e: number, f: number];
+
+interface Aligned {
+  /** The strokes drawn, moved onto the character, and the character's stroke each is paired with. */
+  drawn: Stroke[];
+  target: Stroke[];
+  /** The strokes drawn, moved onto the character going by all of them but stroke i. */
+  without(i: number): Stroke[];
+}
+
+/** Pair the strokes drawn with the character's (at least as many) and move them onto it, in turns. */
+function align(ink: Stroke[], character: Stroke[]): Aligned {
+  let move: Move = [1, 0, 0, 0, 1, 0];
+  let drawn = ink;
+  let target = character;
+  let weights: number[] = [];
+  for (const trust of TRUST) {
+    const cost = drawn.map((d) => character.map((c) => pairCost(d, c)));
+    const pairs = assign(cost);
+    // A pair that fits badly hardly counts, or a stroke in the wrong place would drag the rest along.
+    weights = pairs.map((k, i) => Math.sqrt(character[k].length) / (1 + cost[i][k] / trust) ** 2);
+    target = pairs.map((k) => character[k]);
+    move = bestMove(ink, target, weights);
+    drawn = ink.map((s) => moved(s, move));
+  }
+  return {
+    drawn,
+    target,
+    without(i) {
+      const others = bestMove(ink, target, weights.with(i, 0));
+      return ink.map((s) => moved(s, others));
+    },
+  };
+}
+
+function moved(s: Stroke, [a, b, c, d, e, f]: Move): Stroke {
+  const at = new Float64Array(2 * POINTS);
+  let length = 0;
+  for (let k = 0; k < POINTS; k++) {
+    at[2 * k] = a * s.at[2 * k] + b * s.at[2 * k + 1] + c;
+    at[2 * k + 1] = d * s.at[2 * k] + e * s.at[2 * k + 1] + f;
+    if (k) length += Math.hypot(at[2 * k] - at[2 * k - 2], at[2 * k + 1] - at[2 * k - 1]);
+  }
+  return withMiddle(at, length);
+}
+
+/** The move that best brings each stroke onto its partner (weighted least squares). */
+function bestMove(from: Stroke[], to: Stroke[], weights: number[]): Move {
+  const all = sum(weights) || 1;
+  const middle = (strokes: Stroke[], axis: "x" | "y") =>
+    strokes.reduce((sum, s, i) => sum + (weights[i] / all) * s[axis], 0);
+  const [fx, fy, tx, ty] = [middle(from, "x"), middle(from, "y"), middle(to, "x"), middle(to, "y")];
+  let [xx, xy, yy, xX, yX, xY, yY] = [0, 0, 0, 0, 0, 0, 0];
+  from.forEach((s, i) => {
+    const w = weights[i] / all / POINTS;
+    for (let k = 0; k < POINTS; k++) {
+      const x = s.at[2 * k] - fx;
+      const y = s.at[2 * k + 1] - fy;
+      const X = to[i].at[2 * k] - tx;
+      const Y = to[i].at[2 * k + 1] - ty;
+      xx += w * x * x;
+      xy += w * x * y;
+      yy += w * y * y;
+      xX += w * x * X;
+      yX += w * y * X;
+      xY += w * x * Y;
+      yY += w * y * Y;
+    }
+  });
+  const solve = (keepX: number, keepY: number, forX: number, forY: number) => {
+    const det = (xx + keepX) * (yy + keepY) - xy * xy;
+    return [((yy + keepY) * forX - xy * forY) / det, ((xx + keepX) * forY - xy * forX) / det];
+  };
+  const [a, b] = solve(KEEP_SCALE, KEEP_UPRIGHT, xX + KEEP_SCALE, yX);
+  const [d, e] = solve(KEEP_UPRIGHT, KEEP_SCALE, xY, yY + KEEP_SCALE);
+  return [a, b, tx - a * fx - b * fy, d, e, ty - d * fx - e * fy];
+}
+
+/** Ink with more strokes than the character, with pieces of one stroke put together; null if that isn't enough. */
+function mend(ink: Ink, count: number): Ink | null {
+  const strokes = [...ink];
+  while (strokes.length > count) {
+    const gaps = strokes.slice(1).map(([start], i) => {
+      const end = strokes[i][strokes[i].length - 1];
+      return Math.hypot(start[0] - end[0], start[1] - end[1]);
+    });
+    const k = gaps.indexOf(Math.min(...gaps));
+    if (gaps[k] > LIFT) return null;
+    strokes.splice(k, 2, [...strokes[k], ...strokes[k + 1]]);
+  }
+  return strokes;
+}
+
+/** The character in as many strokes as were drawn: neighbours joined, wherever that fits the ink best. */
+function joinUp(drawn: Stroke[], character: Ink): Stroke[] {
+  let ink = character;
+  while (ink.length > drawn.length) {
+    const strokes = ink.map(sample);
+    const placed = align(drawn, strokes).drawn;
+    const cost = placed.map((d) => strokes.map((s) => pairCost(d, s)));
+    let best = Infinity;
+    let at = 0;
+    for (let k = 0; k < ink.length - 1; k++) {
+      const joined = sample([...ink[k], ...ink[k + 1]]);
+      const joinedCost = cost.map((row, i) => row.toSpliced(k, 2, pairCost(placed[i], joined)));
+      const total = assign(joinedCost).reduce((sum, c, i) => sum + joinedCost[i][c], 0);
+      if (total < best) [best, at] = [total, k];
+    }
+    ink = ink.toSpliced(at, 2, [...ink[at], ...ink[at + 1]]);
+  }
+  return ink.map(sample);
+}
+
+/** One number for how wrong the strokes are, mostly the worst one's. */
+function errorOf({ drawn, target, without }: Aligned): number {
+  const n = drawn.length;
+  const backwards = drawn.map((d, i) => shapeGap(d, target[i], true) < shapeGap(d, target[i], false));
+  const placeOf = (d: Stroke, i: number) => Math.hypot(d.x - target[i].x, d.y - target[i].y);
+  const shapeOf = (d: Stroke, i: number) => Math.sqrt(shapeGap(d, target[i], backwards[i]));
+  const offBy = (d: Stroke, i: number) => Math.hypot(placeOf(d, i), shapeOf(d, i));
+  const beside = besideNeighbours(drawn, target, backwards);
+  const offs = drawn.map(offBy);
+  const total = sum(offs);
+  const strokes = drawn.map((d, i) => {
+    const error = Math.hypot(
+      placeOf(d, i) / PLACE,
+      shapeOf(d, i) / (SHAPE + SHAPE_PER_LENGTH * target[i].length),
+      beside[i] / NEIGHBOURS,
+    );
+    return error / (1 + (total - offs[i]) / n / UNSTEADY);
+  });
+  // A stroke in the wrong place pulls the ink off the character, which makes the writer look unsteady.
+  // Going by the other strokes alone shows it.
+  const alone = drawn.map((_, i) => {
+    if (n === 1) return 0;
+    const others = without(i).map(offBy);
+    return others[i] / (ALONE + (ALONE_UNSTEADY * (sum(others) - others[i])) / (n - 1));
+  });
+  return Math.hypot(
+    sum(strokes.map((e) => e ** WORST)) ** (1 / WORST),
+    Math.max(...alone),
+    total / n / AVERAGE,
+  );
+}
+
+function sum(values: number[]): number {
+  return values.reduce((a, b) => a + b, 0);
+}
+
+/**
+ * For each stroke, the most it is off compared with a stroke next to it, where the two are closest in
+ * the character. A part written higher or wider as a whole moves together, so this stays small; a
+ * line that should touch or cross another and doesn't is caught.
+ */
+function besideNeighbours(drawn: Stroke[], target: Stroke[], backwards: boolean[]): number[] {
+  const worst = drawn.map(() => 0);
+  /** How far point k of the character's stroke i is from where it was drawn. */
+  const off = (i: number, k: number) => {
+    const from = 2 * (backwards[i] ? POINTS - 1 - k : k);
+    return [drawn[i].at[from] - target[i].at[2 * k], drawn[i].at[from + 1] - target[i].at[2 * k + 1]];
+  };
+  for (let i = 0; i < target.length; i++) {
+    for (let j = i + 1; j < target.length; j++) {
+      const a = target[i].at;
+      const b = target[j].at;
+      let nearest = Infinity;
+      let atA = 0;
+      let atB = 0;
+      for (let p = 0; p < POINTS; p++) {
+        for (let q = 0; q < POINTS; q++) {
+          const d = (a[2 * p] - b[2 * q]) ** 2 + (a[2 * p + 1] - b[2 * q + 1]) ** 2;
+          if (d < nearest) {
+            nearest = d;
+            atA = p;
+            atB = q;
+          }
+        }
+      }
+      const [ax, ay] = off(i, atA);
+      const [bx, by] = off(j, atB);
+      const apart = Math.hypot(ax - bx, ay - by) * Math.exp(-nearest / NEXT_TO ** 2);
+      worst[i] = Math.max(worst[i], apart);
+      worst[j] = Math.max(worst[j], apart);
+    }
+  }
+  return worst;
 }
