@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { cardKey, charactersOf } from "../../src/domain/card.ts";
 import { DICTIONARY_SHARDS, dictionaryShard, type DictionaryRow } from "../../src/domain/dictionary.ts";
-import { HSK_LEVELS, type HskWord } from "../../src/domain/hsk.ts";
+import { HSK_LEVELS, hskCover, hskWordCount, type HskWord } from "../../src/domain/hsk.ts";
 import { syllables } from "../../src/domain/pinyin.ts";
 import { noteKey, noteProblem } from "./contextNotes.ts";
 import { BRACKETED_READING, type CharacterTable, type ContextNotes } from "./hskData.ts";
@@ -21,7 +21,17 @@ const hasStrokes = (c: string) => existsSync(join(strokeDir, `${c}.json`));
 const showsAnswer = (english: string, s: string, t: string) =>
   [...charactersOf(s), ...charactersOf(t)].some((c) => english.includes(c));
 
-describe.each(levels)("hsk-$n.json", ({ words }) => {
+describe.each(levels)("hsk-$n.json", ({ n, words }) => {
+  it.each(["simplified", "traditional"] as const)(
+    "has the word count and cover character home shows for its %s deck",
+    (script) => {
+      const inDeck = words.filter((w) => script === "simplified" || w.t);
+      const hanzi = (w: HskWord) => (script === "simplified" ? w.s : w.t!);
+      expect(hskWordCount(n, script)).toBe(new Set(inDeck.map((w) => cardKey(script, hanzi(w), w.p))).size);
+      expect(inDeck.map(hanzi)).toContain(hskCover(n, script));
+    },
+  );
+
   it("has words", () => {
     expect(words.length).toBeGreaterThan(100);
   });
