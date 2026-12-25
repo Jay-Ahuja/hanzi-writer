@@ -14,7 +14,7 @@ import { SettingRadios } from "./SettingRadios.tsx";
 import { useSettings } from "./useSettings.ts";
 
 const STRICTNESS_HINT: Record<Strictness, string> = {
-  strict: "Your writing must follow the character closely",
+  strict: "Your writing must follow the character closely, with no strokes joined",
   normal: "The usual tolerance",
   lenient: "Accepts rougher writing, e.g. with a finger on a phone",
 };
