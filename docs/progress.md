@@ -56,4 +56,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-25, audio milestone 1 with `main` (2533b7b, stricter freehand checking and the bookshelf) merged in: format, lint, typecheck, unit tests (498/498) and the production build passed with no warnings; e2e 223 passed and 1 skipped (it needs the real host). Freehand was also measured on 34,567 cases from real handwriting (spec #86). Audio, the stricter check, the new look and the bookshelf are not tried on a real iPad or iPhone.
+2026-12-25, audio milestone 1 with `main` (2533b7b, stricter freehand checking and the bookshelf) merged in: format, lint, typecheck, unit tests (498/498) and the production build passed with no warnings; e2e 224 passed and 1 skipped (it needs the real host). Freehand was also measured on 34,567 cases from real handwriting (spec #86). Audio, the stricter check, the new look and the bookshelf are not tried on a real iPad or iPhone.

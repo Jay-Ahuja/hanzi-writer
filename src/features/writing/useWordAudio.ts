@@ -77,7 +77,8 @@ export function useWordAudio(card: Pick<Card, "hanzi" | "pinyin"> | undefined): 
     // screen is played, and a word without one fails silently.
     autoplay: () => {
       if (!key) return;
-      speaker.say(key);
+      // A word finished just as the app goes to the background would start after everything was stopped.
+      if (document.visibilityState !== "hidden") speaker.say(key);
       if (!available) lookUp(key); // the first try failed: what can be said gets its button too
     },
     play: () => {

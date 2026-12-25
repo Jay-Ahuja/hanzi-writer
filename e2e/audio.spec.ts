@@ -22,6 +22,14 @@ async function write(page: Page, word: string) {
   await expect(result(page)).toBeVisible();
 }
 
+/** The app goes to the background, or comes back. Only its signal is made: the page itself keeps running. */
+async function become(page: Page, state: DocumentVisibilityState) {
+  await page.evaluate((state) => {
+    Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, state);
+}
+
 test("a written word is said once on its result screen without a tap (AC33)", async ({ page, db }) => {
   await listen(page);
   await startReviews(page, db);
@@ -152,16 +160,29 @@ test("the app going to the background stops the word, and coming back doesn't re
   await startReviews(page, db);
   await write(page, "老师");
   await expect.poll(() => heard(page)).toEqual(["老师 starts"]);
-  const become = (state: DocumentVisibilityState) =>
-    page.evaluate((state) => {
-      Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
-      document.dispatchEvent(new Event("visibilitychange"));
-    }, state);
-  await become("hidden");
+  await become(page, "hidden");
   await expect.poll(() => heard(page)).toEqual(["老师 starts", "老师 stops"]);
-  await become("visible");
+  await become(page, "visible");
   await expect(speaker(page)).toHaveAttribute("data-playing", "false");
   expect(await heard(page)).toEqual(["老师 starts", "老师 stops"]);
+});
+
+test("a word finished as the app goes to the background isn't said there, nor on coming back (AC36)", async ({
+  page,
+  db,
+}) => {
+  await listen(page, { slow: true });
+  const pack = page.waitForResponse(packUrl("老师", "lǎoshī"));
+  await startReviews(page, db);
+  await (await pack).finished();
+  await become(page, "hidden");
+  await write(page, "老师");
+  await expect(speaker(page)).toBeVisible();
+  await become(page, "visible");
+  await page.waitForTimeout(500); // the recording is loaded: a wrong play would have started by now
+  expect(await heard(page)).toEqual([]);
+  await speaker(page).click();
+  await expect.poll(() => heard(page)).toEqual(["老师 starts"]);
 });
 
 test("a recording that loads after the learner moved on is never played (AC36)", async ({ page, db }) => {
