@@ -15,7 +15,8 @@ import { useHome } from "./useHome.ts";
 /** On the grid before there are any decks: "write". */
 const FIRST_RUN_CHARACTER = "写";
 
-const words = (n: number) => `${n} ${n === 1 ? "word" : "words"}`;
+const count = (n: number) => n.toLocaleString("en");
+const words = (n: number) => `${count(n)} ${n === 1 ? "word" : "words"}`;
 
 function formatNextDue(d: Date): string {
   return d.toLocaleString(undefined, {
@@ -71,8 +72,10 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
 
   // Every view keeps the status line second in <main>, so it is one live region from the first
   // render: the notice arrives as a change once decks load and is announced.
+  // What it says while busy is for screen readers: shown, it would push the page down under the finger,
+  // and the button pressed already looks busy.
   const status = (
-    <p role="status" className="notice">
+    <p role="status" className={busy ? "visually-hidden" : "notice"}>
       {busy ?? (acted || !summary ? "" : (notice ?? ""))}
     </p>
   );
@@ -137,7 +140,7 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
                 aria-disabled={busy !== null}
                 onClick={() => void act(home.addHskDeck(1, "simplified"), "study")}
               >
-                Start HSK 1
+                {adding ? busy : "Start HSK 1"}
               </button>
               <button type="button" className="quiet" data-focus="new-deck" onClick={onNewDeck}>
                 New deck
@@ -364,7 +367,11 @@ function ActiveDeck({ deck, learned, busy, onStudy, onPromptMode, onTurnOff, onE
           </DeckCover>
         </button>
         <div className="deck-line">
-          <span>{learned === null ? words(deck.wordCount) : `${learned} of ${deck.wordCount} learned`}</span>
+          <span>
+            {learned === null
+              ? words(deck.wordCount)
+              : `${count(learned)} of ${count(deck.wordCount)} learned`}
+          </span>
           <button
             type="button"
             className="icon-button"

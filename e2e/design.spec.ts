@@ -202,6 +202,41 @@ for (const [width, perRow] of [
   });
 }
 
+test("adding a level never moves the page under the finger, and Start HSK 1 says it is working", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 1100 });
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route("**/data/hsk-1.json", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/");
+  const book = page.getByRole("button", { name: "Add HSK 1", exact: true });
+  await expect(book).toBeVisible();
+  await page.evaluate(() => document.fonts.ready); // the text is a line taller until its font loads
+  const before = await box(book);
+  await book.click();
+  await expect(book).toContainText("Adding…");
+  await expect(page.getByRole("status")).toHaveText("Adding HSK 1…"); // for screen readers
+  await expect(page.locator(".hero").getByRole("button", { name: "Adding HSK 1…" })).toBeVisible();
+  expect(await box(book)).toEqual(before);
+  answer();
+  await expect(page.getByRole("button", { name: "Start writing" })).toBeFocused();
+});
+
+test("counts over a thousand are written the same on a deck, turned on or off, as on the shelf", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Add HSK 6" }).click();
+  await expect(page.getByRole("list", { name: "Decks" })).toContainText("0 of 1,134 learned");
+  await openDeck(page, "HSK 6 · simplified");
+  await page.getByRole("button", { name: "Turn off HSK 6 · simplified" }).click();
+  await expect(page.getByRole("list", { name: "Turned-off decks" })).toContainText("1,134 words");
+});
+
 /** Open a session at phone size on the sample deck, without the words given. */
 async function startSession(page: Page, db: Db, without: string[] = []) {
   await page.setViewportSize({ width: 390, height: 844 });

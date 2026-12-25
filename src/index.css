@@ -611,6 +611,15 @@ button.tab[aria-current="page"] {
   margin: 1.1rem 0 1.25rem;
 }
 
+/* With no button below it, the band's own padding is enough. */
+.hero-word:last-child {
+  margin-bottom: 0;
+}
+
+.app.home > button {
+  align-self: flex-start;
+}
+
 .hero-action:has(.today) {
   margin-bottom: -0.35rem;
 }
@@ -1036,7 +1045,7 @@ button.new-deck {
 }
 
 /* Straight after the hero there is no gap to leave. */
-.hero + .notice:empty + .library {
+.hero + :is(.notice:empty, .visually-hidden) + .library {
   margin-top: 0;
 }
 
@@ -1144,6 +1153,7 @@ button.new-deck {
   .hero-word {
     flex: 1;
     min-width: 0;
+    margin-bottom: 0;
   }
 
   .hero-action {

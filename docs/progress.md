@@ -37,9 +37,9 @@ The Bookshelf Learn page is built on `feat/bookshelf-learn` and waits for the us
 
 ## Next step
 
-Look at the Bookshelf page (`npm run dev`, open `/?seed`, reload `/`), then type: `/polish`
+Look at the Bookshelf page (`npm run dev`, open `/?seed`, reload `/`); `/polish` is done (2026-12-25). Then open its pull request and merge it (merging deploys: needs approval and green CI).
 
-After that, open its pull request and merge it (needs approval and green CI). Then `/retro`: it covers milestone 8, `/polish`, `/deploy`, freehand writing, the new look and the bookshelf, all since the last one. `/architecture-review` is due after it (last one after milestone 6). If freehand writing refuses correct writing or accepts wrong characters: `/debug <what you wrote and what happened>`.
+Then `/retro`: it covers milestone 8, `/polish`, `/deploy`, freehand writing, the new look and the bookshelf, all since the last one. `/architecture-review` is due after it (last one after milestone 6). If freehand writing refuses correct writing or accepts wrong characters: `/debug <what you wrote and what happened>`.
 
 Assumption to watch: the first database schema change now meets real installed apps, and "Reload brings the new version" was never tested with a real newer build (docs/architecture.md).
 
@@ -52,4 +52,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-25, branch `feat/bookshelf-learn`: format, lint, typecheck and unit tests (438/438) passed with no warnings; e2e run twice through: 384 passed, 2 skipped (193 tests; the skipped one needs the real host). The new look and the bookshelf are not tried on a real iPad or iPhone.
+2026-12-25, branch `feat/bookshelf-learn`: format, lint, typecheck and unit tests (438/438) passed with no warnings; e2e run twice through: 404 passed, 2 skipped (203 tests; the skipped one needs the real host). The new look and the bookshelf are not tried on a real iPad or iPhone.

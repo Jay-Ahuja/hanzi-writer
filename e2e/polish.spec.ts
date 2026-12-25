@@ -194,6 +194,8 @@ for (const scheme of ["light", "dark"] as const) {
         await goHome(page);
         await expect(page.getByRole("alert")).toBeVisible();
         await shoot(page, "home-error");
+        const again = await page.getByRole("button", { name: "Try again" }).boundingBox();
+        expect(again!.width).toBeLessThan(200); // as wide as its words, not the page
         await db.openDb();
         await page.getByRole("button", { name: "Try again" }).click();
         await expectToday(page, 0, 2);
@@ -230,6 +232,62 @@ for (const scheme of ["light", "dark"] as const) {
         await openDeck(page, "HSK 1 · simplified");
         await expect(page.locator(".cover-glyph svg")).toHaveCount(9); // 1 on (the sample deck has no words left), 2 off, 6 on the shelf
         await shoot(page, "home-bookshelf", { tab: true });
+      });
+
+      test("bookshelf: loading, adding, a failed add, an empty shelf, many decks with long names", async ({
+        page,
+        consoleErrors,
+      }) => {
+        test.slow(); // eleven decks, made one by one
+        await holdFetches(page, "data/hsk-1|strokes/");
+        await page.goto("/");
+        await expect(page.getByRole("button", { name: "Start HSK 1" })).toBeVisible();
+        await shoot(page, "home-covers-loading");
+        // Feedback must not wait for the network.
+        const wait = await page.evaluate(async () => {
+          const book = document.querySelector<HTMLElement>('[aria-label="Add HSK 1"]')!;
+          const start = performance.now();
+          book.click();
+          while (!book.textContent!.includes("Adding")) await new Promise(requestAnimationFrame);
+          return performance.now() - start;
+        });
+        expect(wait).toBeLessThan(100);
+        await shoot(page, "home-adding");
+        await release(page);
+        await expect(page.getByRole("button", { name: "Start writing" })).toBeFocused();
+
+        await page.route("**/data/hsk-2.json", (route) => route.fulfill({ status: 500, body: "down" }));
+        await openHome(page, "Add HSK 2");
+        await expect(page.getByRole("alert")).toBeInViewport();
+        await page.screenshot({ path: `${OUT}/home-add-failed-view-${width}-${scheme}.png` });
+        await shoot(page, "home-add-failed");
+        await page.unroute("**/data/hsk-2.json");
+        consoleErrors.length = 0; // the browser logs the deliberate 500
+
+        for (const level of ["2", "3", "4", "5", "6", "7–9"]) {
+          await openHome(page, `Add HSK ${level}`);
+          await expect(
+            page.getByRole("button", { name: `Options for HSK ${level} · simplified` }),
+          ).toBeFocused();
+        }
+        await makeDeck(page, "Words from my Tuesday evening conversation class at the library", "一心一意");
+        await makeDeck(page, LONG, "老师\n学生");
+        await makeDeck(page, `${LONG} off`, "茶");
+        for (const name of ["HSK 5 · simplified", "HSK 7–9 · simplified", `${LONG} off`]) {
+          await openDeck(page, name);
+          await openHome(page, `Turn off ${name}`);
+          await expect(page.getByRole("button", { name: `Turn on ${name}` })).toBeFocused();
+        }
+        await openDeck(page, LONG);
+        await expect(page.getByText("You have every simplified level.")).toBeVisible();
+        await expect(page.locator(".cover-glyph svg")).toHaveCount(10); // 7 levels, 3 own decks
+        await shoot(page, "home-many", { tab: true });
+      });
+
+      test("bookshelf: a four-character next word", async ({ page }) => {
+        await makeDeck(page, "Idioms", "一心一意");
+        await expect(page.locator(".hero .char-box svg.glyph")).toHaveCount(4);
+        await shoot(page, "home-four-characters");
       });
 
       test("weak: empty, loading, normal, error, practice", async ({ page, db }) => {
