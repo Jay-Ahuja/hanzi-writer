@@ -46,6 +46,9 @@ export default defineConfig({
       workbox: {
         // Control the page on the first visit too, so what it fetches is cached from the start.
         clientsClaim: true,
+        // A new version takes over at once. Without it, it waits until every tab with the app is closed,
+        // and reloading never shows it. The plugin sets this only when `injectRegister` is left out.
+        skipWaiting: true,
         globPatterns: [
           "**/*.{js,css,html,svg,png,webmanifest,woff2}",
           "data/hsk-*.json",

@@ -20,7 +20,11 @@ All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27), and freehan
 
 ## In progress
 
-Audio pronunciation (`docs/specs/02-audio.md`): milestone 1 is done (pull request #6; the user approved the merge on 2026-12-25). Milestones 2 and 3 are not started. Work goes on a branch and through a pull request; merging needs the user's OK (docs/guardrails.md).
+Audio pronunciation (`docs/specs/02-audio.md`): milestone 1 is done (pull request #6; the user approved the merge on 2026-12-25). Milestones 2 and 3 are not started.
+
+Updates that reach the learner (branch `fix/app-updates`, not merged yet): until it is live, a browser that already has the app keeps the old version, reload or not, until every tab with it is closed. That is why no speaker button showed on the user's laptop on 2026-12-25.
+
+Work goes on a branch and through a pull request; merging needs the user's OK (docs/guardrails.md).
 
 ## Blockers / known bugs
 
