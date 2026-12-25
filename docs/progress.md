@@ -59,4 +59,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-25, branch `t3/redesign-writing-practice-ui` with `main` (75a815e, freehand writing) merged in: format, lint, typecheck, unit tests (423/423) and the production build passed with no warnings; e2e 178 passed, 1 skipped (it needs the real host). The new look is not tried on a real iPad or iPhone.
+2026-12-25, branch `t3/research-prioritize-app-features` (audio milestone 1): format, lint, typecheck, unit tests (458/458) and the production build passed with no warnings; e2e twice through, 198 passed and 1 skipped (it needs the real host) each time. Neither the new look nor audio is tried on a real iPad or iPhone.
