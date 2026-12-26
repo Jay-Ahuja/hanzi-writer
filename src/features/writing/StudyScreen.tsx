@@ -50,7 +50,7 @@ export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: stri
         <div className="session-meta">
           <p role="status" className="notice">
             {audio.failed
-              ? "Couldn't play the word. Tap the speaker to try again."
+              ? "No audio for this word on this device"
               : notice?.kind === "saved"
                 ? notice.text
                 : ""}

@@ -1,4 +1,5 @@
 import { loadRecording } from "../../data/recordings.ts";
+import { deviceVoice, unlockSpeech } from "./deviceVoice.ts";
 import { createSpeaker, type Sound } from "./speaker.ts";
 
 /**
@@ -13,6 +14,7 @@ let context: AudioContext | undefined;
  * Never throws: a browser without sound still lets the learner study, in silence.
  */
 export function unlockSound(): void {
+  unlockSpeech();
   try {
     context ??= new AudioContext();
   } catch {
@@ -38,9 +40,10 @@ async function loadSound(key: string): Promise<Sound> {
   };
 }
 
-/** The one voice of the app: a word at a time, whichever screen asks. */
+/** The one voice of the app: a word at a time, whichever screen asks; the device voice when there is no recording. */
 export const speaker = createSpeaker({
   load: loadSound,
+  voice: deviceVoice,
   ready: async () => {
     if (context && context.state !== "running") await context.resume();
   },

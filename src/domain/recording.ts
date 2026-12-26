@@ -15,3 +15,8 @@ export interface RecordingIndex {
 export function recordingKey(hanzi: string, pinyin: string): string {
   return `${hanzi}|${pinyinKey(pinyin)}`;
 }
+
+/** The characters of a `recordingKey`: what the device voice says when there is no recording. */
+export function hanziOf(key: string): string {
+  return key.slice(0, key.indexOf("|"));
+}

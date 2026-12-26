@@ -1,6 +1,7 @@
 import { test as base, expect, type Page } from "@playwright/test";
 import type { E2eDump } from "../src/dev/testHooks.ts";
 import type { SeedOptions } from "../src/db/seed.ts";
+import { fakeSpeech } from "./sound.ts";
 
 /** Data helpers that run inside the page, through the app's own Dexie schema (src/dev/testHooks.ts). */
 export interface Db {
@@ -45,6 +46,8 @@ export const test = base.extend<{ db: Db; consoleErrors: string[] }>({
         );
         return;
       }
+      // Silent, and no device voice, unless a test gives it some (sound.ts `listen`).
+      await fakeSpeech(page);
       await page.goto("/");
       // main.tsx installs the hooks after a dynamic import, which can finish after "load":
       // wait for them before every call (also after a test reloads the page).

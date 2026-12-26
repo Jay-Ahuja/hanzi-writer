@@ -24,8 +24,9 @@ export default defineConfig({
   plugins: [
     react(),
     // Offline PWA (spec: offline, decision #41; AC19). Precache: the app shell, HSK lists, the
-    // character table and the strokes of every HSK character, in packs. Cached on first use: CC-CEDICT
-    // shards and other characters' stroke files. Not active on the dev server.
+    // character table, the index of recordings and the strokes of every HSK character, in packs.
+    // Cached on first use: CC-CEDICT shards, other characters' stroke files and packs of recordings
+    // (spec 02 #5, AC40). Not active on the dev server.
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: "script-defer",
@@ -54,6 +55,8 @@ export default defineConfig({
           "data/hsk-*.json",
           "data/characters.json",
           "data/LICENSES.txt",
+          // Which recording says which word; it changes with the packs, so it updates with the app.
+          "data/audio/index.json",
         ],
         // 404.html is the host's, not the app's; it must not be able to fail the all-or-nothing precache.
         globIgnores: ["strokes/**", "data/cedict/**", "404.html"],
@@ -75,6 +78,14 @@ export default defineConfig({
             urlPattern: ({ url }) => url.pathname.startsWith("/data/cedict/"),
             handler: "CacheFirst",
             options: { cacheName: "cedict", expiration: { maxEntries: 64 } },
+          },
+          {
+            // Packs are named after their content, so a kept one is never out of date. No limit: all
+            // of them are about 40 MB, and a pack dropped from the cache would leave its words silent
+            // offline.
+            urlPattern: ({ url }) => url.pathname.startsWith("/data/audio/") && url.pathname.endsWith(".bin"),
+            handler: "CacheFirst",
+            options: { cacheName: "audio" },
           },
         ],
       },

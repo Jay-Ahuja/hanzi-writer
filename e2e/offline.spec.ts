@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { test, expect, expectToday } from "./fixtures.ts";
-import { onlyRecordingsMissing } from "./sound.ts";
+import { heard, listen, onlyRecordingsMissing, packUrl } from "./sound.ts";
 import { waitForOffline, writeCharacter } from "./strokes.ts";
 import { HSK_LEVELS, type HskWord } from "../src/domain/hsk.ts";
 import { hskCharacters } from "../scripts/lib/precache.ts";
@@ -36,6 +36,47 @@ test("after the first load, a review session on an HSK deck completes with the n
   await result.getByRole("button", { name: /^Good/ }).click();
   await expect(page.getByRole("heading", { name: "student" })).toBeVisible();
   expect(await db.sessionLogs()).toEqual([expect.objectContaining({ finalGrade: "good" })]);
+  checkMissing();
+});
+
+test("a recording heard once plays again with the network off; a word whose recording was never fetched is said in the device voice (AC40)", async ({
+  page,
+  db,
+  context,
+  consoleErrors,
+}) => {
+  test.setTimeout(180_000);
+  await listen(page);
+  await db.seed({ reviews: true });
+  await page.goto("/");
+  await waitForOffline(page);
+  const grid = page.getByTestId("writing-grid");
+  const result = page.getByRole("region", { name: "Result" });
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await writeCharacter(page, grid, "老");
+  await writeCharacter(page, grid, "师");
+  await expect.poll(() => heard(page)).toEqual(["老师 starts", "老师 ends"]);
+  // Workbox answers first and writes the cache in the background: wait for the write.
+  const pack = (hanzi: string, pinyin: string) => packUrl(hanzi, pinyin).replace("**", "");
+  expect(pack("学生", "xuésheng")).not.toBe(pack("老师", "lǎoshī")); // or 学生's would be kept too
+  const cached = (url: string) => page.evaluate(async (u) => (await caches.match(u)) !== undefined, url);
+  await expect.poll(() => cached(pack("老师", "lǎoshī"))).toBe(true);
+  expect(await cached(pack("学生", "xuésheng"))).toBe(false);
+  await page.getByRole("button", { name: "Leave session" }).click(); // 老师 is still due
+
+  await context.setOffline(true);
+  const checkMissing = onlyRecordingsMissing(page, consoleErrors);
+  await page.reload();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await writeCharacter(page, grid, "老");
+  await writeCharacter(page, grid, "师");
+  await expect.poll(() => heard(page)).toEqual(["老师 starts", "老师 ends"]);
+  await result.getByRole("button", { name: /^Good/ }).click();
+  await writeCharacter(page, grid, "学");
+  await writeCharacter(page, grid, "生");
+  await expect
+    .poll(async () => (await heard(page)).slice(2))
+    .toEqual(["学生 said by Tingting zh-CN starts", "学生 said by Tingting zh-CN ends"]);
   checkMissing();
 });
 

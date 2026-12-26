@@ -19,7 +19,7 @@ interface Props {
   characters: CharacterResult[];
   proposed: Grade;
   saving: boolean;
-  audio: Pick<WordAudio, "available" | "playing" | "play">;
+  audio: Pick<WordAudio, "playing" | "play">;
   onGrade(grade: Grade): void;
   /** Save edited English and note; resolves null once saved, or why not. */
   onEditText(text: CardText): Promise<string | null>;
@@ -92,7 +92,7 @@ export function ResultScreen({ card, characters, proposed, saving, audio, onGrad
                 ))
               : card.pinyin}
           </p>
-          {audio.available && <SpeakerButton playing={audio.playing} onPlay={audio.play} />}
+          <SpeakerButton playing={audio.playing} onPlay={audio.play} />
         </div>
         <p className="result-english">
           {card.english}
