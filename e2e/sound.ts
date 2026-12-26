@@ -23,6 +23,8 @@ type What = "starts" | "stops" | "ends";
 
 declare global {
   interface Window {
+    /** How often the page unlocked speech by speaking an empty utterance (`unlockSpeech`). */
+    __speechUnlocks?: number;
     /** Recordings by size, and the device voice by what it says, in the order they happened. */
     __sound?: (
       { what: What; bytes: number; state: AudioContextState } | { what: What; said: string; voice: string }
@@ -62,7 +64,8 @@ export const MAC_VOICES: FakeVoice[] = [
  * Stand in for the browser's speech (`speechSynthesis`), which in headless Chromium really speaks
  * through the machine's voices. Shaped on what Chromium did (2026-12-25): `getVoices()` is empty until
  * `voiceschanged`, and `cancel()` ends the current utterance with an error. Each utterance lasts
- * `ms`. What is said goes into `window.__sound`; an empty utterance (the unlock in a tap) is left out.
+ * `ms`. What is said goes into `window.__sound`; an empty utterance (the unlock in a tap) is only
+ * counted, in `window.__speechUnlocks`.
  * `fixtures.ts` installs it with no voices in every test; `listen` again with some.
  */
 export async function fakeSpeech(page: Page, voices: FakeVoice[] = [], ms = 300): Promise<void> {
@@ -87,7 +90,10 @@ export async function fakeSpeech(page: Page, voices: FakeVoice[] = [], ms = 300)
       const synth = Object.assign(new EventTarget(), {
         getVoices: () => listed,
         speak(utterance: FakeUtterance) {
-          if (!utterance.text) return;
+          if (!utterance.text) {
+            window.__speechUnlocks = (window.__speechUnlocks ?? 0) + 1;
+            return;
+          }
           synth.cancel();
           note(utterance, "starts");
           const timer = window.setTimeout(() => {
@@ -105,6 +111,11 @@ export async function fakeSpeech(page: Page, voices: FakeVoice[] = [], ms = 300)
           note(utterance, "stops");
           utterance.onerror?.(Object.assign(new Event("error"), { error: "interrupted" }));
         },
+      });
+      // Getters, as the browser's are: what is being said now.
+      Object.defineProperties(synth, {
+        speaking: { get: () => current !== undefined },
+        pending: { get: () => false },
       });
       setTimeout(() => {
         listed = voices;

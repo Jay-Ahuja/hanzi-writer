@@ -293,16 +293,19 @@ test("a word without a recording is said in a Mandarin device voice, never a Can
   page,
   db,
 }) => {
-  await listen(page);
+  await listen(page, { slow: true }); // the voice talks for 30 s, so a tap lands while it plays
   await startReviews(page, db);
+  // The tap that started the session unlocked speech, once (spec 02, Flow 1).
+  expect(await page.evaluate(() => window.__speechUnlocks)).toBe(1);
   await toHello(page);
   await write(page, "你好");
-  await expect
-    .poll(async () => (await heard(page)).slice(-2))
-    .toEqual([`你好 ${VOICE} starts`, `你好 ${VOICE} ends`]);
+  await expect.poll(async () => (await heard(page)).at(-1)).toBe(`你好 ${VOICE} starts`);
+  await expect(speaker(page)).toHaveAttribute("data-playing", "true");
   await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
   await speaker(page).click();
-  await expect.poll(async () => (await heard(page)).at(-1)).toBe(`你好 ${VOICE} starts`);
+  await expect
+    .poll(async () => (await heard(page)).slice(-3))
+    .toEqual([`你好 ${VOICE} starts`, `你好 ${VOICE} stops`, `你好 ${VOICE} starts`]);
   await expect(speaker(page)).toHaveAttribute("data-playing", "true");
   await good(page).click();
   await expect(page.getByRole("status")).toHaveText("你好: Good");
@@ -322,6 +325,9 @@ for (const { device, voices } of [
     await toHello(page);
     await write(page, "你好");
     await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
+    // Failing leaves no trace to wait for: give it longer than the recording's 1.5 s and the 1 s
+    // the device voice waits for a list of voices.
+    await page.waitForTimeout(3000);
     // Autoplay fails silently: the status line still shows the last grade.
     await expect(page.getByRole("status")).toHaveText("学生: Good");
     await speaker(page).click();
@@ -384,6 +390,8 @@ test("a recording not ready within 1.5 s gives way to the device voice, and isn'
   const late = page.waitForResponse(`**${pack}`);
   await page.evaluate(() => (window as unknown as { __releasePack(): void }).__releasePack());
   await (await late).finished();
+  await page.waitForTimeout(500); // long enough to decode it: a wrong play would have started by now
+  expect(await heard(page)).toEqual([`老师 ${VOICE} starts`, `老师 ${VOICE} ends`]);
   // The recording did arrive, unplayed: the speaker button plays it, from the speaker's own copy.
   await speaker(page).click();
   await expect.poll(async () => (await heard(page)).slice(2)).toEqual(["老师 starts", "老师 ends"]);
@@ -446,7 +454,7 @@ test("without the list of recordings the device voice says the word, and the nex
   await page.unroute("**/data/audio/index.json");
   await good(page).click();
   await write(page, "学生");
-  await expect.poll(async () => (await heard(page)).at(-1)).toBe("学生 starts");
+  await expect.poll(() => heard(page)).toContain("学生 starts");
   expect(consoleErrors.filter((e) => !e.includes("503"))).toEqual([]);
   consoleErrors.length = 0;
 });

@@ -68,6 +68,10 @@ const { clips, ambiguous, unknown, toCheck } = chooseClips(
     checked,
   },
 );
+// The rules come first: a word heard but no longer ambiguous, or a character's reading a syllable
+// already says, keeps the recording the rules give it.
+const unused = Object.keys(checked).filter((word) => !toCheck.some((c) => c.word === word));
+if (unused.length) console.warn(`${CHECKED}: not needed any more, so not used: ${unused.join(", ")}`);
 const earlierIndex = join(OUT, "index.json");
 const earlier = existsSync(earlierIndex)
   ? (() => {

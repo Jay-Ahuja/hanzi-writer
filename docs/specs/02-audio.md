@@ -101,7 +101,7 @@ Unhappy paths: no recording, or it isn't ready within 1.5 s → the device voice
 
 - [audio-cmn](https://github.com/hugolpz/audio-cmn) (CC BY-SA 4.0; speakers Yue Tan and Chen Wang) is used only when building the data. The app contacts no other server. It is credited on About and in `public/data/SOURCES.md`.
 - The device voice is the browser's Web Speech API. Only voices are chosen; no text goes to a service of ours. Some browsers' voices work online only.
-- Coverage: 81% of HSK 1–6 words (4,378 of 5,419) and 46% of levels 7–9 have a word recording. About 30 MB for HSK words, up to about 45 MB with the extra dictionary words and syllables.
+- Coverage: 81% of HSK 1–6 words (4,378 of 5,419) and 46% of levels 7–9 have a word recording. As built (milestone 2, with syllables and before any checked readings): 79% of HSK 1–6 (4,297) and 46% of levels 7–9 (2,587 of 5,615). About 30 MB for HSK words, up to about 45 MB with the extra dictionary words and syllables.
 - The clips are not precached. Packs are cached on first use and stay small enough to load while a word is being written (aim for under 100 KB each).
 - No cost.
 
