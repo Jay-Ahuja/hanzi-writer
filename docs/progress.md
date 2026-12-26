@@ -21,9 +21,11 @@ All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27), and freehan
 
 ## In progress
 
-The rename to Morning Ink (branch `feat/morning-ink`) waits for the user's OK to merge (merging deploys).
+Audio pronunciation (`docs/specs/02-audio.md`): milestone 1 is done (pull request #6; the user approved the merge on 2026-12-25). Milestones 2 and 3 are not started.
 
-Audio pronunciation (`docs/specs/02-audio.md`): milestone 1 is done (pull request #6; the user approved the merge on 2026-12-25). Milestones 2 and 3 are not started. Work goes on a branch and through a pull request; merging needs the user's OK (docs/guardrails.md).
+Updates that reach the learner (branch `fix/app-updates`, pull request #10, not merged yet): until it is live, a browser that already has the app keeps the old version, reload or not, until every tab with it is closed. That is why no speaker button showed on the user's laptop on 2026-12-25, and it holds back the new name and icon too.
+
+Work goes on a branch and through a pull request; merging needs the user's OK (docs/guardrails.md).
 
 ## Blockers / known bugs
 
