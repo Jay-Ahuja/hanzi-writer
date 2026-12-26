@@ -69,7 +69,7 @@ export function AboutScreen({ onDone }: { onDone(): void }) {
   return (
     <main className="app">
       <ScreenHeader title="About" headingRef={headingRef} onBack={onDone} />
-      <p className="lede">Hanzi Writer is a free, personal app for practising handwritten Chinese.</p>
+      <p className="lede">Morning Ink is a free, personal app for practising handwritten Chinese.</p>
       <p>Your words and progress stay in this browser.</p>
       <h2>Data sources</h2>
       <p>
@@ -89,8 +89,8 @@ export function AboutScreen({ onDone }: { onDone(): void }) {
       </ul>
       <p>
         Strokes are drawn and checked by{" "}
-        <NewTabLink name="Hanzi Writer" url="https://github.com/chanind/hanzi-writer" /> (MIT), a library this
-        app is named after but not made by. <NewTabLink name="Software licences" url={LICENSES_URL} /> has the
+        <NewTabLink name="Hanzi Writer" url="https://github.com/chanind/hanzi-writer" /> (MIT), a separate
+        library with its own makers. <NewTabLink name="Software licences" url={LICENSES_URL} /> has the
         notices of every library in it.
       </p>
     </main>

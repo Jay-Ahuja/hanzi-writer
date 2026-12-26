@@ -24,7 +24,7 @@ test("strictness is saved, survives a reload, and Learn goes home", async ({ pag
   await setStrictness(page, "Lenient");
 
   await goHome(page);
-  await expect(page.getByRole("heading", { name: "Hanzi Writer", level: 1 })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Morning Ink", level: 1 })).toBeFocused();
 
   await page.reload();
   await openSettings(page);

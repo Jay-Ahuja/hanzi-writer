@@ -30,8 +30,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       injectRegister: "script-defer",
       manifest: {
-        name: "Hanzi Writer",
-        short_name: "Hanzi Writer",
+        name: "Morning Ink",
+        short_name: "Morning Ink",
         description: "Write Chinese words by hand, with spaced repetition.",
         display: "standalone",
         start_url: "/",
@@ -40,7 +40,7 @@ export default defineConfig({
         icons: [
           { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" },
-          { src: "icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          { src: "icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
       workbox: {

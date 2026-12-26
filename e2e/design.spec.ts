@@ -41,7 +41,7 @@ for (const width of [390, 1280]) {
       await expect(tabs(page).locator("[aria-current]")).toHaveCount(1);
     }
     await tab(page, "Learn").click();
-    await expect(page.getByRole("heading", { name: "Hanzi Writer", level: 1 })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Morning Ink", level: 1 })).toBeFocused();
 
     await page.getByRole("button", { name: "Start writing" }).click();
     await expect(grid(page)).toBeVisible();
