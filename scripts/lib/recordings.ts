@@ -20,9 +20,11 @@ export function wordOfFile(name: string): string | undefined {
 /**
  * The pinyin a syllable recording says ("cmn-chang2.mp3" → cháng, "cmn-lv4.mp3" → lǜ), or undefined for
  * anything but one plain syllable: audio-cmn also has "cmn-_lvan1.mp3" and "cmn-jv4.mp3", left out.
+ * Neutral tones (tone 5) are left out too: that set, a5 to bing5 only, holds more than the syllable
+ * (cmn-ba5.mp3 is in French, heard by the user on 2026-12-25).
  */
 export function syllableOfFile(name: string): string | undefined {
-  const numbered = /^cmn-([a-z]+[1-5])\.mp3$/.exec(name)?.[1];
+  const numbered = /^cmn-([a-z]+[1-4])\.mp3$/.exec(name)?.[1];
   const pinyin = numbered && fromNumbered(numbered);
   return pinyin && syllables(pinyin, 1) ? pinyin : undefined;
 }

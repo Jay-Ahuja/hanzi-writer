@@ -128,6 +128,7 @@ describe("audio/", () => {
       ["用人", "yòngren"],
       ["用人", "yòngrén"],
       ["的", "de"], // no syllable recording of a neutral-tone de
+      ["吧", "ba"], // audio-cmn's neutral-tone syllables aren't used: cmn-ba5.mp3 is in French
     ])
       if (!heard(hanzi, pinyin)) expect(clips[recordingKey(hanzi, pinyin)], hanzi).toBeUndefined();
   });

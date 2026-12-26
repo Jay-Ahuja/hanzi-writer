@@ -281,8 +281,13 @@ test("Undo back to a result screen doesn't say the word, but its speaker button 
 
 const VOICE = "said by Tingting zh-CN"; // the first mainland voice in MAC_VOICES, after a Taiwan and a Cantonese one
 
-/** Write the sample deck's first two words, graded Good: 你好, which has no recording, comes next. */
+/**
+ * Write the sample deck's first two words, graded Good: 你好, which has no recording, comes next. A test
+ * that writes three words takes 20–30 s, near the 30 s default (one timed out with the offline tests
+ * running beside it), so it gets 60.
+ */
 async function toHello(page: Page) {
+  test.setTimeout(60_000);
   for (const word of ["老师", "学生"]) {
     await write(page, word);
     await good(page).click();

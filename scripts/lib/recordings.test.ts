@@ -97,7 +97,14 @@ describe("syllableOfFile", () => {
   it("reads a syllable recording's pinyin, with ü written v", () => {
     expect(syllableOfFile("cmn-chang2.mp3")).toBe("cháng");
     expect(syllableOfFile("cmn-lv4.mp3")).toBe("lǜ");
-    expect(syllableOfFile("cmn-ba5.mp3")).toBe("ba");
+  });
+
+  it("leaves out the neutral-tone set, which says more than the syllable", () => {
+    // audio-cmn's tone5 files run up to four times as long as the others, and the user heard French
+    // in cmn-ba5.mp3 (2026-12-25, played for 吧 ba). Tones 1–4 are 2.6–6.3 KB each, like one syllable.
+    for (const name of ["cmn-ba5.mp3", "cmn-a5.mp3", "cmn-bing5.mp3"])
+      expect(syllableOfFile(name), name).toBeUndefined();
+    expect(syllableOfFile("cmn-ba4.mp3")).toBe("bà");
   });
 
   it("leaves out names that aren't one plain syllable", () => {
