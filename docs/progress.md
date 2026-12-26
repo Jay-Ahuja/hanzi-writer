@@ -23,7 +23,11 @@ All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27), and freehan
 
 The rename to Morning Ink is live (2026-12-25; the 4 live smoke tests pass). Not checked on a real iPhone or iPad: a copy already on the home screen may keep the old name and icon until it is deleted and added again (export a backup first).
 
-Audio pronunciation (`docs/specs/02-audio.md`): milestone 1 is done (pull request #6; the user approved the merge on 2026-12-25). Milestones 2 and 3 are not started. Work goes on a branch and through a pull request; merging needs the user's OK (docs/guardrails.md).
+Audio pronunciation (`docs/specs/02-audio.md`): milestone 1 is done (pull request #6; the user approved the merge on 2026-12-25). Milestones 2 and 3 are not started.
+
+Updates now reach the learner (pull request #10, merged 2026-12-25): before it, a browser that already had the app kept the old version, reload or not, until every tab with it was closed. The first load after a release still shows the old version; the next one shows the new. Tried in Chromium only, not in Safari or on an iPad.
+
+Work goes on a branch and through a pull request; merging needs the user's OK (docs/guardrails.md).
 
 ## Blockers / known bugs
 
