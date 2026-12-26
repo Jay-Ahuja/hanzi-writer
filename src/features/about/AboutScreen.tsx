@@ -38,7 +38,7 @@ const SOURCES: { what: string; source: Link; licence: Link }[] = [
   },
   {
     // audio-cmn's own citation, which it asks for in full.
-    what: "Recordings of words, by Chen Wang, Yue Tan, Nicolas Vion and Hugo Pierre Lopez",
+    what: "Recordings of words and syllables, by Chen Wang, Yue Tan, Nicolas Vion and Hugo Pierre Lopez",
     source: { name: "audio-cmn", url: "https://github.com/hugolpz/audio-cmn" },
     licence: CC_BY_SA,
   },
