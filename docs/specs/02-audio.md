@@ -61,14 +61,14 @@ Unhappy paths: no recording, or it isn't ready within 1.5 s → the device voice
 - **Settings** gains `autoplay: boolean`, default true. No schema version is needed: a missing field reads as the default, as `writingMode` does. Backups include it without a new format: a file without it imports as On, and an older app ignores it.
 - **Recordings** are static files, not learner data, and are never in a backup. The build script takes audio-cmn's 24 kbit/s MP3s at a pinned commit and writes:
   - an index from `hanzi|pinyinKey(pinyin)` to a clip, for both scripts, so a clip can only play for the reading it belongs to;
-  - the clips in packs, not one file each: the site already has about 9,700 files, and Cloudflare's free plan allows 20,000.
+  - the clips in packs, not one file each: the site already has about 9,700 files, and Cloudflare's free plan allows 20,000. A rebuild only adds packs: a clip already in a committed pack stays there (#19).
 - Clips included: every audio-cmn word that is in an HSK list or CC-CEDICT, plus the single syllables that single-character words need.
 
 **Which clip a card gets**, first match wins:
 
 1. One character with one reading, or a longer word with one reading: the word's recording.
 2. One character with several readings (276 in the HSK lists, e.g. 长 cháng / zhǎng): the syllable recording that matches the card's pinyin and tone.
-3. A longer word with several readings (62 recorded HSK words, e.g. 便宜), or a character whose syllable has no recording (的, 了, 句): its recording, only once a person has listened to it and noted its reading in a checked list.
+3. A longer word with several readings (62 recorded HSK words, e.g. 便宜), or a character whose syllable has no recording (的, 了, 句): its recording, only once a person has listened to it and noted its reading in a checked list (`scripts/data/checked-readings.json`, made with the page `npm run data:audio` writes to `.data-cache/listen.html`, #21).
 4. Otherwise: the device voice.
 
 ## Rules and edge cases
@@ -101,7 +101,7 @@ Unhappy paths: no recording, or it isn't ready within 1.5 s → the device voice
 
 - [audio-cmn](https://github.com/hugolpz/audio-cmn) (CC BY-SA 4.0; speakers Yue Tan and Chen Wang) is used only when building the data. The app contacts no other server. It is credited on About and in `public/data/SOURCES.md`.
 - The device voice is the browser's Web Speech API. Only voices are chosen; no text goes to a service of ours. Some browsers' voices work online only.
-- Coverage: 81% of HSK 1–6 words (4,378 of 5,419) and 46% of levels 7–9 have a word recording. About 30 MB for HSK words, up to about 45 MB with the extra dictionary words and syllables.
+- Coverage: 81% of HSK 1–6 words (4,378 of 5,419) and 46% of levels 7–9 have a word recording. As built (milestone 2, with syllables and before any checked readings): 79% of HSK 1–6 (4,294) and 46% of levels 7–9 (2,587 of 5,615). About 30 MB for HSK words, up to about 45 MB with the extra dictionary words and syllables.
 - The clips are not precached. Packs are cached on first use and stay small enough to load while a word is being written (aim for under 100 KB each).
 - No cost.
 
@@ -119,10 +119,10 @@ Numbering continues from spec 01.
 - [x] AC34: The speaker button on the result screen plays the word again, and tapping it doesn't grade or continue. [e2e]
 - [x] AC35: In a review, nothing plays and no speaker button shows before the result screen, in every prompt mode. [e2e]
 - [x] AC36: Grading, tapping to continue or leaving stops the sound; a recording that loads late is never played over another word. [unit + e2e]
-- [ ] AC37: A card gets a recording only for its own reading: 长 cháng and 长 zhǎng get different clips, a traditional card gets its simplified form's clip, and an unchecked ambiguous word gets none. [unit]
-- [ ] AC38: With no recording, a failed load, or one not ready in 1.5 s, the device voice says the word, using a Mandarin voice and never a Cantonese one. [unit + e2e]
-- [ ] AC39: With no recording and no Mandarin voice, autoplay is silent, the speaker button explains why, and the word can still be graded. [e2e]
-- [ ] AC40: A recording heard once plays again with the network off; one never fetched uses the device voice. [e2e]
+- [x] AC37: A card gets a recording only for its own reading: 长 cháng and 长 zhǎng get different clips, a traditional card gets its simplified form's clip, and an unchecked ambiguous word gets none. [unit]
+- [x] AC38: With no recording, a failed load, or one not ready in 1.5 s, the device voice says the word, using a Mandarin voice and never a Cantonese one. [unit + e2e]
+- [x] AC39: With no recording and no Mandarin voice, autoplay is silent, the speaker button explains why, and the word can still be graded. [e2e]
+- [x] AC40: A recording heard once plays again with the network off; one never fetched uses the device voice. [e2e]
 - [ ] AC41: A new word is said once when it appears, not again for later steps or characters, and its speaker button works in every step. [e2e]
 - [ ] AC42: With "Say words automatically" off, nothing plays by itself in the intro or on the result screen, and speaker buttons still work; the choice survives a reload. [e2e]
 - [ ] AC43: Autoplay is exported and imported; a backup without it imports as On. [unit]
@@ -173,7 +173,13 @@ After milestone 1 is live, try it on the iPad before building milestone 2: wheth
 | 16 | One reading written two ways | 140 recorded HSK words differ between the HSK list and CC-CEDICT. Where they differ only by a neutral tone (小心 xiǎoxin / xiǎoxīn) it is one reading and both get the recording; where full tones differ (高涨), or the neutral tone makes another word (用人 yòngren / yòngrén; 20 such words, listed by Claude in `scripts/lib/recordings.ts`), the word counts as ambiguous. This relaxes "never play that recording" for spelling differences | user (2026-12-25; proposed by Claude while building milestone 1) |
 | 17 | A recording that won't load, before the device voice exists | Autoplay is silent; after a tap the status line says "Couldn't play the word. Tap the speaker to try again." Milestone 2 replaces it with the device voice | Claude (building milestone 1) |
 | 18 | A slow recording, before the device voice exists | It plays when it arrives, if the word is still on its result screen; the 1.5 s limit comes with milestone 2, and must cover waiting for the device to allow sound (`ready` in `speaker.ts`), or a tap could show the playing icon forever | Claude (building milestone 1) |
+| 19 | Rebuilding the packs | A rebuild only adds: a clip already in a committed pack stays where it is, new clips go in new packs, and a pack no key uses any more is dropped. CC-CEDICT changes daily (on 2026-12-25 it gave 胜 a second reading, so its recording was dropped and the syllable took over); a full repack would rename every later pack and add up to 40 MB to the repository each time | Claude (building milestone 2) |
+| 20 | Which characters get syllables | Every character the HSK lists and CC-CEDICT give several readings, whether or not audio-cmn recorded it, so a custom deck's character gets one too. Neutral-tone syllables are not used: audio-cmn has them only from a5 to bing5, up to four times as long as a syllable, and the user heard French in the one played for 吧 ba (2026-12-25); 吧 ba now waits for the checked list. `jv4` (probably jù) and the names starting with `_` are left out, as nobody has heard them | Claude (building milestone 2) |
+| 21 | The checked list's page | `npm run data:audio` writes it to `.data-cache/listen.html`, next to the audio-cmn files it plays: tick each reading heard ("Heard" alone: none fits), Download, save as `scripts/data/checked-readings.json`, rebuild. It starts empty: 132 recordings (116 HSK words) use the device voice until then | Claude (building milestone 2) |
+| 22 | No recording and no voice | The speaker button shows on every result screen; a tap with nothing to play says "No audio for this word on this device", replacing #17's message | Claude (building milestone 2, as #17 planned) |
+| 23 | Which Mandarin voice | Mainland (zh-CN, zh-Hans-CN, cmn-CN), then Taiwan (zh-TW…); a bare "zh" or zh-SG is not used. Within one, a voice on the device (works offline), then the device's default, then the first listed. Waits up to 1 s for the browser to list its voices | Claude (building milestone 2) |
+| 24 | Offline | The index of recordings is precached (it changes with the packs); packs are kept once fetched, with no limit (about 40 MB if every one were heard) | Claude (building milestone 2) |
 
 ## Open questions
 
-None.
+- Proposed by Claude while building milestone 2, not built: 96 single-character HSK words have one reading and no recording of their own, but audio-cmn has their syllable (村 cūn, 虎 hǔ, 兔 tù…). Rule 2 gives syllables only to characters with several readings, so these get the device voice. Give them their syllable too?

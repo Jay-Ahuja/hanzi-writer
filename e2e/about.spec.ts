@@ -45,7 +45,9 @@ test("About, from Settings, credits every data source with its licence, and Back
   );
   // audio-cmn asks for its citation, speakers included (AC44).
   await expect(
-    sources.getByText("Recordings of words, by Chen Wang, Yue Tan, Nicolas Vion and Hugo Pierre Lopez"),
+    sources.getByText(
+      "Recordings of words and syllables, by Chen Wang, Yue Tan, Nicolas Vion and Hugo Pierre Lopez",
+    ),
   ).toBeVisible();
   // CC BY-SA asks for a note of changes.
   await expect(page.getByText(/shortened and corrected/)).toBeVisible();

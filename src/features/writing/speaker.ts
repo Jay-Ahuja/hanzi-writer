@@ -4,19 +4,33 @@ export interface Sound {
   start(onEnd: () => void): () => void;
 }
 
-/** `failed`: a tap on the speaker button that couldn't be answered. Autoplay fails silently. */
+/**
+ * `failed`: a tap on the speaker button found neither a recording nor a device voice. Autoplay fails
+ * silently.
+ */
 export type SpeakerState = "idle" | "playing" | "failed";
 
+/** How long a recording may take, loading and waiting for the device to allow sound (spec 02 #14, #18). */
+export const RECORDING_PATIENCE_MS = 1500;
+
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
 /**
- * Says one word at a time (spec 02). Whatever is loading or playing gives way to the next `say` or
- * `stop`, so a recording that loads late never plays over another word (AC36).
+ * Says one word at a time (spec 02): its recording if it is ready within 1.5 s, else the device voice.
+ * Whatever is loading or playing gives way to the next `say` or `stop`, so a recording or voice that
+ * answers late never plays over another word (AC36).
  */
 export function createSpeaker(device: {
-  /** Load a word's sound by its `recordingKey`. */
+  /** Load a word's recording by its `recordingKey`; rejects when there is none. */
   load(key: string): Promise<Sound>;
   /** Resolves once the device lets sound play; until a tap allows it, it may stay pending. */
   ready(): Promise<void>;
+  /** The word by its `recordingKey` in the device's Mandarin voice; undefined when it has none. */
+  voice(key: string): Promise<Sound | undefined>;
+  /** Resolves after `ms`; a stand-in in tests. */
+  wait?(ms: number): Promise<void>;
 }) {
+  const wait = device.wait ?? sleep;
   // Bumped by every say and stop, never reset. Whatever finishes later (a load, the device allowing
   // sound, the end of a stopped sound) does nothing unless the count is still the one it began with.
   let generation = 0;
@@ -50,11 +64,23 @@ export function createSpeaker(device: {
     return ++generation;
   }
 
-  async function play(key: string, mine: number, tapped: boolean) {
-    try {
+  /** The recording, once it can be heard; undefined when it fails or takes longer than the limit. */
+  async function recording(key: string): Promise<Sound | undefined> {
+    const ready = (async () => {
       const sound = await load(key);
       await device.ready();
-      if (mine !== generation) return;
+      return sound;
+    })().catch(() => undefined);
+    return Promise.race([ready, wait(RECORDING_PATIENCE_MS).then(() => undefined)]);
+  }
+
+  async function play(key: string, mine: number, tapped: boolean) {
+    let sound = await recording(key);
+    if (mine !== generation) return;
+    sound ??= await device.voice(key).catch(() => undefined);
+    if (mine !== generation) return;
+    try {
+      if (!sound) throw new Error(`No audio for ${key}`);
       cutOff = sound.start(() => {
         if (mine !== generation) return;
         cutOff = null;
@@ -62,7 +88,7 @@ export function createSpeaker(device: {
       });
       become("playing");
     } catch {
-      if (mine === generation) become(tapped ? "failed" : "idle");
+      become(tapped ? "failed" : "idle");
     }
   }
 

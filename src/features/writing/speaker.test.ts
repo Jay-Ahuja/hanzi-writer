@@ -25,10 +25,19 @@ function sound(name: string, log: string[]) {
 /** Let every promise already settled run its callbacks. */
 const settle = () => new Promise((done) => setTimeout(done, 0));
 
-/** A speaker whose loads the test settles by word, in the order they were asked for. */
-function setUp({ ready = () => Promise.resolve() } = {}) {
+/**
+ * A speaker whose loads the test settles by word, in the order they were asked for. The device has no
+ * voice unless `voice` gives one, and the 1.5 s a recording gets runs out only when the test calls
+ * `timeOut()` (the latest wait first).
+ */
+function setUp({
+  ready = () => Promise.resolve(),
+  voice = (_key: string): Promise<Sound | undefined> => Promise.resolve(undefined),
+} = {}) {
   const log: string[] = [];
   const loads: { key: string; load: ReturnType<typeof deferred<Sound>> }[] = [];
+  const waits: { ms: number; over: () => void }[] = [];
+  const voiced: string[] = [];
   const speaker = createSpeaker({
     ready,
     load: (key) => {
@@ -36,8 +45,28 @@ function setUp({ ready = () => Promise.resolve() } = {}) {
       loads.push({ key, load });
       return load.promise;
     },
+    voice: (key) => {
+      voiced.push(key);
+      return voice(key);
+    },
+    wait: (ms) => new Promise<void>((over) => waits.push({ ms, over })),
   });
-  return { log, loads, speaker };
+  const timeOut = (wait = waits.length - 1) => waits[wait].over();
+  return { log, loads, speaker, waits, timeOut, voiced };
+}
+
+/** A device whose voice says any word, noting it in `log` as "voice <key>". */
+function withVoice(log: string[]) {
+  const ends: (() => void)[] = [];
+  const voice = (key: string) =>
+    Promise.resolve<Sound>({
+      start(onEnd) {
+        log.push(`voice ${key} starts`);
+        ends.push(onEnd);
+        return () => log.push(`voice ${key} stops`);
+      },
+    });
+  return { voice, end: () => ends.at(-1)!() };
 }
 
 describe("createSpeaker", () => {
@@ -129,13 +158,14 @@ describe("createSpeaker", () => {
     expect(log).toEqual(["a starts"]);
   });
 
-  it("a load that fails after the learner moved on reports nothing", async () => {
-    const { loads, speaker } = setUp();
+  it("a load that fails after the learner moved on reports nothing, and doesn't ask for the voice", async () => {
+    const { loads, speaker, voiced } = setUp();
     speaker.say("a", { tapped: true });
     speaker.stop();
     loads[0].load.reject(new Error("offline"));
     await settle();
     expect(speaker.state()).toBe("idle");
+    expect(voiced).toEqual([]);
   });
 
   it("doesn't play once the device allows sound, if it was stopped while waiting for that", async () => {
@@ -148,6 +178,118 @@ describe("createSpeaker", () => {
     allowed.resolve();
     await settle();
     expect(log).toEqual([]);
+  });
+
+  it("says a word without a recording in the device voice at once (AC38)", async () => {
+    const log: string[] = [];
+    const device = withVoice(log);
+    const { loads, speaker, waits } = setUp({ voice: device.voice });
+    speaker.say("a");
+    loads[0].load.reject(new Error("No recording for a"));
+    await settle();
+    expect(log).toEqual(["voice a starts"]);
+    expect(speaker.state()).toBe("playing");
+    expect(waits.map((w) => w.ms)).toEqual([1500]); // it didn't have to wait for the limit
+    device.end();
+    expect(speaker.state()).toBe("idle");
+  });
+
+  it("gives a recording 1.5 s, then says the word in the device voice and drops the recording (AC38)", async () => {
+    const log: string[] = [];
+    const { loads, speaker, timeOut, voiced } = setUp({ voice: withVoice(log).voice });
+    speaker.say("a");
+    await settle();
+    expect(voiced).toEqual([]);
+    timeOut();
+    await settle();
+    expect(log).toEqual(["voice a starts"]);
+    loads[0].load.resolve(sound("a", log).sound);
+    await settle();
+    expect(log).toEqual(["voice a starts"]);
+  });
+
+  it("plays a recording that is ready within 1.5 s, and never asks for the voice", async () => {
+    const log: string[] = [];
+    const { loads, speaker, timeOut, voiced } = setUp({ voice: withVoice(log).voice });
+    speaker.say("a");
+    loads[0].load.resolve(sound("a", log).sound);
+    await settle();
+    timeOut();
+    await settle();
+    expect(log).toEqual(["a starts"]);
+    expect(voiced).toEqual([]);
+  });
+
+  it("counts waiting for the device to allow sound in the 1.5 s (spec 02 #18)", async () => {
+    const log: string[] = [];
+    const { loads, speaker, timeOut } = setUp({
+      ready: () => new Promise<void>(() => {}), // never allowed
+      voice: withVoice(log).voice,
+    });
+    speaker.say("a", { tapped: true });
+    loads[0].load.resolve(sound("a", log).sound);
+    await settle();
+    expect(log).toEqual([]);
+    timeOut();
+    await settle();
+    expect(log).toEqual(["voice a starts"]);
+    expect(speaker.state()).toBe("playing");
+  });
+
+  it("with no recording and no voice, autoplay is silent and a tap fails (AC39)", async () => {
+    const { loads, speaker, voiced } = setUp();
+    speaker.say("a");
+    loads[0].load.reject(new Error("No recording for a"));
+    await settle();
+    expect(voiced).toEqual(["a"]);
+    expect(speaker.state()).toBe("idle");
+    speaker.say("a", { tapped: true });
+    loads[1].load.reject(new Error("No recording for a"));
+    await settle();
+    expect(speaker.state()).toBe("failed");
+  });
+
+  it("a voice that fails to start is no voice", async () => {
+    const { loads, speaker } = setUp({ voice: () => Promise.reject(new Error("speech is broken")) });
+    speaker.say("a", { tapped: true });
+    loads[0].load.reject(new Error("No recording for a"));
+    await settle();
+    expect(speaker.state()).toBe("failed");
+  });
+
+  it("never says a word in the voice after the learner moved on, even when the voice answers late", async () => {
+    const log: string[] = [];
+    const device = withVoice(log);
+    const late = deferred<Sound | undefined>();
+    const { loads, speaker, timeOut } = setUp({
+      voice: (key) => (key === "a" ? late.promise : device.voice(key)),
+    });
+    speaker.say("a");
+    loads[0].load.reject(new Error("No recording for a"));
+    await settle();
+    speaker.say("b");
+    timeOut(); // b's recording is slow too
+    await settle();
+    expect(log).toEqual(["voice b starts"]);
+    late.resolve(await device.voice("a"));
+    await settle();
+    expect(log).toEqual(["voice b starts"]);
+    // And an old limit running out says nothing either.
+    speaker.stop();
+    timeOut(0);
+    await settle();
+    expect(log).toEqual(["voice b starts", "voice b stops"]);
+  });
+
+  it("stops the device voice at once", async () => {
+    const log: string[] = [];
+    const { loads, speaker } = setUp({ voice: withVoice(log).voice });
+    speaker.say("a");
+    loads[0].load.reject(new Error("No recording for a"));
+    await settle();
+    speaker.stop();
+    expect(log).toEqual(["voice a starts", "voice a stops"]);
+    expect(speaker.state()).toBe("idle");
   });
 
   it("tells subscribers when the state changes, until they leave", () => {

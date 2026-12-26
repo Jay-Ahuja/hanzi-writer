@@ -1,9 +1,10 @@
 import type { Page } from "@playwright/test";
 import { test, expect, openDeck, type Db } from "./fixtures.ts";
-import { heard, listen, packUrl } from "./sound.ts";
+import { heard, listen, MAC_VOICES, packUrl } from "./sound.ts";
 import { writeCharacter } from "./strokes.ts";
 
-// Spec 02, milestone 1: a word's recording on the result screen (AC33–AC36).
+// Spec 02: a word's recording on the result screen (milestone 1, AC33–AC36), and the device voice
+// when there is none (milestone 2, AC38, AC39). The device voice is fake (sound.ts `fakeSpeech`).
 
 const grid = (page: Page) => page.getByTestId("writing-grid");
 const result = (page: Page) => page.getByRole("region", { name: "Result" });
@@ -278,52 +279,136 @@ test("Undo back to a result screen doesn't say the word, but its speaker button 
   await expect.poll(async () => (await heard(page)).slice(2)).toEqual(["老师 starts"]);
 });
 
-test("a word without a recording shows no speaker button, and can be graded", async ({ page, db }) => {
-  await listen(page);
-  await startReviews(page, db);
+const VOICE = "said by Tingting zh-CN"; // the first mainland voice in MAC_VOICES, after a Taiwan and a Cantonese one
+
+/**
+ * Write the sample deck's first two words, graded Good: 你好, which has no recording, comes next. A test
+ * that writes three words takes 20–30 s, near the 30 s default (one timed out with the offline tests
+ * running beside it), so it gets 60.
+ */
+async function toHello(page: Page) {
+  test.setTimeout(60_000);
   for (const word of ["老师", "学生"]) {
     await write(page, word);
-    await expect(speaker(page)).toBeVisible();
     await good(page).click();
   }
+}
+
+test("a word without a recording is said in a Mandarin device voice, never a Cantonese one, and its speaker button says it again (AC38)", async ({
+  page,
+  db,
+}) => {
+  await listen(page, { slow: true }); // the voice talks for 30 s, so a tap lands while it plays
+  await startReviews(page, db);
+  // The tap that started the session unlocked speech, once (spec 02, Flow 1).
+  expect(await page.evaluate(() => window.__speechUnlocks)).toBe(1);
+  await toHello(page);
   await write(page, "你好");
+  await expect.poll(async () => (await heard(page)).at(-1)).toBe(`你好 ${VOICE} starts`);
+  await expect(speaker(page)).toHaveAttribute("data-playing", "true");
   await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
-  await expect(speaker(page)).toHaveCount(0);
+  await speaker(page).click();
+  await expect
+    .poll(async () => (await heard(page)).slice(-3))
+    .toEqual([`你好 ${VOICE} starts`, `你好 ${VOICE} stops`, `你好 ${VOICE} starts`]);
+  await expect(speaker(page)).toHaveAttribute("data-playing", "true");
   await good(page).click();
   await expect(page.getByRole("status")).toHaveText("你好: Good");
   expect((await heard(page)).join()).not.toContain("unknown");
 });
 
-test("a recording that won't load is silent, says so after a tap, and plays once it loads", async ({
+for (const { device, voices } of [
+  { device: "no Chinese voice", voices: [] },
+  { device: "only a Cantonese voice", voices: MAC_VOICES.filter((v) => v.lang === "zh-HK") },
+]) {
+  test(`with no recording and ${device}, nothing plays, the speaker button says why, and the word can be graded (AC39)`, async ({
+    page,
+    db,
+  }) => {
+    await listen(page, { voices });
+    await startReviews(page, db);
+    await toHello(page);
+    await write(page, "你好");
+    await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
+    // Failing leaves no trace to wait for: give it longer than the recording's 1.5 s and the 1 s
+    // the device voice waits for a list of voices.
+    await page.waitForTimeout(3000);
+    // Autoplay fails silently: the status line still shows the last grade.
+    await expect(page.getByRole("status")).toHaveText("学生: Good");
+    await speaker(page).click();
+    await expect(page.getByRole("status")).toHaveText("No audio for this word on this device");
+    await expect(speaker(page)).toHaveAttribute("data-playing", "false");
+    expect((await heard(page)).join()).not.toContain("你好");
+    await good(page).click();
+    await expect(page.getByRole("status")).toHaveText("你好: Good");
+  });
+}
+
+for (const { failure, answer } of [
+  { failure: "won't load", answer: { status: 503 } },
+  { failure: "is damaged", answer: { body: Buffer.alloc(100_000) } },
+]) {
+  test(`a recording that ${failure} is said in the device voice, and the recording plays once it loads (AC38)`, async ({
+    page,
+    db,
+    consoleErrors,
+  }) => {
+    await listen(page);
+    await page.route(packUrl("老师", "lǎoshī"), (route) => route.fulfill(answer));
+    await startReviews(page, db);
+    await write(page, "老师");
+    await expect.poll(() => heard(page)).toEqual([`老师 ${VOICE} starts`, `老师 ${VOICE} ends`]);
+    await expect(page.getByRole("status")).toHaveText("");
+
+    await page.unroute(packUrl("老师", "lǎoshī"));
+    await speaker(page).click();
+    await expect.poll(async () => (await heard(page)).slice(2)).toEqual(["老师 starts", "老师 ends"]);
+    // Chromium logs the deliberate 503s itself.
+    expect(consoleErrors.filter((e) => !e.includes("503"))).toEqual([]);
+    consoleErrors.length = 0;
+  });
+}
+
+test("a recording not ready within 1.5 s gives way to the device voice, and isn't played when it arrives (AC38)", async ({
   page,
   db,
-  consoleErrors,
 }) => {
   await listen(page);
-  await page.route(packUrl("老师", "lǎoshī"), (route) => route.fulfill({ status: 503 }));
+  const pack = packUrl("老师", "lǎoshī").replace("**", "");
+  // Slow inside the page (.claude/rules/testing.md): 老师's pack waits until the test lets it go.
+  await page.addInitScript((pack) => {
+    const { fetch } = window;
+    let release!: () => void;
+    const released = new Promise<void>((done) => (release = done));
+    Object.assign(window, { __releasePack: release });
+    window.fetch = async (input, init) => {
+      if (String(input).endsWith(pack)) await released;
+      return fetch(input, init);
+    };
+  }, pack);
   await startReviews(page, db);
   await write(page, "老师");
-  await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("");
-  await speaker(page).click();
-  await expect(page.getByRole("status")).toHaveText("Couldn't play the word. Tap the speaker to try again.");
-  await expect(speaker(page)).toHaveAttribute("data-playing", "false");
+  const written = Date.now();
+  await expect.poll(() => heard(page)).toEqual([`老师 ${VOICE} starts`, `老师 ${VOICE} ends`]);
+  expect(Date.now() - written).toBeGreaterThan(1000); // it waited for the recording first
 
-  await page.unroute(packUrl("老师", "lǎoshī"));
+  const late = page.waitForResponse(`**${pack}`);
+  await page.evaluate(() => (window as unknown as { __releasePack(): void }).__releasePack());
+  await (await late).finished();
+  await page.waitForTimeout(500); // long enough to decode it: a wrong play would have started by now
+  expect(await heard(page)).toEqual([`老师 ${VOICE} starts`, `老师 ${VOICE} ends`]);
+  // The recording did arrive, unplayed: the speaker button plays it, from the speaker's own copy.
   await speaker(page).click();
-  await expect.poll(() => heard(page)).toEqual(["老师 starts", "老师 ends"]);
-  await expect(page.getByRole("status")).toHaveText("");
-  // Chromium logs the deliberate 503s itself.
-  expect(consoleErrors.filter((e) => !e.includes("503"))).toEqual([]);
-  consoleErrors.length = 0;
+  await expect.poll(async () => (await heard(page)).slice(2)).toEqual(["老师 starts", "老师 ends"]);
 });
 
 test("saving an edit after a tap that failed shows that it was saved", async ({ page, db }) => {
+  // A damaged recording, and no device voice (the fixture's).
   await page.route(packUrl("老师", "lǎoshī"), (route) => route.fulfill({ body: Buffer.alloc(100_000) }));
   await startReviews(page, db);
   await write(page, "老师");
   await speaker(page).click();
-  await expect(page.getByRole("status")).toHaveText("Couldn't play the word. Tap the speaker to try again.");
+  await expect(page.getByRole("status")).toHaveText("No audio for this word on this device");
   await result(page).getByRole("button", { name: "Edit English and note" }).click();
   await page.getByLabel("English").fill("schoolteacher");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -352,6 +437,8 @@ test("a browser that can't make sound at all still lets the learner study", asyn
         throw new Error("no sound here");
       }
     } as unknown as typeof AudioContext;
+    for (const name of ["speechSynthesis", "SpeechSynthesisUtterance"])
+      Object.defineProperty(window, name, { value: undefined, configurable: true });
   });
   await startReviews(page, db);
   await write(page, "老师");
@@ -359,19 +446,7 @@ test("a browser that can't make sound at all still lets the learner study", asyn
   await expect(page.getByRole("status")).toHaveText("老师: Good");
 });
 
-test("a damaged recording is silent, and the word can still be graded", async ({ page, db }) => {
-  await listen(page);
-  await page.route(packUrl("老师", "lǎoshī"), (route) => route.fulfill({ body: Buffer.alloc(100_000) }));
-  await startReviews(page, db);
-  await write(page, "老师");
-  await speaker(page).click();
-  await expect(page.getByRole("status")).toHaveText("Couldn't play the word. Tap the speaker to try again.");
-  expect(await heard(page)).toEqual([]);
-  await good(page).click();
-  await expect(page.getByRole("status")).toHaveText("老师: Good");
-});
-
-test("without the list of recordings there is no speaker button, and the next word gets it once it loads", async ({
+test("without the list of recordings the device voice says the word, and the next word gets its recording once it loads (AC38)", async ({
   page,
   db,
   consoleErrors,
@@ -380,13 +455,11 @@ test("without the list of recordings there is no speaker button, and the next wo
   await page.route("**/data/audio/index.json", (route) => route.fulfill({ status: 503 }));
   await startReviews(page, db);
   await write(page, "老师");
-  await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
-  await expect(speaker(page)).toHaveCount(0);
+  await expect.poll(async () => (await heard(page)).at(0)).toBe(`老师 ${VOICE} starts`);
   await page.unroute("**/data/audio/index.json");
   await good(page).click();
   await write(page, "学生");
-  await expect(speaker(page)).toBeVisible();
-  await expect.poll(async () => (await heard(page)).at(0)).toBe("学生 starts");
+  await expect.poll(() => heard(page)).toContain("学生 starts");
   expect(consoleErrors.filter((e) => !e.includes("503"))).toEqual([]);
   consoleErrors.length = 0;
 });

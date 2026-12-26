@@ -17,11 +17,39 @@ export function wordOfFile(name: string): string | undefined {
   return word && /^\p{Script=Han}+$/u.test(word) ? word : undefined;
 }
 
-export interface ClipChoice {
-  /** Simplified, as audio-cmn names it. */
+/**
+ * The pinyin a syllable recording says ("cmn-chang2.mp3" → cháng, "cmn-lv4.mp3" → lǜ), or undefined for
+ * anything but one plain syllable: audio-cmn also has "cmn-_lvan1.mp3" and "cmn-jv4.mp3", left out.
+ * Neutral tones (tone 5) are left out too: that set, a5 to bing5 only, holds more than the syllable
+ * (cmn-ba5.mp3 is in French, heard by the user on 2026-12-25).
+ */
+export function syllableOfFile(name: string): string | undefined {
+  const numbered = /^cmn-([a-z]+[1-4])\.mp3$/.exec(name)?.[1];
+  const pinyin = numbered && fromNumbered(numbered);
+  return pinyin && syllables(pinyin, 1) ? pinyin : undefined;
+}
+
+/** Every `recordingKey` the recording is right for, in both scripts; and which recording it is. */
+export type ClipChoice =
+  /** A word's own recording: simplified, as audio-cmn names it. */
+  | { word: string; keys: string[] }
+  /** A syllable recording, by its pinyin. */
+  | { syllable: string; keys: string[] };
+
+/**
+ * What a person has heard ambiguous recordings say (`scripts/data/checked-readings.json`, written with
+ * the page `npm run data:audio` leaves in .data-cache/listen.html): by word, each reading it says, as the lists spell it. An empty
+ * list: heard, and none fits.
+ */
+export type CheckedReadings = Record<string, string[]>;
+
+/** A recording only a person can tell the reading of (spec 02, rule 3). */
+export interface ToCheck {
   word: string;
-  /** Every `recordingKey` the recording is right for, in both scripts. */
-  keys: string[];
+  /** Every reading the lists give it, HSK's first. */
+  readings: string[];
+  /** In an HSK list, so worth listening to first. */
+  hsk: boolean;
 }
 
 /**
@@ -46,16 +74,21 @@ function sameReading(a: string, b: string, length: number): boolean {
 }
 
 /**
- * The recordings that can be used without anyone listening to them: words with a single reading in
- * the HSK lists and CC-CEDICT. The lists often write one reading two ways (HSK xiǎoxin, CC-CEDICT
- * xiǎoxīn); both then get the clip, unless the neutral tone makes another word. A word with several readings, or one the lists disagree on, is
- * `ambiguous` and gets none. HSK words come first, in list order, so words learned together share packs.
+ * Which recording says which word (spec 02, "Which clip a card gets"), in this order:
+ * 1. a word's own recording, when the HSK lists and CC-CEDICT give it a single reading. The lists often
+ *    write one reading two ways (HSK xiǎoxin, CC-CEDICT xiǎoxīn); both then get the clip, unless the
+ *    neutral tone makes another word. A word with several readings, or one the lists disagree on, is
+ *    `ambiguous` and gets none here. HSK words come first, in list order, so words learned together share packs;
+ * 2. for a character with several readings, the syllable recording of each reading there is one for;
+ * 3. an ambiguous word's own recording, for the readings a person heard it say (`checked`). What is
+ *    left for a person to hear is `toCheck`.
  */
 export function chooseClips(
   words: readonly string[],
   levels: readonly (readonly HskWord[])[],
   cedictLines: readonly string[],
-): { clips: ClipChoice[]; ambiguous: string[]; unknown: string[] } {
+  { syllables = [], checked = {} }: { syllables?: readonly string[]; checked?: CheckedReadings } = {},
+): { clips: ClipChoice[]; ambiguous: string[]; unknown: string[]; toCheck: ToCheck[] } {
   interface Known {
     hsk: Set<string>;
     cedict: Set<string>;
@@ -72,50 +105,134 @@ export function chooseClips(
   for (const e of parseCedict(cedictLines)) add("cedict", e.s, e.t, fromNumbered(e.numbered));
 
   const recorded = new Set(words);
+  const said = new Set(syllables.map(pinyinKey));
+  const readingsOf = ({ hsk, cedict }: Known) => [...new Set([...hsk, ...cedict])];
+  const keysOf = ({ forms }: Known, readings: readonly string[]) =>
+    [...forms].flatMap((f) => readings.map((r) => recordingKey(f, r)));
+
   const clips: ClipChoice[] = [];
+  const bySyllable: ClipChoice[] = [];
   const ambiguous: string[] = [];
+  const toCheck: ToCheck[] = [];
   // `known` is in HSK order, then CC-CEDICT's.
-  for (const [word, { hsk, cedict, forms }] of known) {
-    if (!recorded.has(word)) continue;
-    const readings = [...new Set([...hsk, ...cedict])];
+  for (const [word, entry] of known) {
+    const readings = readingsOf(entry);
+    const { hsk, cedict } = entry;
     const single =
       readings.length === 1 ||
       (hsk.size === 1 &&
         cedict.size === 1 &&
         !NEUTRAL_IS_ANOTHER_WORD.has(word) &&
         sameReading(readings[0], readings[1], charactersOf(word).length));
-    if (single)
-      clips.push({ word, keys: [...forms].flatMap((f) => readings.map((r) => recordingKey(f, r))) });
-    else ambiguous.push(word);
+    const isCharacter = charactersOf(word).length === 1;
+    if (!single && isCharacter)
+      for (const r of readings.filter((r) => said.has(r)))
+        bySyllable.push({ syllable: r, keys: keysOf(entry, [r]) });
+    if (!recorded.has(word)) continue;
+    if (single) {
+      clips.push({ word, keys: keysOf(entry, readings) });
+      continue;
+    }
+    ambiguous.push(word);
+    if (!isCharacter || readings.some((r) => !said.has(r)))
+      toCheck.push({ word, readings, hsk: hsk.size > 0 });
   }
-  return { clips, ambiguous, unknown: [...recorded].filter((w) => !known.has(w)) };
+
+  const byPerson: ClipChoice[] = [];
+  for (const [word, heard] of Object.entries(checked)) {
+    const entry = known.get(word);
+    if (!entry || !recorded.has(word))
+      throw new Error(`checked-readings.json: ${word} has no recording in audio-cmn's HSK folder`);
+    const readings = readingsOf(entry);
+    const wrong = heard.filter((r) => !readings.includes(pinyinKey(r)));
+    if (wrong.length)
+      throw new Error(
+        `checked-readings.json: ${word} is never read ${wrong.join(", ")} (${readings.join(", ")})`,
+      );
+    if (heard.length) byPerson.push({ word, keys: keysOf(entry, heard.map(pinyinKey)) });
+  }
+  return {
+    clips: [...clips, ...bySyllable, ...byPerson],
+    ambiguous,
+    unknown: [...recorded].filter((w) => !known.has(w)),
+    toCheck,
+  };
 }
 
-/** Clips joined into packs in the order given. When two clips claim one key, the first keeps it. */
-export function packClips(clips: readonly { keys: readonly string[]; bytes: Uint8Array }[]): {
-  index: RecordingIndex;
-  files: Map<string, Uint8Array>;
-} {
-  const packs: Uint8Array[][] = [];
-  const index: RecordingIndex = { packs: [], clips: {} };
+const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+/**
+ * Clips joined into packs in the order given. When two clips claim one key, the first keeps it.
+ *
+ * With the `earlier` build, packs only grow: a clip that is already in an earlier pack stays where it
+ * is, whatever keys it has now, and the rest go in new packs after them, never into an earlier one. So
+ * the earlier packs keep their names (a pack is named after its content) and nothing already committed
+ * or cached changes. The keys of a clip no longer chosen go, and so does a pack no clip uses any more.
+ */
+export function packClips(
+  clips: readonly { keys: readonly string[]; bytes: Uint8Array }[],
+  earlier?: { index: RecordingIndex; files: ReadonlyMap<string, Uint8Array> },
+): { index: RecordingIndex; files: Map<string, Uint8Array> } {
+  // Where each earlier clip is, by its content.
+  const before = new Map<string, [pack: string, start: number, length: number]>();
+  for (const [pack, start, length] of Object.values(earlier?.index.clips ?? {})) {
+    const name = earlier!.index.packs[pack];
+    const bytes = earlier!.files.get(name);
+    if (!bytes) throw new Error(`Recordings: the earlier pack ${name} is missing`);
+    before.set(hash(bytes.subarray(start, start + length)), [name, start, length]);
+  }
+
+  const placed = new Map<string, [pack: string, start: number, length: number]>();
+  const fresh: Uint8Array[][] = [];
+  const freshPlaces: [key: string, pack: number, start: number, length: number][] = [];
+  const packed = new Map<string, [pack: number, start: number]>();
+  const freshKeys = new Set<string>();
   let size = Infinity;
   for (const { keys, bytes } of clips) {
-    const free = keys.filter((k) => !(k in index.clips));
+    const free = keys.filter((k) => !placed.has(k) && !freshKeys.has(k));
     if (!free.length) continue;
-    if (size + bytes.length > PACK_BYTES) {
-      packs.push([]);
-      size = 0;
+    const content = hash(bytes);
+    const old = before.get(content);
+    if (old) {
+      for (const k of free) placed.set(k, old);
+      continue;
     }
-    packs.at(-1)!.push(bytes);
-    for (const k of free) index.clips[k] = [packs.length - 1, size, bytes.length];
-    size += bytes.length;
+    // One syllable recording serves many characters: pack its bytes once.
+    let at = packed.get(content);
+    if (!at) {
+      if (size + bytes.length > PACK_BYTES) {
+        fresh.push([]);
+        size = 0;
+      }
+      fresh.at(-1)!.push(bytes);
+      packed.set(content, (at = [fresh.length - 1, size]));
+      size += bytes.length;
+    }
+    for (const k of free) {
+      freshPlaces.push([k, at[0], at[1], bytes.length]);
+      freshKeys.add(k);
+    }
   }
+
   const files = new Map<string, Uint8Array>();
-  for (const parts of packs) {
+  const used = new Set([...placed.values()].map(([name]) => name));
+  for (const name of earlier?.index.packs ?? [])
+    if (used.has(name)) files.set(name, earlier!.files.get(name)!);
+  const freshNames = fresh.map((parts) => {
     const bytes = new Uint8Array(Buffer.concat(parts));
-    const name = `${createHash("sha256").update(bytes).digest("hex").slice(0, 12)}.bin`;
-    index.packs.push(name);
+    const name = `${hash(bytes).slice(0, 12)}.bin`;
     files.set(name, bytes);
-  }
+    return name;
+  });
+
+  const index: RecordingIndex = { packs: [...files.keys()], clips: {} };
+  const position = new Map(index.packs.map((name, i) => [name, i]));
+  // Keys in the order clips were given, as before.
+  const all = new Map<string, [number, number, number]>();
+  for (const [k, [name, start, length]] of placed) all.set(k, [position.get(name)!, start, length]);
+  for (const [k, pack, start, length] of freshPlaces)
+    all.set(k, [position.get(freshNames[pack])!, start, length]);
+  for (const { keys } of clips)
+    for (const k of keys) if (all.has(k) && !(k in index.clips)) index.clips[k] = all.get(k)!;
   return { index, files };
 }

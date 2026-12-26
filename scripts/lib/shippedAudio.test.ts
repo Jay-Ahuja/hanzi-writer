@@ -10,13 +10,16 @@ import { DICTIONARY_SHARDS, type DictionaryRow } from "../../src/domain/dictiona
 import { HSK_LEVELS, type HskWord } from "../../src/domain/hsk.ts";
 import { pinyinKey, syllables, toneless } from "../../src/domain/pinyin.ts";
 import { recordingKey, type RecordingIndex } from "../../src/domain/recording.ts";
-import { PACK_BYTES } from "./recordings.ts";
+import { PACK_BYTES, type CheckedReadings } from "./recordings.ts";
 
 const DATA = resolve(import.meta.dirname, "../../public/data");
 const read = <T>(name: string): T => JSON.parse(readFileSync(join(DATA, name), "utf8")) as T;
 const { packs, clips } = read<RecordingIndex>("audio/index.json");
 const packBytes = packs.map((name) => readFileSync(join(DATA, "audio", name)));
 const hsk = HSK_LEVELS.map((n) => read<HskWord[]>(`hsk-${n}.json`));
+const checked = JSON.parse(
+  readFileSync(resolve(import.meta.dirname, "../data/checked-readings.json"), "utf8"),
+) as CheckedReadings;
 
 describe("audio/", () => {
   it("holds exactly the packs the index names, each named after its content", () => {
@@ -33,10 +36,12 @@ describe("audio/", () => {
     expect(packs.length).toBeLessThan(1000);
   });
 
-  it("cuts every clip out at the start of an MP3, filling each pack without gaps", () => {
+  it("cuts every clip out at the start of an MP3, never overlapping another, and wastes little", () => {
     const starts = packs.map(() => new Map<number, number>());
     for (const [pack, start, length] of Object.values(clips)) starts[pack].set(start, length);
     const wrong: string[] = [];
+    // Packs only grow (packClips), so a clip no longer chosen leaves its bytes behind, unused.
+    let unused = 0;
     starts.forEach((of, pack) => {
       let at = 0;
       for (const [start, length] of [...of].sort((a, b) => a[0] - b[0])) {
@@ -44,12 +49,15 @@ describe("audio/", () => {
         // A clip starts with an MPEG-2 layer III frame header, or (two of them) an ID3 tag.
         const frame = bytes[start] === 0xff && (bytes[start + 1] & 0xfe) === 0xf2;
         const tag = bytes.toString("latin1", start, start + 3) === "ID3";
-        if (start !== at || !(frame || tag)) wrong.push(`${packs[pack]} at ${start}`);
+        if (start < at || !(frame || tag)) wrong.push(`${packs[pack]} at ${start}`);
+        unused += start - at;
         at = start + length;
       }
-      if (at !== packBytes[pack].length) wrong.push(`${packs[pack]} ends at ${at}`);
+      if (at > packBytes[pack].length) wrong.push(`${packs[pack]} ends at ${at}`);
+      unused += packBytes[pack].length - at;
     });
     expect(wrong).toEqual([]);
+    expect(unused).toBeLessThan(100_000);
   });
 
   it("has a recording for most HSK 1–6 words, and gives both scripts the same one (AC37)", () => {
@@ -62,7 +70,7 @@ describe("audio/", () => {
     expect(differs.map((w) => w.s)).toEqual([]);
   });
 
-  it("has none for an HSK word the lists give several readings, as nobody has checked which it says (AC37)", () => {
+  it("gives an HSK word the lists give several readings a recording only for a reading a person heard, or a character its syllables (AC37)", () => {
     const rows = Array.from({ length: DICTIONARY_SHARDS }, (_, n) =>
       read<DictionaryRow[]>(`cedict/${n}.json`),
     ).flat();
@@ -87,21 +95,53 @@ describe("audio/", () => {
       return c.length > 1 || h.length > 1 || (c.length === 1 && c[0] !== h[0] && conflict(c[0], h[0], s));
     });
     expect(severalWays.length).toBeGreaterThan(100);
-    expect(severalWays.filter((w) => clips[recordingKey(w.s, w.p)]).map((w) => w.s)).toEqual([]);
+    const heard = (s: string, p: string) => (checked[s] ?? []).some((r) => pinyinKey(r) === pinyinKey(p));
+    const words = severalWays.filter((w) => charactersOf(w.s).length > 1);
+    expect(words.filter((w) => clips[recordingKey(w.s, w.p)] && !heard(w.s, w.p)).map((w) => w.s)).toEqual(
+      [],
+    );
+
+    // A character's readings never share a clip, unless a person heard it say both.
+    const characters = severalWays.filter((w) => charactersOf(w.s).length === 1);
+    const shared = characters.filter(({ s, p }) =>
+      [...inCedict(s), ...inHsk(s)].some(
+        (q) =>
+          pinyinKey(q) !== pinyinKey(p) &&
+          clips[recordingKey(s, q)] &&
+          String(clips[recordingKey(s, q)]) === String(clips[recordingKey(s, p)]) &&
+          !(heard(s, p) && heard(s, q)),
+      ),
+    );
+    expect(shared.map((w) => w.s)).toEqual([]);
+    expect(characters.filter((w) => clips[recordingKey(w.s, w.p)]).length).toBeGreaterThan(200);
+    // 长 cháng is the syllable: other characters read cháng with several readings say it too.
+    expect(clips[recordingKey("长", "cháng")]).toBeDefined();
+    expect(clips[recordingKey("长", "zhǎng")]).toBeDefined();
+    expect(clips[recordingKey("长", "cháng")]).not.toEqual(clips[recordingKey("长", "zhǎng")]);
+    expect(clips[recordingKey("場", "cháng")]).toEqual(clips[recordingKey("长", "cháng")]);
+    expect(clips[recordingKey("長", "zhǎng")]).toEqual(clips[recordingKey("长", "zhǎng")]);
+
     for (const [hanzi, pinyin] of [
-      ["长", "cháng"],
-      ["长", "zhǎng"],
       ["便宜", "piányi"],
       ["东西", "dōngxi"],
       ["高涨", "gāozhàng"],
       ["用人", "yòngren"],
       ["用人", "yòngrén"],
+      ["的", "de"], // no syllable recording of a neutral-tone de
+      ["吧", "ba"], // audio-cmn's neutral-tone syllables aren't used: cmn-ba5.mp3 is in French
     ])
-      expect(clips[recordingKey(hanzi, pinyin)], hanzi).toBeUndefined();
+      if (!heard(hanzi, pinyin)) expect(clips[recordingKey(hanzi, pinyin)], hanzi).toBeUndefined();
   });
 
   it("has the sample deck's words but 你好 and 中国, which audio-cmn lacks (the e2e tests rely on it)", () => {
     const recorded = SAMPLE_WORDS.filter((w) => clips[recordingKey(w.hanzi, w.pinyin)]);
     expect(recorded.map((w) => w.hanzi)).toEqual(["老师", "学生", "谢谢"]);
   });
+});
+
+it("has a clip for every reading a person heard", () => {
+  const missing = Object.entries(checked).flatMap(([word, readings]) =>
+    readings.map((r) => recordingKey(word, r)).filter((key) => !clips[key]),
+  );
+  expect(missing).toEqual([]);
 });
