@@ -25,6 +25,8 @@ export interface Recognizer {
   /** Teach it a character, from its strokes in the usual order. */
   add(char: string, strokes: Ink): void;
   has(char: string): boolean;
+  /** How many strokes the character has. Throws for a character never added. */
+  strokeCount(char: string): number;
   /** Whether the ink is this character, in any stroke order. Throws for a character never added. */
   matches(ink: Ink, char: string, tolerance: Tolerance): boolean;
   measure(ink: Ink, char: string): Measure;
@@ -116,9 +118,14 @@ export function createRecognizer(): Recognizer {
   const errorIfMissing = (template: Template, drawn: Stroke[]) =>
     drawn.length < template.ink.length ? errorOf(align(drawn, strokesOf(template))) : Infinity;
 
-  function measure(raw: Ink, char: string): Measure {
+  function templateOf(char: string): Template {
     const target = templates.get(char);
     if (!target) throw new Error(`The recognizer doesn't know ${char}`);
+    return target;
+  }
+
+  function measure(raw: Ink, char: string): Measure {
+    const target = templateOf(char);
     const ink = toUnitSize(raw.filter((s) => s.length > 0));
     if (ink.length === 0 || ink.length > target.ink.length) return { error: Infinity, bestOther: Infinity };
     const drawn = ink.map(sample);
@@ -141,11 +148,12 @@ export function createRecognizer(): Recognizer {
       templates.set(char, { ink, map: directionMap(ink) });
     },
     has: (char) => templates.has(char),
+    strokeCount: (char) => templateOf(char).ink.length,
     measure,
     matches(ink, char, { maxError, margin, exactStrokes }) {
       const { error, bestOther } = measure(ink, char);
       const strokes = ink.filter((s) => s.length > 0).length;
-      if (exactStrokes && strokes !== templates.get(char)?.ink.length) return false;
+      if (exactStrokes && strokes !== templateOf(char).ink.length) return false;
       return error <= maxError && error <= bestOther * margin;
     },
   };

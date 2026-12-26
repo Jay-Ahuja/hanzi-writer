@@ -42,6 +42,8 @@ export function FreehandGrid({ char, size, tolerance, label, onComplete, onLoadE
   const [hinted, setHinted] = useState(false);
   // The ink on the grid was checked and refused; false again as soon as it changes.
   const [refused, setRefused] = useState(false);
+  // When the refused ink has more strokes than the character: how many each (never which character).
+  const [tooMany, setTooMany] = useState<{ drawn: number; has: number } | null>(null);
   // "complete": accepted, pausing on the grid before the next character.
   const [phase, setPhase] = useState<"writing" | "revealing" | "complete">("writing");
   const checkRef = useRef<HTMLButtonElement>(null);
@@ -99,6 +101,9 @@ export function FreehandGrid({ char, size, tolerance, label, onComplete, onLoadE
     } else {
       setMistakes(mistakes + 1);
       setRefused(true);
+      const drawn = ink.filter((s) => s.length > 0).length;
+      const has = recognizer.strokeCount(char);
+      setTooMany(drawn > has ? { drawn, has } : null);
     }
   }
 
@@ -179,7 +184,12 @@ export function FreehandGrid({ char, size, tolerance, label, onComplete, onLoadE
           refused &&
           writing && (
             <>
-              <p role="alert">That doesn't look like the character. Fix it or Reveal it.</p>
+              <p role="alert">
+                {tooMany
+                  ? `You wrote ${tooMany.drawn} strokes; this character has ${tooMany.has}.`
+                  : "That doesn't look like the character."}{" "}
+                Fix it or Reveal it.
+              </p>
               <button type="button" onClick={overrule}>
                 I wrote it right
               </button>
