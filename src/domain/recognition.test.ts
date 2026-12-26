@@ -361,4 +361,10 @@ describe("matches", () => {
     expect(recognizer.has("龘")).toBe(false);
     expect(() => matches(written("老"), "龘")).toThrow(/龘/);
   });
+
+  it("says how many strokes a character has, and throws for one never added", () => {
+    expect(recognizer.strokeCount("老")).toBe(6);
+    expect(recognizer.strokeCount("一")).toBe(1);
+    expect(() => recognizer.strokeCount("龘")).toThrow(/龘/);
+  });
 });

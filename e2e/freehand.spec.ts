@@ -9,7 +9,7 @@ const grid = (page: Page) => page.getByTestId("writing-grid");
 const slots = (page: Page) => page.getByRole("list", { name: "Word" }).getByRole("listitem");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const ink = (page: Page) => grid(page).locator(".ink path");
-const refusal = (page: Page) => page.getByRole("alert").filter({ hasText: "doesn't look like" });
+const refusal = (page: Page) => page.getByRole("alert").filter({ hasText: "Fix it or Reveal it" });
 
 const practise = (page: Page) => page.getByRole("button", { name: /^Practise/ }).click();
 
@@ -85,7 +85,7 @@ test("another character is refused: the ink stays, it counts one mistake, and on
   ]);
 });
 
-test("one stroke missing or one too many is refused, and correcting that stroke is enough", async ({
+test("one stroke missing or one too many is refused, too many saying how many it has, and correcting that stroke is enough", async ({
   page,
   db,
 }) => {
@@ -94,16 +94,19 @@ test("one stroke missing or one too many is refused, and correcting that stroke 
   const strokes = medians("老");
   await draw(page, strokes.slice(0, -1));
   await button(page, "Check").click();
-  await expect(refusal(page)).toBeVisible();
+  // Fewer may be two strokes joined, so the count says nothing.
+  await expect(refusal(page)).toHaveText("That doesn't look like the character. Fix it or Reveal it.");
   await expect(grid(page)).toHaveAttribute("data-mistakes", "1");
 
   await draw(page, [strokes[strokes.length - 1], [[700, 780], [900, 780]]]); // prettier-ignore
   await button(page, "Check").click();
-  await expect(refusal(page)).toBeVisible();
+  await expect(refusal(page)).toHaveText("You wrote 7 strokes; this character has 6. Fix it or Reveal it.");
+  await expect(button(page, "I wrote it right")).toBeVisible();
   await expect(grid(page)).toHaveAttribute("data-mistakes", "2");
   await expect(slots(page)).toHaveText(["", ""]);
 
   await button(page, "Erase last").click();
+  await expect(refusal(page)).toHaveCount(0);
   await button(page, "Check").click();
   await expect(slots(page)).toHaveText(["老", ""]);
 });

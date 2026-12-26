@@ -294,7 +294,7 @@ test("freehand: a refusal flashes the frame each time and its message leaves the
   for (const s of medians("学")) await drawStroke(page, grid(page), s);
   await expect(flash).toHaveCount(0);
   await check.click();
-  await expect(page.getByRole("alert")).toHaveText(/doesn't look like the character/);
+  await expect(page.getByRole("alert")).toHaveText(/Fix it or Reveal it/);
   expect(await flashes()).toBe(1);
   expect(await places()).toEqual(before);
   // More ink takes the flash away, and the next refusal plays it again.
