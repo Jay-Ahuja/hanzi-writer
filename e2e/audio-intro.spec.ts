@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect, goHome } from "./fixtures.ts";
-import { heard, listen } from "./sound.ts";
+import { become, heard, listen, packUrl } from "./sound.ts";
 import { writeCharacter } from "./strokes.ts";
 
 // Spec 02, milestone 3: a new word is said as it appears and keeps a speaker button through its intro
@@ -38,14 +38,6 @@ async function tapSpeaker(page: Page, n: number) {
 async function openSettings(page: Page) {
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
-}
-
-/** The app goes to the background, or comes back. Only its signal is made: the page itself keeps running. */
-async function become(page: Page, state: DocumentVisibilityState) {
-  await page.evaluate((state) => {
-    Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
-    document.dispatchEvent(new Event("visibilitychange"));
-  }, state);
 }
 
 test("a new word is said once as it appears, not again for later steps or characters, and its speaker button says it in every step (AC41)", async ({
@@ -161,13 +153,30 @@ test("a new word skipped before its recording loaded is never said; the next new
   await db.seed();
   // 老's strokes can't be loaded, so 老师 is skipped as soon as it appears.
   await page.route("**/strokes/%E8%80%81.json", (route) => route.fulfill({ status: 404, body: "not found" }));
+  // Its recording is slow, inside the page (.claude/rules/testing.md): the pack waits until the test lets it go.
+  const pack = packUrl("老师", "lǎoshī").replace("**", "");
+  await page.addInitScript((pack) => {
+    const { fetch } = window;
+    let release!: () => void;
+    const released = new Promise<void>((done) => (release = done));
+    Object.assign(window, { __releasePack: release });
+    window.fetch = async (input, init) => {
+      if (String(input).endsWith(pack)) await released;
+      return fetch(input, init);
+    };
+  }, pack);
   await startNewWords(page);
   await expect(page.getByRole("alert").filter({ hasText: "Skipped 老师" })).toBeVisible();
   await onStep(page, "学", "watch");
   await expect.poll(() => heard(page)).toEqual(["学生 starts", "学生 ends"]);
-  // 老师's recording has had its chance by now: the speaker button says the word on screen.
+
+  // 老师's recording arrives now, with 学生 on screen: it is dropped, not played over it.
+  const late = page.waitForResponse(`**${pack}`);
+  await page.evaluate(() => (window as unknown as { __releasePack(): void }).__releasePack());
+  await (await late).finished();
+  // Once 学生 has been said again, the late one has had its chance.
   await speaker(page).click();
-  await expect.poll(async () => (await heard(page)).slice(2)).toEqual(["学生 starts", "学生 ends"]);
+  await expect.poll(() => heard(page)).toEqual(["学生 starts", "学生 ends", "学生 starts", "学生 ends"]);
   consoleErrors.length = 0; // the browser logs the deliberate 404
 });
 
@@ -239,6 +248,28 @@ test("with Say words automatically off nothing plays by itself in the intro or o
   await expect.poll(async () => (await heard(page)).slice(4)).toEqual(["学生 starts", "学生 ends"]);
 });
 
+test("an audio setting that can't be saved goes back to On with a message; choosing again saves it", async ({
+  page,
+  db,
+}) => {
+  await page.goto("/");
+  await openSettings(page);
+  await expect(audioSetting(page).getByRole("radio", { name: /^On/ })).toBeChecked();
+  await db.closeDb();
+  await audioSetting(page).getByRole("radio", { name: /^Off/ }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't save the audio setting" })).toBeVisible();
+  await expect(audioSetting(page).getByRole("radio", { name: /^On/ })).toBeChecked();
+  await expect(page.getByRole("status")).toHaveText("");
+
+  await db.openDb();
+  await audioSetting(page).getByRole("radio", { name: /^Off/ }).check();
+  await expect(page.getByRole("status")).toHaveText("Say words automatically: Off.");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.reload();
+  await openSettings(page);
+  await expect(audioSetting(page).getByRole("radio", { name: /^Off/ })).toBeChecked();
+});
+
 test("the speaker button doesn't shrink the writing grid or push it off a 375×667 screen (AC45)", async ({
   page,
   db,
@@ -276,7 +307,7 @@ test("the speaker button doesn't shrink the writing grid or push it off a 375×6
   expect((await grid(page).boundingBox())!).toEqual(withButton.grid);
 });
 
-test("a seven-character word's pinyin stays on one line beside the speaker button on a 375 px screen (AC45)", async ({
+test("a seven-character word's pinyin stays on one line beside the speaker button on a 375 px screen, and wraps with the button still beside it at 320 px (AC45)", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 667 });
@@ -306,4 +337,23 @@ test("a seven-character word's pinyin stays on one line beside the speaker butto
   const height = (await prompt(page).boundingBox())!.height;
   await speaker(page).evaluate((el) => (el.style.display = "none"));
   expect((await prompt(page).boundingBox())!.height).toBe(height);
+  // By its attribute: a hidden button has no role to find it by.
+  await page
+    .locator('button[aria-label="Play the word"]')
+    .evaluate((el: HTMLElement) => (el.style.display = ""));
+  await expect(speaker(page)).toBeVisible();
+
+  // On a 320 px screen it can't: the pinyin wraps, and the button stays whole, on screen and beside it.
+  await page.setViewportSize({ width: 320, height: 667 });
+  await expect.poll(oneLine).toBe(false);
+  const narrow = (await speaker(page).boundingBox())!;
+  const wrapped = (await pinyin.boundingBox())!;
+  expect(narrow.width).toBeGreaterThanOrEqual(44);
+  expect(narrow.x).toBeGreaterThanOrEqual(wrapped.x + wrapped.width);
+  expect(narrow.x + narrow.width).toBeLessThanOrEqual(320);
+  expect(narrow.y).toBeGreaterThanOrEqual(wrapped.y - narrow.height);
+  expect(narrow.y).toBeLessThanOrEqual(wrapped.y + wrapped.height);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
 });

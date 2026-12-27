@@ -30,7 +30,9 @@ export async function updateSettings(db: HanziDb, change: Partial<Settings>): Pr
     throw new Error(`Unknown writing mode: ${String(change.writingMode)}`);
   }
   if (change.autoplay !== undefined && typeof change.autoplay !== "boolean") {
-    throw new Error(`"Say words automatically" must be on or off, not ${String(change.autoplay)}`);
+    throw new Error(
+      `"Say words automatically" must be true or false, not ${JSON.stringify(change.autoplay)}`,
+    );
   }
   return db.transaction("rw", db.settings, async () => {
     const next = { ...withDefaults(await db.settings.get(ID)), ...change };

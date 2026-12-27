@@ -45,6 +45,8 @@ Work goes on a branch and through a pull request; merging needs the user's OK (d
   2. the install reminder shows Safari's steps in every browser and can't be dismissed (spec #69)
   3. the grid's size is fixed when a session starts (rotating doesn't resize it) and capped at 480 px
   4. 96 single-character HSK words with one reading and no recording of their own (村, 虎, 兔…) could play their syllable recording instead of the device voice (spec 02, open questions)
+  5. on a slow connection a new word is first said in the device voice, then by its recording on the result screen; loading the next word's recording ahead would fix it (spec 02 #25, open questions)
+  6. with "Say words automatically" off, "No audio for this word on this device" stays from the intro until the word is graded (spec 02 #30, open questions)
 
 - **Smaller:** Remove on the edit-deck screen can't be undone (it asks first); long English is cut off in the paste review; errors show the database's own wording; 呢's prompt pushes a new word's grid slightly off a 375×667 screen.
 - **Data quality:** about 380 long HSK glosses, 36 fallback meanings, 224 toneless matches (fixes go in `scripts/lib/hskOverrides.ts`). 43 context notes say little (decision #64).
@@ -73,7 +75,7 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-27, audio milestone 3: see the entry written after the final run.
+2026-12-27, audio milestone 3 on `feat/audio-m3` (on `main` at 0f8ed79, after the review's fixes): format, lint, typecheck and unit tests (545/545) passed with no warnings; e2e with `--repeat-each=2`: 478 passed and 2 skipped (the one test that needs the real host, twice), none flaky. The suite has 240 tests in 24 files. Sound is checked through Chromium's Web Audio and a fake device voice; nobody has heard milestone 3 on a real device.
 
 2026-12-26, `main` after pull requests #12 and #13 (c8cdee1): CI and the Cloudflare build passed, the live address serves milestone 2's recordings (its `index.json` is `main`'s), and the 4 live smoke tests pass. On `fix/node-modules-link`: format, lint, typecheck and unit tests (542/542) passed with no warnings; e2e not rerun (no app code changed).
 
