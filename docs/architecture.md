@@ -115,6 +115,8 @@ Framework or library behaviour that surprised us. Read before UI or framework wo
 - Offline, a fetch the service worker answers and fails logs `net::ERR_FAILED`, not `ERR_INTERNET_DISCONNECTED`. `onlyRecordingsMissing` (e2e/sound.ts) clears as many of either as recordings failed.
 - audio-cmn's syllable files aren't all one syllable: the neutral-tone set (`*5.mp3`, a5 to bing5 only) runs up to four times as long, and `cmn-ba5.mp3` is in French (heard by the user, 2026-12-25). Claude can't listen, so check a new kind of file by its sizes and ID3 tags (`SWAC_COLL_SECTION`) against the rest before using it.
 - A pack's bytes can hold clips no key uses any more (a word dropped since it was packed): `shippedAudio.test.ts` allows gaps, under 100 KB in all.
+- A second worktree borrows the main checkout's packages through a link (`node_modules` → the main checkout's). `.gitignore` must say `node_modules`, not `node_modules/`: the slash matches folders only, so `git add -A` committed the link into `main` (pull request #13; CI and the host still built). While a branch tracks that link, checking it out in the main checkout deletes the real folder without asking and leaves a link to itself (tried in a scratch repo): `npm install` again.
+- A new worktree has no `public/strokes/` until `npm run data:strokes` (or a dev server or build) copies it. The live tests read it and don't build, so there they fail with `ENOENT … public/strokes/爱.json`, which says nothing about the live app.
 
 ## Assumptions
 

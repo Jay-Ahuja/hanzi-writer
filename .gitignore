@@ -5,7 +5,8 @@
 .claude/settings.local.json
 .claude/worktrees/
 CLAUDE.local.md
-node_modules/
+# no trailing slash: a worktree's node_modules is a link to the main checkout's, and `node_modules/` only matches a folder
+node_modules
 .venv/
 __pycache__/
 .pytest_cache/
