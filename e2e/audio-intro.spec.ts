@@ -94,6 +94,16 @@ test("a new word is said once as it appears, not again for later steps or charac
     .poll(async () => (await heard(page)).slice(times(said + 1).length))
     .toEqual(["学生 starts", "学生 ends"]);
   await expect(grid(page)).toHaveAttribute("data-char", "学");
+
+  // Undo goes back to 老师's result screen in silence; graded again, 学生 appears again and is said again.
+  const before = times(said + 1).length + 2;
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("status")).toHaveText("Undone: 老师");
+  await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
+  expect((await heard(page)).length).toBe(before);
+  await result(page).getByRole("button", { name: /^Good/ }).click();
+  await onStep(page, "学", "watch");
+  await expect.poll(async () => (await heard(page)).slice(before)).toEqual(["学生 starts", "学生 ends"]);
 });
 
 test("a new word without a recording is said in the device's Mandarin voice as it appears (AC41)", async ({
@@ -264,4 +274,36 @@ test("the speaker button doesn't shrink the writing grid or push it off a 375×6
   await expect(speaker(page)).toBeHidden();
   expect((await prompt(page).boundingBox())!).toEqual(withButton.prompt);
   expect((await grid(page).boundingBox())!).toEqual(withButton.grid);
+});
+
+test("a seven-character word's pinyin stays on one line beside the speaker button on a 375 px screen (AC45)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "New deck" }).click();
+  await page.getByLabel("Name").fill("Long words");
+  await page.getByLabel("Words, one per line").fill("中华人民共和国");
+  await page.getByRole("button", { name: "Look up" }).click();
+  await expect(page.getByRole("region", { name: "Words to add" })).toBeVisible();
+  await page.getByRole("button", { name: "Save deck" }).click();
+  await page.getByRole("button", { name: "Start writing", exact: true }).click();
+  await onStep(page, "中", "watch");
+  await page.evaluate(() => document.fonts.ready);
+
+  const pinyin = prompt(page).getByText("Zhōng huá Rén mín Gòng hé guó", { exact: true });
+  const oneLine = () =>
+    pinyin.evaluate(
+      (el) => el.getBoundingClientRect().height < 1.5 * parseFloat(getComputedStyle(el).lineHeight),
+    );
+  expect(await oneLine()).toBe(true);
+  // The button is on screen, right of the pinyin, and the prompt is no taller for it.
+  const button = (await speaker(page).boundingBox())!;
+  const text = (await pinyin.boundingBox())!;
+  expect(button.width).toBeGreaterThanOrEqual(44);
+  expect(button.x).toBeGreaterThanOrEqual(text.x + text.width);
+  expect(button.x + button.width).toBeLessThanOrEqual(375);
+  const height = (await prompt(page).boundingBox())!.height;
+  await speaker(page).evaluate((el) => (el.style.display = "none"));
+  expect((await prompt(page).boundingBox())!.height).toBe(height);
 });

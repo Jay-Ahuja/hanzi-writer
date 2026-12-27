@@ -1616,10 +1616,13 @@ input[type="radio"] {
   color: var(--muted);
 }
 
-/* A new word's pinyin stays centred, with its speaker button on its right. */
+/*
+ * A new word's pinyin stays centred, with its speaker button on its right. Only the right column keeps
+ * room for the button: a long pinyin moves left of centre before it wraps.
+ */
 .prompt-say {
   display: grid;
-  grid-template-columns: minmax(46px, 1fr) minmax(0, auto) minmax(46px, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(46px, 1fr);
   align-items: center;
   gap: 0.25rem;
 }
