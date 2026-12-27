@@ -14,10 +14,11 @@ describe("leniencyFor (AC20)", () => {
 });
 
 describe("DEFAULT_SETTINGS", () => {
-  it("starts on normal strictness, freehand writing and never exported", () => {
+  it("starts on normal strictness, freehand writing, words said automatically and never exported", () => {
     expect(DEFAULT_SETTINGS).toEqual({
       strictness: "normal",
       writingMode: "freehand",
+      autoplay: true,
       lastExportAt: null,
     });
   });

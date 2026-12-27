@@ -16,6 +16,7 @@ All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27), and freehan
 - **Learn is a bookshelf (2026-12-25, pull request #5, merged):** decks are book covers with one large character, two to a row on a phone and four on a wide screen; press a cover to study it, "…" for its options. HSK levels to add stand on a shelf with their word counts, simplified or traditional; decks turned off are grey below yours. On a wide screen the next word and Start writing sit side by side (spec #84, #85).
 - **Audio, milestone 1 of 3 (2026-12-25, pull request #6):** a word that has a recording is said once on its result screen, and a speaker button beside the pinyin says it again. Grading, continuing, leaving or hiding the app stops it. 8,125 recordings from audio-cmn (4,049 of the 5,419 HSK 1–6 words) ship in 375 packs, 36 MB, built by `npm run data:audio`; credited on About. Words without a recording show no button yet.
 - **Audio, milestone 2 of 3 (pull request #12, merged 2026-12-25):** every word has a voice. A recording gets 1.5 s; otherwise the device's Mandarin voice says the word (zh-CN, then zh-TW, never Cantonese). With neither, autoplay is silent and the speaker button, now on every result screen, says "No audio for this word on this device". A character with several readings plays the syllable for its own reading (长 cháng and zhǎng differ), and a word heard once plays offline. 10,062 recordings in 417 packs, 40 MB; HSK 1–6 words with one: 4,294 of 5,419. Rebuilds only add packs (spec 02 #19). The 132 recordings with several readings (便宜, 的, 了…) wait for you to listen: `npm run data:audio` writes the page to `.data-cache/listen.html` (spec 02 #21).
+- **Audio, milestone 3 of 3 (2026-12-27, branch `feat/audio-m3`, not merged):** a new word is said once as it appears, on its first character's Watch step, and a speaker button stays beside its pinyin through watch, trace and write. **Settings → Audio** turns "Say words automatically" off: then nothing plays by itself, in the intro or on the result screen, and the speaker buttons still work. The choice is in backups; a backup from before it imports as On. The button takes no room from the writing grid (checked at 375×667). This completes spec 02 (AC33–AC45).
 - **Morning Ink (2026-12-25, pull requests #8 and #9, merged):** the app's new name (晨墨), with a new icon, Low Library at sunrise (spec #87), and a new README with a banner and screenshots. The repo, the web address, the database and the backup format keep the old name, so nobody's progress is lost.
 - **Live** since 2026-12-24 at https://hanzi-writer.jay-ahuja-apps.workers.dev: Cloudflare Workers static assets (`wrangler.jsonc`, spec #76). Every merge into `main` deploys. HSK strokes download as 128 packs (spec #77), so offline is ready in 4–24 s on a desktop connection. **About** (from Settings) credits data and libraries (AC27).
 - **Try it:** `npm run dev`, open `/?seed`, reload `/`, press **Start writing**. Offline: `npm run build && npm run preview`, load once, turn the network off in DevTools, reload.
@@ -24,7 +25,7 @@ All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27), and freehan
 
 The rename to Morning Ink is live (2026-12-25; the 4 live smoke tests pass). Not checked on a real iPhone or iPad: a copy already on the home screen may keep the old name and icon until it is deleted and added again (export a backup first).
 
-Audio pronunciation (`docs/specs/02-audio.md`): milestone 1 is merged (pull request #6). Milestone 2 is merged (pull request #12, squashed) and live. Tried by the user over Tailscale (2026-12-25): 吧 ba's syllable was in French, so audio-cmn's neutral-tone syllables are no longer used (spec 02 #20). Milestone 3 (the intro, the setting, backup) is not started.
+Audio pronunciation (`docs/specs/02-audio.md`): milestone 1 is merged (pull request #6). Milestone 2 is merged (pull request #12, squashed) and live. Tried by the user over Tailscale (2026-12-25): 吧 ba's syllable was in French, so audio-cmn's neutral-tone syllables are no longer used (spec 02 #20). Milestone 3 (the intro, the setting, backup) is built on `feat/audio-m3` and waits for a pull request, review and your OK to merge. It has only been tried in Chromium, with a fake device voice. It was first built on the old `feat/audio-m2` branch, which pull request #12 had already merged, and moved here (the same four commits, copied onto `main`).
 
 This Mac had no Node: Claude installed Node 22.24 in `~/.local/node` (official build, checksum checked). Put `~/.local/node/bin` first on `PATH` before `npm` commands.
 
@@ -35,7 +36,8 @@ Work goes on a branch and through a pull request; merging needs the user's OK (d
 ## Blockers / known bugs
 
 - **Waiting on the user, on the real iPad or iPhone at the live address:** install the app (home's reminder should disappear), try it offline after a minute or two, export a backup and import it again. Writing with a finger or Pencil already works (2026-12-23); the rest is **unverified** in Safari.
-- **Audio on a real iPad is unverified:** whether words play without an extra tap for a whole session (recordings and the device voice), whether the device voice speaks Mandarin, whether the silent switch mutes them, and whether the recordings sound right. Claude can't hear them.
+- **Audio on a real iPad is unverified:** whether words play without an extra tap for a whole session (recordings and the device voice), whether a new word is said when a session opens on it, whether the device voice speaks Mandarin, whether the silent switch mutes them, and whether the recordings sound right. Claude can't hear them.
+- **Audio, known limits (spec 02 #25, #28):** a new word's recording only starts loading when the word appears, so on a slow connection it is first said in the device voice and then by the recording on its result screen. A very long pinyin (more than a seven-character word's) wraps a line earlier beside the speaker button; no HSK word does.
 - **Freehand on a real iPad is unverified:** how often correct writing is refused, and whether a resting palm is ignored with the Pencil. Limits: `toleranceFor` in `src/domain/settings.ts`. Known (spec #86, measured on other people's writing): Normal refuses about 1 in 20 correct characters; a single stroke with the wrong length or lean still often passes, one in the wrong place about 1 time in 5; stroke order and direction aren't checked. Quick strokes selecting text on the iPad is fixed, confirmed there by the user (2026-12-24).
 - **Decisions waiting on the user:**
 
@@ -43,19 +45,24 @@ Work goes on a branch and through a pull request; merging needs the user's OK (d
   2. the install reminder shows Safari's steps in every browser and can't be dismissed (spec #69)
   3. the grid's size is fixed when a session starts (rotating doesn't resize it) and capped at 480 px
   4. 96 single-character HSK words with one reading and no recording of their own (村, 虎, 兔…) could play their syllable recording instead of the device voice (spec 02, open questions)
+  5. on a slow connection a new word is first said in the device voice, then by its recording on the result screen; loading the next word's recording ahead would fix it (spec 02 #25, open questions)
+  6. with "Say words automatically" off, "No audio for this word on this device" stays from the intro until the word is graded (spec 02 #30, open questions)
 
 - **Smaller:** Remove on the edit-deck screen can't be undone (it asks first); long English is cut off in the paste review; errors show the database's own wording; 呢's prompt pushes a new word's grid slightly off a 375×667 screen.
 - **Data quality:** about 380 long HSK glosses, 36 fallback meanings, 224 toneless matches (fixes go in `scripts/lib/hskOverrides.ts`). 43 context notes say little (decision #64).
 
 ## Next step
 
-1. On the iPad, at the live address: study a few words, one without a recording (你好 in the sample deck). Is each word said without a tap, the device voice in Mandarin? Does the silent switch mute both?
-2. When you have 20 minutes: `npm run data:audio`, open `.data-cache/listen.html`, tick what each recording says, save the download as `scripts/data/checked-readings.json`, and run `npm run data:audio` again.
-3. Then type `/build docs/specs/02-audio.md milestone 3` (audio in the new-word intro, "Say words automatically", backup).
+1. Type `/polish` for the two changed screens (a new word's prompt with its speaker button, Settings → Audio), or go straight to 2.
+2. Review and merge milestone 3: push `feat/audio-m3` and open its pull request (merging deploys, with your OK).
+3. On the iPad, at the live address once it is deployed: start a session that opens on a new word, and study a few words, one without a recording (你好 in the sample deck). Is each word said without a tap, the new word included, and the device voice in Mandarin? Does the silent switch mute both? Does Settings → Audio → Off silence everything but the speaker buttons?
+4. When you have 20 minutes: `npm run data:audio`, open `.data-cache/listen.html`, tick what each recording says, save the download as `scripts/data/checked-readings.json`, and run `npm run data:audio` again.
+
+Spec 02 has no milestone left. Its open question (96 single-character words that could use their syllable recording) still waits for you.
 
 If freehand writing refuses correct writing or accepts wrong characters: `/debug <what you wrote and what happened>`.
 
-Also due: `/retro` (the last one covers everything up to audio milestone 1, but not the bookshelf or milestone 2), `/template-sync` (this app is on v3.5.0, the template on v4.1.0), then `/architecture-review` (last one after milestone 6), which should also trim docs/architecture.md: about 6,000 words of Gotchas and Assumptions are read at the start of every build.
+Also due: `/retro` (the last one covers everything up to audio milestone 1, but not the bookshelf or milestones 2 and 3), `/template-sync` (this app is on v3.5.0, the template on v4.1.0), then `/architecture-review` (last one after milestone 6), which should also trim docs/architecture.md: about 6,000 words of Gotchas and Assumptions are read at the start of every build.
 
 Assumption to watch: the first database schema change now meets real installed apps, and "Reload brings the new version" was never tested with a real newer build (docs/architecture.md).
 
@@ -67,6 +74,8 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 - `/architecture-review`: 2026-12-13 after milestone 6 (c7344f4), [report](reviews/architecture-2026-12-13-m6.md)
 
 ## Last checked
+
+2026-12-27, audio milestone 3 on `feat/audio-m3` (on `main` at 0f8ed79, after the review's fixes): format, lint, typecheck and unit tests (545/545) passed with no warnings; e2e with `--repeat-each=2`: 478 passed and 2 skipped (the one test that needs the real host, twice), none flaky. The suite has 240 tests in 24 files. Sound is checked through Chromium's Web Audio and a fake device voice; nobody has heard milestone 3 on a real device.
 
 2026-12-26, `main` after pull requests #12 and #13 (c8cdee1): CI and the Cloudflare build passed, the live address serves milestone 2's recordings (its `index.json` is `main`'s), and the 4 live smoke tests pass. On `fix/node-modules-link`: format, lint, typecheck and unit tests (542/542) passed with no warnings; e2e not rerun (no app code changed).
 

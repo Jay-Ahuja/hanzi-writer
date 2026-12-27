@@ -20,6 +20,7 @@ describe("settings", () => {
     expect(await getSettings(db)).toEqual({
       strictness: "normal",
       writingMode: "freehand",
+      autoplay: true,
       lastExportAt: null,
     });
   });
@@ -28,10 +29,16 @@ describe("settings", () => {
     const at = new Date("2026-12-13T10:00:00Z");
     await updateSettings(db, { lastExportAt: at });
     const saved = await updateSettings(db, { strictness: "lenient" });
-    expect(saved).toEqual({ strictness: "lenient", writingMode: "freehand", lastExportAt: at });
+    expect(saved).toEqual({
+      strictness: "lenient",
+      writingMode: "freehand",
+      autoplay: true,
+      lastExportAt: at,
+    });
     expect(await getSettings(db)).toEqual({
       strictness: "lenient",
       writingMode: "freehand",
+      autoplay: true,
       lastExportAt: at,
     });
   });
@@ -58,15 +65,40 @@ describe("settings", () => {
     expect((await getSettings(db)).writingMode).toBe("strokes");
   });
 
+  it("reads a row saved before autoplay as on, keeping its strictness, and saves it off and on again (spec 02)", async () => {
+    await updateSettings(db, { strictness: "strict" });
+    await db.settings.toCollection().modify((row) => {
+      delete (row as Partial<typeof row>).autoplay;
+    });
+    expect((await db.settings.toArray())[0]).not.toHaveProperty("autoplay");
+    expect(await getSettings(db)).toMatchObject({ strictness: "strict", autoplay: true });
+    await updateSettings(db, { autoplay: false });
+    expect(await getSettings(db)).toMatchObject({ strictness: "strict", autoplay: false });
+    // Another setting saved later leaves it off.
+    await updateSettings(db, { writingMode: "strokes" });
+    expect(await getSettings(db)).toMatchObject({ writingMode: "strokes", autoplay: false });
+    await updateSettings(db, { autoplay: true });
+    expect((await getSettings(db)).autoplay).toBe(true);
+  });
+
+  it("refuses an autoplay that isn't true or false and changes nothing", async () => {
+    await updateSettings(db, { autoplay: false });
+    await expect(updateSettings(db, { autoplay: "on" as never })).rejects.toThrow(/automatically/i);
+    await expect(updateSettings(db, { autoplay: null as never })).rejects.toThrow(/automatically/i);
+    expect((await getSettings(db)).autoplay).toBe(false);
+  });
+
   it("two changes at once both land (one transaction each, read then write)", async () => {
     const at = new Date("2026-12-13T10:00:00Z");
     await Promise.all([
       updateSettings(db, { strictness: "strict" }),
       updateSettings(db, { lastExportAt: at }),
+      updateSettings(db, { autoplay: false }),
     ]);
     expect(await getSettings(db)).toEqual({
       strictness: "strict",
       writingMode: "freehand",
+      autoplay: false,
       lastExportAt: at,
     });
   });

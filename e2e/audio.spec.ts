@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect, openDeck, type Db } from "./fixtures.ts";
-import { heard, listen, MAC_VOICES, packUrl } from "./sound.ts";
+import { become, heard, listen, MAC_VOICES, packUrl } from "./sound.ts";
 import { writeCharacter } from "./strokes.ts";
 
 // Spec 02: a word's recording on the result screen (milestone 1, AC33–AC36), and the device voice
@@ -21,14 +21,6 @@ async function startReviews(page: Page, db: Db) {
 async function write(page: Page, word: string) {
   for (const char of word) await writeCharacter(page, grid(page), char);
   await expect(result(page)).toBeVisible();
-}
-
-/** The app goes to the background, or comes back. Only its signal is made: the page itself keeps running. */
-async function become(page: Page, state: DocumentVisibilityState) {
-  await page.evaluate((state) => {
-    Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
-    document.dispatchEvent(new Event("visibilitychange"));
-  }, state);
 }
 
 test("a written word is said once on its result screen without a tap (AC33)", async ({ page, db }) => {

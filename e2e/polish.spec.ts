@@ -1,5 +1,6 @@
 import { test, expect, addHskDeck, expectToday, goHome, openDeck } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
+import { become, listen } from "./sound.ts";
 import { drawStroke, medians, WRONG_STROKE, writeCharacter } from "./strokes.ts";
 
 // /polish: every state of the main screens at phone and desktop width, light and dark. Saves
@@ -141,6 +142,7 @@ const openHome = async (page: Page, button: string) => {
 };
 const back = (page: Page) => page.getByRole("button", { name: "Back", exact: true }).click();
 const grid = (page: Page) => page.getByTestId("writing-grid");
+const speaker = (page: Page) => page.getByRole("button", { name: "Play the word" });
 
 /** One slot per character, on one line, each wide enough for its 32 px character. */
 async function expectSlots(page: Page, count: number) {
@@ -420,6 +422,123 @@ for (const scheme of ["light", "dark"] as const) {
         await expect(page.getByText(/^radical/).first()).toBeVisible();
         await page.waitForTimeout(400); // the replays draw
         await shoot(page, "result-normal", { tab: true });
+        await speaker(page).focus();
+        await page.keyboard.press("Shift+Tab"); // by keyboard, so the ring shows
+        await page.keyboard.press("Tab");
+        await expect(speaker(page)).toBeFocused();
+        await shoot(page, "result-speaker-focus");
+      });
+
+      test("intro: slow strokes, a new word being said, watch, trace, write", async ({ page, db }) => {
+        test.setTimeout(60_000);
+        await listen(page, { slow: true }); // a word takes 50 times as long, so it is still being said when shot
+        await db.seed(); // new words
+        await holdFetches(page, "strokes/");
+        await page.goto("/");
+        await openHome(page, "Start writing");
+        await expect(grid(page)).toBeVisible();
+        await expect(page.locator(".grid-spinner")).toHaveCSS("opacity", "1");
+        // Said as the word appears, strokes or no strokes.
+        await expect(speaker(page)).toHaveAttribute("data-playing", "true");
+        await shoot(page, "intro-loading");
+        await release(page);
+        await expect(grid(page)).toHaveAttribute("data-ready", "true");
+        await shoot(page, "intro-speaking", { tab: true });
+        // The speaker button's focus ring, on the navy band: reached with Tab, read once any transition has settled.
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        for (let i = 0; i < 5 && !(await speaker(page).evaluate((el) => el === document.activeElement)); i++)
+          await page.keyboard.press("Tab");
+        await expect(speaker(page)).toBeFocused();
+        await speaker(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+        const ring = await speaker(page).evaluate((el) => {
+          const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+          const rgb = (css: string) => {
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = css;
+            ctx.fillRect(0, 0, 1, 1);
+            return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+          };
+          const lum = (c: number[]) => {
+            const [r, g, b] = c.map((v) => {
+              const s = v / 255;
+              return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          };
+          const s = getComputedStyle(el);
+          const [hi, lo] = [
+            lum(rgb(s.outlineColor)),
+            lum(rgb(getComputedStyle(el.closest(".band")!).backgroundColor)),
+          ].sort((a, b) => b - a);
+          // Where the ring is drawn, and whether it crosses the English above it or the pinyin beside it.
+          const grow = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth);
+          const box = el.getBoundingClientRect();
+          const crosses = (other: Element) => {
+            const o = other.getBoundingClientRect();
+            return (
+              box.left - grow < o.right &&
+              box.right + grow > o.left &&
+              box.top - grow < o.bottom &&
+              box.bottom + grow > o.top
+            );
+          };
+          const prompt = el.closest(".prompt")!;
+          return {
+            width: parseFloat(s.outlineWidth),
+            contrast: (hi + 0.05) / (lo + 0.05),
+            crosses: [
+              prompt.querySelector("h1")!,
+              prompt.querySelector(".prompt-pinyin")!,
+              prompt.querySelector(".steps")!,
+            ]
+              .filter(crosses)
+              .map((e) => e.className || e.tagName),
+          };
+        });
+        expect(ring.width).toBeGreaterThanOrEqual(2);
+        expect(ring.contrast).toBeGreaterThanOrEqual(3);
+        expect(ring.crosses).toEqual([]);
+        await shoot(page, "intro-speaker-focus");
+        // The word is over (here: the app was hidden for a moment).
+        await become(page, "hidden");
+        await become(page, "visible");
+        await expect(speaker(page)).toHaveAttribute("data-playing", "false");
+        await expect(grid(page)).toHaveAttribute("data-step", "trace", { timeout: 15_000 });
+        await expect(grid(page)).toHaveAttribute("data-ready", "true");
+        await shoot(page, "intro-trace", { tab: true });
+        await writeCharacter(page, grid(page), "老");
+        await expect(grid(page)).toHaveAttribute("data-step", "write");
+        await expect(grid(page)).toHaveAttribute("data-ready", "true");
+        await shoot(page, "intro-write", { tab: true });
+      });
+
+      test("intro: a tap on the speaker on a slow network, then no audio on this device", async ({
+        page,
+        db,
+      }) => {
+        await db.seed();
+        for (const word of ["老师", "学生"]) await db.deleteCard(word); // 你好 has no recording
+        await holdFetches(page, "data/audio/"); // the list of recordings never arrives
+        await page.goto("/");
+        await openHome(page, "Start writing");
+        await expect(grid(page)).toHaveAttribute("data-ready", "true");
+        // Instant feedback: the icon changes with the tap, long before anything could sound.
+        const ms = await page.evaluate(
+          () =>
+            new Promise<number>((done) => {
+              const button = document.querySelector<HTMLElement>('button[aria-label="Play the word"]')!;
+              const tapped = performance.now();
+              new MutationObserver(() => {
+                if (button.dataset.playing === "true") done(performance.now() - tapped);
+              }).observe(button, { attributes: true });
+              button.click();
+            }),
+        );
+        expect(ms).toBeLessThan(100);
+        await shoot(page, "intro-speaker-waiting");
+        // Neither a recording in time nor a Mandarin voice (the fixture's device has none).
+        await expect(page.getByRole("status")).toHaveText("No audio for this word on this device");
+        await shoot(page, "intro-no-audio", { tab: true });
       });
 
       test("deck: a long word list, editing, a dictionary draft", async ({ page, db }) => {
@@ -468,12 +587,55 @@ for (const scheme of ["light", "dark"] as const) {
         await shoot(page, "writing-long-prompt");
       });
 
-      test("settings: normal", async ({ page, db }) => {
+      test("settings: loading, normal, a choice being saved, audio off, a failed save, error", async ({
+        page,
+        db,
+      }) => {
         await db.seed({ reviews: true });
         await page.goto("/");
+        await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
+        await db.holdTable("settings"); // reading the settings waits behind it
         await openHome(page, "Settings");
+        await expect(page.getByText("Loading…")).toBeVisible();
+        await shoot(page, "settings-loading");
+        await db.releaseTable();
         await expect(page.getByRole("button", { name: "Export backup" })).toBeVisible();
         await shoot(page, "settings", { tab: true });
+
+        // Instant feedback: the option shows chosen while its save is still waiting.
+        const audio = page.getByRole("group", { name: "Audio" });
+        const off = audio.getByRole("radio", { name: /^Off/ });
+        await db.holdTable("settings");
+        const chosenAtOnce = await off.evaluate(async (input: HTMLInputElement) => {
+          input.click();
+          await new Promise((frame) => requestAnimationFrame(() => requestAnimationFrame(frame)));
+          return input.checked;
+        });
+        expect(chosenAtOnce).toBe(true);
+        await expect(page.getByRole("status")).toHaveText("");
+        await shoot(page, "settings-saving");
+        await db.releaseTable();
+        await expect(page.getByRole("status")).toHaveText("Say words automatically: Off.");
+        await shoot(page, "settings-audio-off");
+
+        await db.closeDb();
+        await audio.getByRole("radio", { name: /^On/ }).click();
+        await expect(
+          page.getByRole("alert").filter({ hasText: "Couldn't save the audio setting" }),
+        ).toBeVisible();
+        await expect(off).toBeChecked();
+        await shoot(page, "settings-save-error");
+
+        await db.openDb();
+        await goHome(page);
+        await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
+        await db.closeDb();
+        await openHome(page, "Settings");
+        await expect(
+          page.getByRole("alert").filter({ hasText: "Couldn't read your settings" }),
+        ).toBeVisible();
+        await shoot(page, "settings-error", { tab: true });
+        await db.openDb();
       });
     });
   }

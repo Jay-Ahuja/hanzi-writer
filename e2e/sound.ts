@@ -203,3 +203,11 @@ export function onlyRecordingsMissing(page: Page, consoleErrors: string[]): () =
     consoleErrors.splice(0, Infinity, ...others);
   };
 }
+
+/** The app goes to the background, or comes back. Only its signal is made: the page itself keeps running. */
+export async function become(page: Page, state: DocumentVisibilityState) {
+  await page.evaluate((state) => {
+    Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, state);
+}

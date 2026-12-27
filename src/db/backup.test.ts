@@ -58,7 +58,7 @@ beforeEach(async () => {
     [{ script: "simplified", hanzi: "老师", pinyin: "lǎo shī", english: "teacher", contextNote: "" }],
     NOW,
   );
-  await updateSettings(db, { strictness: "lenient", writingMode: "strokes" });
+  await updateSettings(db, { strictness: "lenient", writingMode: "strokes", autoplay: false });
 });
 
 afterEach(async () => {
@@ -112,6 +112,7 @@ describe("export then import (AC17)", () => {
     expect(await getSettings(target)).toEqual({
       strictness: "lenient",
       writingMode: "strokes",
+      autoplay: false,
       lastExportAt: NOW,
     });
   });
@@ -161,10 +162,11 @@ describe("export then import (AC17)", () => {
     const logs = await target.reviewLogs.orderBy("reviewedAt").toArray();
     expect(logs).toHaveLength(6);
     expect(logs[5]).toMatchObject({ reviewedAt: NOW, mistakes: [1, 0], hinted: true });
-    // Writing modes came later: a file without one gets the default.
+    // Writing modes and autoplay came later: a file without them gets the defaults.
     expect(await getSettings(target)).toEqual({
       strictness: "lenient",
       writingMode: "freehand",
+      autoplay: true,
       lastExportAt: NOW,
     });
     // Format 1 has no character stats: 老's mistake comes from the review; its hint, logged for the
@@ -291,6 +293,23 @@ describe("parseBackup refuses a file that isn't a valid backup", () => {
     expect(rejection(json)).toMatch(/settings\.writingMode/);
     delete settings.writingMode;
     expect(parsed(JSON.stringify(json)).settings.writingMode).toBe("freehand");
+  });
+
+  it("an autoplay that isn't true or false, though a file from before autoplay imports as On (AC43)", async () => {
+    const json = await exportedJson();
+    const settings = json.settings as unknown as Record<string, unknown>;
+    expect(settings.autoplay).toBe(false); // exported as saved
+    settings.autoplay = "off";
+    expect(rejection(json)).toMatch(/settings\.autoplay/);
+    settings.autoplay = null;
+    expect(rejection(json)).toMatch(/settings\.autoplay/);
+    delete settings.autoplay;
+    expect(parsed(JSON.stringify(json)).settings.autoplay).toBe(true);
+    // Imported over a device where it was off: On, as the file's default, not what was there.
+    const target = freshDb();
+    await updateSettings(target, { autoplay: false });
+    await replaceAll(target, parsed(JSON.stringify(json)));
+    expect((await getSettings(target)).autoplay).toBe(true);
   });
 
   it("character stats that are missing, twice for one character, or not dates", async () => {

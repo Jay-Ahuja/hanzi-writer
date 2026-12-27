@@ -29,6 +29,12 @@ export type WritingMode = "freehand" | "strokes";
 export interface Settings {
   strictness: Strictness;
   writingMode: WritingMode;
+  /**
+   * "Say words automatically" (spec 02): a new word as it appears and every word once written. Set by
+   * the settings screen and by importing a backup, never cleared (a row from before it reads as true); a
+   * session reads it once, as it starts.
+   */
+  autoplay: boolean;
   /** When the last backup was exported; null until the first one. */
   lastExportAt: Date | null;
 }
