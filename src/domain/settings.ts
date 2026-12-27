@@ -7,6 +7,7 @@ export const WRITING_MODES: readonly WritingMode[] = ["freehand", "strokes"];
 export const DEFAULT_SETTINGS: Settings = {
   strictness: "normal",
   writingMode: "freehand",
+  autoplay: true,
   lastExportAt: null,
 };
 

@@ -7,6 +7,7 @@ function withDefaults(row: Partial<Settings> | undefined): Settings {
   return {
     strictness: row?.strictness ?? DEFAULT_SETTINGS.strictness,
     writingMode: row?.writingMode ?? DEFAULT_SETTINGS.writingMode,
+    autoplay: row?.autoplay ?? DEFAULT_SETTINGS.autoplay,
     lastExportAt: row?.lastExportAt ?? DEFAULT_SETTINGS.lastExportAt,
   };
 }
@@ -18,7 +19,8 @@ export async function getSettings(db: HanziDb): Promise<Settings> {
 
 /**
  * Change some settings and return all of them. Read and write share one transaction, so two
- * changes at once both land. An unknown strictness or writing mode is refused and nothing changes.
+ * changes at once both land. An unknown strictness or writing mode, or an autoplay that isn't true or
+ * false, is refused and nothing changes.
  */
 export async function updateSettings(db: HanziDb, change: Partial<Settings>): Promise<Settings> {
   if (change.strictness !== undefined && !STRICTNESS_LEVELS.includes(change.strictness)) {
@@ -26,6 +28,9 @@ export async function updateSettings(db: HanziDb, change: Partial<Settings>): Pr
   }
   if (change.writingMode !== undefined && !WRITING_MODES.includes(change.writingMode)) {
     throw new Error(`Unknown writing mode: ${String(change.writingMode)}`);
+  }
+  if (change.autoplay !== undefined && typeof change.autoplay !== "boolean") {
+    throw new Error(`"Say words automatically" must be on or off, not ${String(change.autoplay)}`);
   }
   return db.transaction("rw", db.settings, async () => {
     const next = { ...withDefaults(await db.settings.get(ID)), ...change };

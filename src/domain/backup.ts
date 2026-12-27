@@ -270,6 +270,8 @@ function readSettings(v: unknown, path: string): Settings {
       r.writingMode === undefined
         ? DEFAULT_SETTINGS.writingMode
         : oneOf(r.writingMode, `${path}.writingMode`, WRITING_MODES),
+    // The same way (spec 02): a file without it imports as On.
+    autoplay: r.autoplay === undefined ? DEFAULT_SETTINGS.autoplay : bool(r.autoplay, `${path}.autoplay`),
     lastExportAt: r.lastExportAt === null ? null : date(r.lastExportAt, `${path}.lastExportAt`),
   };
 }
