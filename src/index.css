@@ -1637,6 +1637,17 @@ input[type="radio"] {
   margin-block: -1rem;
 }
 
+/*
+ * The speaker button's focus ring is drawn just around its 24 px icon ((46 - 24) / 2 = 11): around the
+ * whole button it would cross the word above the pinyin and the line below it, as the button is taller
+ * than its line.
+ */
+.prompt-say .icon-button:focus-visible,
+.result-say .icon-button:focus-visible {
+  outline-width: 2px;
+  outline-offset: -11px;
+}
+
 .prompt .prompt-new {
   margin: 0;
   font-size: 0.9rem;

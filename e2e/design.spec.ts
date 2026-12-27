@@ -321,6 +321,9 @@ test("the end of a session shows its numbers and what was written, and home then
   page,
   db,
 }) => {
+  // Three words written take 20–30 s, the whole default limit: on a busy machine (load 67) the test
+  // reached its last screen and ran out of time there (2026-12-27).
+  test.setTimeout(60_000);
   await startSession(page, db, ["学生", "中国", "谢谢"]);
   await writeWord(page, "1 / 2", "Good");
   await writeWord(page, "2 / 2", "Again");
