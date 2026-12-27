@@ -34,6 +34,7 @@ Work goes on a branch and through a pull request; merging needs the user's OK (d
 
 ## Blockers / known bugs
 
+- **Cloudflare stopped building (2026-12-26):** pull request #14's preview failed at once with "Preview creation failed: Authentication error", and the build of `main` after its merge (0f8ed79) failed after 6 seconds with no message. Nothing was built, so the live app is still the build of c8cdee1 (milestone 2), and #14 changed no app code. Until it is fixed in the Cloudflare dashboard (the Worker's Builds settings; this Mac isn't signed in to Cloudflare), merges into `main` don't deploy. Both builds on 2026-12-25 passed.
 - **Waiting on the user, on the real iPad or iPhone at the live address:** install the app (home's reminder should disappear), try it offline after a minute or two, export a backup and import it again. Writing with a finger or Pencil already works (2026-12-23); the rest is **unverified** in Safari.
 - **Audio on a real iPad is unverified:** whether words play without an extra tap for a whole session (recordings and the device voice), whether the device voice speaks Mandarin, whether the silent switch mutes them, and whether the recordings sound right. Claude can't hear them.
 - **Freehand on a real iPad is unverified:** how often correct writing is refused, and whether a resting palm is ignored with the Pencil. Limits: `toleranceFor` in `src/domain/settings.ts`. Known (spec #86, measured on other people's writing): Normal refuses about 1 in 20 correct characters; a single stroke with the wrong length or lean still often passes, one in the wrong place about 1 time in 5; stroke order and direction aren't checked. Quick strokes selecting text on the iPad is fixed, confirmed there by the user (2026-12-24).
@@ -68,6 +69,6 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-26, `main` after pull requests #12 and #13 (c8cdee1): CI and the Cloudflare build passed, the live address serves milestone 2's recordings (its `index.json` is `main`'s), and the 4 live smoke tests pass. On `fix/node-modules-link`: format, lint, typecheck and unit tests (542/542) passed with no warnings; e2e not rerun (no app code changed).
+2026-12-26, `main` after pull requests #12 and #13 (c8cdee1): CI and the Cloudflare build passed, the live address serves milestone 2's recordings (its `index.json` is `main`'s), and the 4 live smoke tests pass. After pull request #14 merged (0f8ed79), Cloudflare's build failed (see Blockers). On `fix/node-modules-link`: format, lint, typecheck and unit tests (542/542) passed with no warnings; e2e not rerun (no app code changed).
 
 2026-12-25, audio milestone 2 on `feat/audio-m2` (62e3a5b, after the review's fixes and the French recording): format, lint, typecheck and unit tests (541/541) passed with no warnings; e2e 229 passed and 1 skipped (it needs the real host). Before those fixes, `--repeat-each=2` gave 458 passed and 2 skipped, none flaky. Sound is checked through Chromium's Web Audio and a fake device voice; the user heard it on an iPad over Tailscale, which found the French clip.
