@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon.tsx";
 import type { HanziDb } from "../../db/db.ts";
 import type { DueCard } from "../../domain/queue.ts";
@@ -15,17 +15,40 @@ import { promptSize } from "./promptSize.ts";
 import { ResultScreen } from "./ResultScreen.tsx";
 import { SessionBar } from "./SessionBar.tsx";
 import { SessionDone } from "./SessionDone.tsx";
+import { SpeakerButton } from "./SpeakerButton.tsx";
 import type { Summary } from "../../domain/session.ts";
 import { useStudySession } from "./useStudySession.ts";
-import { useWordAudio } from "./useWordAudio.ts";
+import { useWordAudio, type WordAudio } from "./useWordAudio.ts";
 import { WriteFromMemory, type WritingSettings } from "./WriteFromMemory.tsx";
 
 export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: string; onExit(): void }) {
-  const { state, notice, canUndo, writing, finishWord, confirmGrade, undo, skipWord, editCardText } =
-    useStudySession(db, deckId);
+  const {
+    state,
+    notice,
+    canUndo,
+    writing,
+    autoplay,
+    finishWord,
+    confirmGrade,
+    undo,
+    skipWord,
+    editCardText,
+  } = useStudySession(db, deckId);
   const [size] = useState(gridSize);
   const onWord = state.kind === "writing" || state.kind === "result";
-  const audio = useWordAudio(onWord ? state.current.card : undefined);
+  const audio = useWordAudio(onWord ? state.current.card : undefined, autoplay);
+
+  // A new word is said once as it appears, on its first character's Watch step, and not again for its
+  // later steps or characters (spec 02, Flow 2). `appearing` names one appearance, as WordWriting's key does.
+  const appearing =
+    state.kind === "writing" && state.current.isNew ? state.current.card.id + state.position : undefined;
+  const sayNewWord = useRef(audio.autoplay);
+  useLayoutEffect(() => {
+    sayNewWord.current = audio.autoplay;
+  });
+  useEffect(() => {
+    if (appearing) sayNewWord.current();
+  }, [appearing]);
 
   return (
     <main className="app study">
@@ -109,6 +132,7 @@ export function StudyScreen({ db, deckId, onExit }: { db: HanziDb; deckId?: stri
           current={state.current}
           size={size}
           writing={writing}
+          audio={audio}
           // Said here, as the word is finished, so Undo back to its result screen stays quiet.
           onFinish={(chars) => {
             finishWord(state, chars);
@@ -132,6 +156,8 @@ interface WordProps {
   size: number;
   /** How characters are written from memory (settings). */
   writing: WritingSettings;
+  /** A new word's speaker button; a review has none before its result screen (AC35). */
+  audio: Pick<WordAudio, "playing" | "play">;
   onFinish(characters: CharacterResult[]): void;
   onLoadError(char: string): void;
 }
@@ -149,7 +175,7 @@ const STEP_TEXT: Record<IntroStep, (char: string) => string> = {
  * word's characters each go through the intro (watch, trace, then from memory); only the
  * from-memory results are kept for the grade.
  */
-function WordWriting({ current, size, writing, onFinish, onLoadError }: WordProps) {
+function WordWriting({ current, size, writing, audio, onFinish, onLoadError }: WordProps) {
   const { card, deck } = current;
   const chars = charactersOf(card.hanzi);
   const { isNew } = current;
@@ -190,7 +216,17 @@ function WordWriting({ current, size, writing, onFinish, onLoadError }: WordProp
           </h1>
         )}
         {showPinyin &&
-          (showEnglish ? <p className="prompt-pinyin">{card.pinyin}</p> : <h1>{card.pinyin}</h1>)}
+          (isNew ? (
+            // Through watch, trace and write, for every character (spec 02, Flow 2).
+            <div className="prompt-say">
+              <p className="prompt-pinyin">{card.pinyin}</p>
+              <SpeakerButton playing={audio.playing} onPlay={audio.play} />
+            </div>
+          ) : showEnglish ? (
+            <p className="prompt-pinyin">{card.pinyin}</p>
+          ) : (
+            <h1>{card.pinyin}</h1>
+          ))}
         {isNew && (
           <ol className="steps" aria-label="Steps">
             {STEPS.map((s, i) => (

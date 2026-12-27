@@ -1616,6 +1616,24 @@ input[type="radio"] {
   color: var(--muted);
 }
 
+/* A new word's pinyin stays centred, with its speaker button on its right. */
+.prompt-say {
+  display: grid;
+  grid-template-columns: minmax(46px, 1fr) minmax(0, auto) minmax(46px, 1fr);
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.prompt-say .prompt-pinyin {
+  grid-column: 2;
+  overflow-wrap: anywhere;
+}
+
+/* A full-size button on a line of text, without making the line, or the prompt, taller (spec 02 AC45). */
+.prompt-say .icon-button {
+  margin-block: -1rem;
+}
+
 .prompt .prompt-new {
   margin: 0;
   font-size: 0.9rem;

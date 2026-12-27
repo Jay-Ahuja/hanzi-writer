@@ -8,7 +8,7 @@ export interface WordAudio {
   playing: boolean;
   /** A tap on the speaker button found neither a recording nor a device voice. */
   failed: boolean;
-  /** Say it without a tap; silent when it can't be. */
+  /** Say it without a tap; silent when it can't be, and when "Say words automatically" is off. */
   autoplay(): void;
   /** Say it because the learner tapped the speaker button. */
   play(): void;
@@ -19,9 +19,13 @@ export interface WordAudio {
  * The sound of the word on screen (none: `undefined`): its recording, or the device voice (spec 02).
  * A recording is looked up and loaded as soon as the word appears, to be ready when it has been
  * written. Any sound stops when the word changes, the screen goes, or the app is no longer in view;
- * nothing resumes by itself.
+ * nothing resumes by itself. `automatic` is the "Say words automatically" setting: off, only a tap on
+ * the speaker button says a word.
  */
-export function useWordAudio(card: Pick<Card, "hanzi" | "pinyin"> | undefined): WordAudio {
+export function useWordAudio(
+  card: Pick<Card, "hanzi" | "pinyin"> | undefined,
+  automatic: boolean,
+): WordAudio {
   const key = card && recordingKey(card.hanzi, card.pinyin);
   const state = useSyncExternalStore(speaker.subscribe, speaker.state);
 
@@ -70,7 +74,7 @@ export function useWordAudio(card: Pick<Card, "hanzi" | "pinyin"> | undefined): 
     // device voice says the word; with neither, autoplay is silent.
     autoplay: () => {
       // A word finished just as the app goes to the background would start after everything was stopped.
-      if (key && document.visibilityState !== "hidden") speaker.say(key);
+      if (automatic && key && document.visibilityState !== "hidden") speaker.say(key);
     },
     play: () => {
       if (key) speaker.say(key, { tapped: true });

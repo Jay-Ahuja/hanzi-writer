@@ -24,6 +24,14 @@ const WRITING_MODE_HINT: Record<WritingMode, string> = {
   strokes: "Each stroke is checked as you draw it, in order",
 };
 
+/** "Say words automatically" as the two options of a radio group. */
+const AUTOPLAY_OPTIONS = ["on", "off"] as const;
+const AUTOPLAY_LABEL = { on: "On", off: "Off" };
+const AUTOPLAY_HINT = {
+  on: "Say words automatically: a new word as it appears, and every word once you've written it",
+  off: "Say a word only when you tap its speaker button",
+};
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function formatDate(d: Date): string {
@@ -56,7 +64,8 @@ interface Props {
 }
 
 /**
- * Settings (spec Flows 4 and 5): writing mode and strictness, saved as soon as they're chosen, and backup:
+ * Settings (spec Flows 4 and 5; spec 02 Flow 3): writing mode, strictness and whether words are said
+ * automatically, saved as soon as they're chosen, and backup:
  * export everything to a dated file, or import one, which replaces all data after a confirm.
  */
 export function SettingsScreen({ db, focus, onAbout, onImported }: Props) {
@@ -179,6 +188,18 @@ export function SettingsScreen({ db, focus, onAbout, onImported }: Props) {
             save={(strictness) => change({ strictness })}
             onSaved={(label) => setStatus(`Strictness: ${label}.`)}
             onFailed={(why) => setError(`Couldn't save the strictness (${why}). Try again.`)}
+          />
+          <SettingRadios
+            name="autoplay"
+            legend="Audio"
+            options={AUTOPLAY_OPTIONS}
+            labels={AUTOPLAY_LABEL}
+            hints={AUTOPLAY_HINT}
+            saved={settings.autoplay ? "on" : "off"}
+            onStart={start}
+            save={(choice) => change({ autoplay: choice === "on" })}
+            onSaved={(label) => setStatus(`Say words automatically: ${label}.`)}
+            onFailed={(why) => setError(`Couldn't save the audio setting (${why}). Try again.`)}
           />
 
           <section aria-labelledby="backup-heading" className="backup">

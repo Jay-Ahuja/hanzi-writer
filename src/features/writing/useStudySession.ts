@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { HanziDb, ReviewLog } from "../../db/db.ts";
+import type { HanziDb, ReviewLog, Settings } from "../../db/db.ts";
 import { loadDueQueue } from "../../db/queue.ts";
 import { updateCardText } from "../../db/cards.ts";
 import { getSettings } from "../../db/settings.ts";
@@ -18,7 +18,6 @@ import {
   type Summary,
 } from "../../domain/session.ts";
 import { GRADE_LABEL } from "./grades.ts";
-import type { WritingSettings } from "./WriteFromMemory.tsx";
 
 /** A word on screen: being written, or written and waiting for its grade. */
 interface OnScreen {
@@ -66,8 +65,9 @@ export function useStudySession(db: HanziDb, deckId?: string) {
   const [state, setState] = useState<SessionState>({ kind: "loading" });
   const [notice, setNotice] = useState<Notice | null>(null);
   const [lastReview, setLastReview] = useState<LastReview | null>(null);
-  // The writing mode and strictness (AC20, AC32); read once per session.
-  const [writing, setWriting] = useState<WritingSettings>(DEFAULT_SETTINGS);
+  // The writing mode and strictness (AC20, AC32) and whether words are said by themselves (AC42); read
+  // once per session, before its first word.
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   // Reviews saved and words skipped so far (src/domain/session.ts). A ref, not state: it is read
   // by loadNext right after it changes, and nothing renders it directly.
   const progress = useRef(emptyProgress());
@@ -112,7 +112,7 @@ export function useStudySession(db: HanziDb, deckId?: string) {
     // Settings first, so the first word is written with them. If they can't be read, the load
     // after them fails on the same database and shows the error.
     void getSettings(db)
-      .then(setWriting)
+      .then(setSettings)
       .catch(() => {})
       .then(loadNext);
   }, [db, loadNext]);
@@ -216,5 +216,16 @@ export function useStudySession(db: HanziDb, deckId?: string) {
   // Undo is offered on the next word and at session end, not on a result screen.
   const canUndo = lastReview !== null && (state.kind === "writing" || state.kind === "done");
 
-  return { state, notice, canUndo, writing, finishWord, confirmGrade, undo, skipWord, editCardText };
+  return {
+    state,
+    notice,
+    canUndo,
+    writing: settings,
+    autoplay: settings.autoplay,
+    finishWord,
+    confirmGrade,
+    undo,
+    skipWord,
+    editCardText,
+  };
 }
