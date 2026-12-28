@@ -17,6 +17,7 @@ All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27), and freehan
 - **Audio, milestone 1 of 3 (2026-12-25, pull request #6):** a word that has a recording is said once on its result screen, and a speaker button beside the pinyin says it again. Grading, continuing, leaving or hiding the app stops it. 8,125 recordings from audio-cmn (4,049 of the 5,419 HSK 1–6 words) ship in 375 packs, 36 MB, built by `npm run data:audio`; credited on About. Words without a recording show no button yet.
 - **Audio, milestone 2 of 3 (pull request #12, merged 2026-12-25):** every word has a voice. A recording gets 1.5 s; otherwise the device's Mandarin voice says the word (zh-CN, then zh-TW, never Cantonese). With neither, autoplay is silent and the speaker button, now on every result screen, says "No audio for this word on this device". A character with several readings plays the syllable for its own reading (长 cháng and zhǎng differ), and a word heard once plays offline. 10,062 recordings in 417 packs, 40 MB; HSK 1–6 words with one: 4,294 of 5,419. Rebuilds only add packs (spec 02 #19). The 132 recordings with several readings (便宜, 的, 了…) wait for you to listen: `npm run data:audio` writes the page to `.data-cache/listen.html` (spec 02 #21).
 - **Audio, milestone 3 of 3 (pull request #16, merged and live 2026-12-27):** a new word is said once as it appears, on its first character's Watch step, and a speaker button stays beside its pinyin through watch, trace and write. **Settings → Audio** turns "Say words automatically" off: then nothing plays by itself, in the intro or on the result screen, and the speaker buttons still work. The choice is in backups; a backup from before it imports as On. The button takes no room from the writing grid (checked at 375×667). This completes spec 02 (AC33–AC45).
+- **Skip the animation (2026-12-28, branch `feat/skip-watch`, not merged):** while a new word's stroke order plays, a tap on the grid or **Tap to skip** goes straight to tracing (AC47, spec 01 #89).
 - **Morning Ink (2026-12-25, pull requests #8 and #9, merged):** the app's new name (晨墨), with a new icon, Low Library at sunrise (spec #87), and a new README with a banner and screenshots. The repo, the web address, the database and the backup format keep the old name, so nobody's progress is lost.
 - **Live** since 2026-12-24 at https://hanzi-writer.jay-ahuja-apps.workers.dev: Cloudflare Workers static assets (`wrangler.jsonc`, spec #76). Every merge into `main` deploys. HSK strokes download as 128 packs (spec #77), so offline is ready in 4–24 s on a desktop connection. **About** (from Settings) credits data and libraries (AC27).
 - **Try it:** `npm run dev`, open `/?seed`, reload `/`, press **Start writing**. Offline: `npm run build && npm run preview`, load once, turn the network off in DevTools, reload.
@@ -53,6 +54,8 @@ Work goes on a branch and through a pull request; merging needs the user's OK (d
 
 ## Next step
 
+Merge `feat/skip-watch` once the user has tried it. Then:
+
 1. On the iPad, at the live address: start a session that opens on a new word, and study a few words, one without a recording (你好 in the sample deck). Is each word said without a tap, the new word included, and the device voice in Mandarin? Does the silent switch mute both? Does Settings → Audio → Off silence everything but the speaker buttons?
 2. When you have 20 minutes: `npm run data:audio`, open `.data-cache/listen.html`, tick what each recording says, save the download as `scripts/data/checked-readings.json`, and run `npm run data:audio` again.
 
@@ -72,6 +75,8 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 - `/architecture-review`: 2026-12-13 after milestone 6 (c7344f4), [report](reviews/architecture-2026-12-13-m6.md)
 
 ## Last checked
+
+2026-12-28, `feat/skip-watch` (on `main` at 44e519c): format, lint, typecheck and unit tests (545/545) passed with no warnings; e2e, whole suite once: 250 passed and 1 skipped (251 tests). Not tried on a real iPad.
 
 2026-12-27, `main` after pull request #16 (ff5587c): Cloudflare's build of `main` passed. The branch's preview builds had failed because the previews still used the old build token; they now use the renewed one, and pull request #17's preview build passes (f08c777). The live address serves milestone 3 (its bundle has "Say words automatically"), and the 4 live smoke tests pass. CI's check passed on the branch (eff1093). Before merging, with the polish commit: format, lint, typecheck and unit tests (545/545) passed with no warnings; e2e, whole suite once: 247 passed and 1 skipped (248 tests).
 

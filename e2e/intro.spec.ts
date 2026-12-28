@@ -86,6 +86,73 @@ test("a new word plays the animation, then a trace step, then a from-memory step
   await expect(page.getByText("New word", { exact: true })).toHaveCount(0);
 });
 
+/** Start a session on a new word, on 老's Watch step with its strokes loaded. */
+async function startWatching(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await expect(grid(page)).toHaveAttribute("data-char", "老");
+  await expect(grid(page)).toHaveAttribute("data-step", "watch");
+  await expect(grid(page)).toHaveAttribute("data-ready", "true");
+}
+
+const skipButton = (page: Page) => page.getByRole("button", { name: "Tap to skip" });
+/** Far shorter than any animation here (老 has 6 strokes, 师 6), so reaching Trace in it means it was skipped. */
+const SKIPPED = { timeout: 1000 };
+
+test("a tap on the grid, or Tap to skip by keyboard, ends the animation and goes to the trace step, which still has to be written (AC47)", async ({
+  page,
+  db,
+}) => {
+  await db.seed({ writingMode: "strokes" }); // new words
+  await startWatching(page);
+  const g = grid(page);
+  await g.click();
+  await expect(g).toHaveAttribute("data-step", "trace", SKIPPED);
+  await expect(stepText(page)).toHaveText("Trace 老 over its outline");
+  await expect(skipButton(page)).toHaveCount(0); // only the animation can be skipped
+  await expect(g).toHaveAttribute("data-ready", "true");
+  await g.click(); // a tap skips nothing here
+  await writeCharacter(page, g, "老");
+  await expect(g).toHaveAttribute("data-step", "write");
+  await expect(g).toHaveAttribute("data-ready", "true");
+  await writeCharacter(page, g, "老");
+
+  // The word's next character, before its animation has got anywhere.
+  await expect(g).toHaveAttribute("data-char", "师");
+  await expect(g).toHaveAttribute("data-step", "watch");
+  await skipButton(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(g).toHaveAttribute("data-step", "trace", SKIPPED);
+  await expect(stepText(page)).toHaveText("Trace 师 over its outline");
+  expect(await db.sessionLogs()).toEqual([]);
+});
+
+test("two skips at once leave the trace step in place (AC47)", async ({ page, db }) => {
+  await db.seed(); // new words
+  await startWatching(page);
+  // Both before React draws the next step, as a tap landing just as the animation ends would be.
+  await skipButton(page).evaluate((el: HTMLElement) => {
+    el.click();
+    el.click();
+  });
+  await expect(stepText(page)).not.toHaveText("Watch the stroke order of 老");
+  await expect(grid(page)).toHaveAttribute("data-step", "trace");
+});
+
+test("freehand's Reveal has no Skip: a tap doesn't cut it short", async ({ page, db }) => {
+  await db.seed({ reviews: true });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await expect(grid(page)).toHaveAttribute("data-ready", "true");
+  await page.getByRole("button", { name: "Reveal" }).click();
+  await expect(grid(page)).toHaveAttribute("data-step", "watch");
+  await expect(grid(page)).toHaveAttribute("data-ready", "true");
+  await expect(skipButton(page)).toHaveCount(0);
+  await grid(page).click();
+  await expect.poll(() => characterStrokes(grid(page))).toBeGreaterThan(1); // still playing
+  await expect(grid(page)).toHaveAttribute("data-step", "watch");
+});
+
 test("a due review goes straight to writing from memory, with no intro", async ({ page, db }) => {
   await db.seed({ reviews: true });
   await page.goto("/");
