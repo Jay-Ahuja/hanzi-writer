@@ -95,11 +95,14 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
       await expect(page.getByRole("button", { name: "Leave session" })).toBeInViewport({ ratio: 1 });
     };
     await fits();
+    await expect(page.getByRole("button", { name: "Tap to skip" })).toBeInViewport({ ratio: 1 });
+    const watchBox = await grid.boundingBox();
     await page.screenshot({ path: `test-results/screenshots/intro-watch-${name}.png` });
 
     await expect(grid).toHaveAttribute("data-step", "trace", { timeout: 15_000 });
     await expect(grid).toHaveAttribute("data-ready", "true");
     await fits();
+    expect(await grid.boundingBox()).toEqual(watchBox); // "Tap to skip" going moves nothing
     await page.screenshot({ path: `test-results/screenshots/intro-trace-${name}.png` });
 
     await writeCharacter(page, grid, "老");

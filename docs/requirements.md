@@ -60,3 +60,4 @@ Status: from docs/specs/01-handwriting-srs.md (approved 2026-12-10) and docs/spe
 - [x] AC44: About credits audio-cmn and its speakers, with its licence and links. [e2e]
 - [x] AC45: The speaker button doesn't shrink the writing grid or push it off a 375×667 screen. [e2e]
 - [x] AC46: In freehand mode a character with one stroke too many is refused, and so is one with a stroke missing, written on its side, or, in steady writing, with a stroke clearly out of place (rates on real writing: #86). Strokes joined without lifting the pen are accepted, except on Strict. [unit; missing and extra also e2e]
+- [x] AC47: While a new word's stroke order plays, a tap on the grid or **Tap to skip** goes straight to the trace step; the trace itself is not skipped. [e2e]

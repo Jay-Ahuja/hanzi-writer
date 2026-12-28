@@ -187,9 +187,12 @@ function WordWriting({ current, size, writing, audio, onFinish, onLoadError }: W
     ? { english: true, pinyin: true }
     : promptParts(deck.promptMode);
 
-  /** Watch or trace finished: go on to the next step. Tracing results are not graded. */
+  /**
+   * Watch (finished or skipped) or trace finished: go on to the next step. Tracing results are not graded.
+   * Only from the step on screen, so a tap just as the animation ends doesn't also skip the trace.
+   */
   function advance() {
-    setStep((s) => nextStep(s) ?? s);
+    setStep((s) => (s === step ? (nextStep(s) ?? s) : s));
   }
 
   function completeCharacter(result: CharacterResult) {
@@ -265,6 +268,7 @@ function WordWriting({ current, size, writing, audio, onFinish, onLoadError }: W
             size={size}
             label={label}
             onDone={advance}
+            onSkip={advance}
             onLoadError={onLoadError}
           />
         ) : step === "trace" ? (

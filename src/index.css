@@ -1718,6 +1718,27 @@ input[type="radio"] {
   min-height: 1.4rem;
 }
 
+/*
+ * A full-size button on the line under the grid, without making the line taller, so the grid doesn't
+ * move when it goes. It laps over the grid's foot, where a tap does the same. Its focus ring is drawn
+ * around the text's line only, clear of the grid's frame.
+ */
+.tip-skip {
+  height: 46px;
+  margin-block: calc((1.4rem - 46px) / 2);
+  padding: 0 0.75rem;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  vertical-align: top;
+}
+
+.tip-skip:focus-visible {
+  outline-width: 2px;
+  outline-offset: -11px;
+}
+
 .grid {
   position: relative;
   margin: auto 2px; /* in the middle of the paper; the buttons at its foot */
