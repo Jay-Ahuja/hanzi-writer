@@ -30,6 +30,7 @@ const ICONS = {
       <path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" />
     </>
   ),
+  edit: <path d="M4.5 19.5 5.5 15 16 4.5l3.5 3.5L9 18.5zM13.5 7l3.5 3.5" />,
   play: <path fill="currentColor" d="M8 5.5v13l10-6.5z" />,
   more: (
     <g fill="currentColor">

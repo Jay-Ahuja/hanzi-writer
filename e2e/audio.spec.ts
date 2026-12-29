@@ -53,7 +53,7 @@ test("the speaker button says the word again, from the start if it is playing, a
 
   // Editing the English neither stops nor repeats it.
   await result(page).getByRole("button", { name: "Edit English and note" }).click();
-  await page.getByLabel("English").fill("schoolteacher");
+  await page.getByRole("form", { name: "Edit 老师" }).getByLabel("English").fill("schoolteacher");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Saved the English");
   expect((await heard(page)).length).toBe(5);
@@ -402,7 +402,7 @@ test("saving an edit after a tap that failed shows that it was saved", async ({ 
   await speaker(page).click();
   await expect(page.getByRole("status")).toHaveText("No audio for this word on this device");
   await result(page).getByRole("button", { name: "Edit English and note" }).click();
-  await page.getByLabel("English").fill("schoolteacher");
+  await page.getByRole("form", { name: "Edit 老师" }).getByLabel("English").fill("schoolteacher");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Saved the English and note of 老师");
 });
