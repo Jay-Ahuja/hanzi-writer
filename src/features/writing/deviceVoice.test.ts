@@ -182,6 +182,20 @@ describe("deviceVoice", () => {
   });
 });
 
+describe("voiceStopsMusic", () => {
+  const MAC =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/27.2 Safari/605.1.15";
+  it.each([
+    ["an iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15", 5, true],
+    ["an iPad, which calls itself a Mac", MAC, 5, true],
+    ["a Mac", MAC, 0, false],
+    ["an Android phone", "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/143.0.0.0", 5, false],
+  ])("on %s", async (_device, userAgent, maxTouchPoints, stops) => {
+    vi.stubGlobal("navigator", { userAgent, maxTouchPoints });
+    expect((await load()).voiceStopsMusic()).toBe(stops);
+  });
+});
+
 describe("unlockSpeech", () => {
   it("speaks once, silently, in the first tap only", async () => {
     const browser = fakeBrowser(MANDARIN);

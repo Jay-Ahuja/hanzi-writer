@@ -207,6 +207,7 @@ test("with Say words automatically off nothing plays by itself in the intro or o
   await openSettings(page);
   await expect(audioSetting(page).getByRole("radio", { name: /^On/ })).toBeChecked();
   await expect(audioSetting(page)).toContainText("Say words automatically");
+  await expect(audioSetting(page)).not.toContainText("without a recording"); // iPhone and iPad only
   await audioSetting(page).getByRole("radio", { name: /^Off/ }).check();
   await expect(page.getByRole("status")).toHaveText("Say words automatically: Off.");
 

@@ -33,13 +33,17 @@ const settle = () => new Promise((done) => setTimeout(done, 0));
 function setUp({
   ready = () => Promise.resolve(),
   voice = (_key: string): Promise<Sound | undefined> => Promise.resolve(undefined),
+  voiceStopsMusic = false,
 } = {}) {
   const log: string[] = [];
   const loads: { key: string; load: ReturnType<typeof deferred<Sound>> }[] = [];
   const waits: { ms: number; over: () => void }[] = [];
   const voiced: string[] = [];
+  const unlocks: string[] = [];
   const speaker = createSpeaker({
     ready,
+    voiceStopsMusic: () => voiceStopsMusic,
+    unlockVoice: () => void unlocks.push("unlocked"),
     load: (key) => {
       const load = deferred<Sound>();
       loads.push({ key, load });
@@ -52,7 +56,7 @@ function setUp({
     wait: (ms) => new Promise<void>((over) => waits.push({ ms, over })),
   });
   const timeOut = (wait = waits.length - 1) => waits[wait].over();
-  return { log, loads, speaker, waits, timeOut, voiced };
+  return { log, loads, speaker, waits, timeOut, voiced, unlocks };
 }
 
 /** A device whose voice says any word, noting it in `log` as "voice <key>". */
@@ -290,6 +294,144 @@ describe("createSpeaker", () => {
     speaker.stop();
     expect(log).toEqual(["voice a starts", "voice a stops"]);
     expect(speaker.state()).toBe("idle");
+  });
+
+  describe("where the device voice stops the music of other apps (iPhone and iPad, AC50)", () => {
+    it("autoplay never uses the voice: a word without a recording is silent", async () => {
+      const log: string[] = [];
+      const { loads, speaker, voiced, unlocks, waits } = setUp({
+        voice: withVoice(log).voice,
+        voiceStopsMusic: true,
+      });
+      speaker.say("a");
+      loads[0].load.reject(new Error("No recording for a"));
+      await settle();
+      expect(waits).toEqual([]); // no limit that could end in the voice
+      expect(voiced).toEqual([]);
+      expect(unlocks).toEqual([]);
+      expect(log).toEqual([]);
+      expect(speaker.state()).toBe("idle");
+    });
+
+    it("autoplay plays a recording that takes longer than 1.5 s, unless the learner moved on", async () => {
+      const log: string[] = [];
+      const { loads, speaker, waits } = setUp({ voice: withVoice(log).voice, voiceStopsMusic: true });
+      speaker.say("a");
+      await settle();
+      expect(waits).toEqual([]); // nothing gives up on it after 1.5 s
+      loads[0].load.resolve(sound("a", log).sound);
+      await settle();
+      expect(log).toEqual(["a starts"]);
+      speaker.say("b");
+      speaker.stop();
+      loads[1].load.resolve(sound("b", log).sound);
+      await settle();
+      expect(log).toEqual(["a starts", "a stops"]);
+    });
+
+    it("a tap says a word without a recording, unlocking the voice in the tap itself", async () => {
+      const log: string[] = [];
+      const { loads, speaker, unlocks } = setUp({ voice: withVoice(log).voice, voiceStopsMusic: true });
+      speaker.say("a", { tapped: true });
+      expect(unlocks).toEqual(["unlocked"]); // before anything is awaited: iOS allows it only in the tap
+      loads[0].load.reject(new Error("No recording for a"));
+      await settle();
+      expect(log).toEqual(["voice a starts"]);
+    });
+
+    it("finishing a word leaves alone what a tap is saying, or about to say; once over, it is said again", async () => {
+      const log: string[] = [];
+      const device = withVoice(log);
+      const { loads, speaker } = setUp({ voice: device.voice, voiceStopsMusic: true });
+      speaker.say("a", { tapped: true });
+      speaker.say("a"); // finished while the tap still waits for the recording
+      expect(speaker.state()).toBe("playing");
+      loads[0].load.reject(new Error("No recording for a"));
+      await settle();
+      speaker.say("a"); // finished while the voice talks
+      await settle();
+      expect(log).toEqual(["voice a starts"]);
+      expect(speaker.state()).toBe("playing");
+      device.end();
+      speaker.say("a");
+      loads[1].load.resolve(sound("a", log).sound);
+      await settle();
+      expect(log).toEqual(["voice a starts", "a starts"]);
+    });
+
+    it("another word is said even while a tapped one is", async () => {
+      const log: string[] = [];
+      const { loads, speaker } = setUp({ voiceStopsMusic: true });
+      speaker.say("a", { tapped: true });
+      loads[0].load.resolve(sound("a", log).sound);
+      await settle();
+      speaker.say("b");
+      loads[1].load.resolve(sound("b", log).sound);
+      await settle();
+      expect(log).toEqual(["a starts", "a stops", "b starts"]);
+    });
+
+    it("a tap on a loaded recording the device won't play says so, and only the next tap uses the voice", async () => {
+      const log: string[] = [];
+      const { loads, speaker, timeOut, unlocks, voiced } = setUp({
+        ready: () => new Promise<void>(() => {}), // never allowed
+        voice: withVoice(log).voice,
+        voiceStopsMusic: true,
+      });
+      speaker.prepare("a");
+      loads[0].load.resolve(sound("a", log).sound);
+      await settle();
+      speaker.say("a", { tapped: true });
+      timeOut();
+      await settle();
+      expect(voiced).toEqual([]); // not unlocked in that tap, so iOS would drop it
+      expect(speaker.state()).toBe("failed");
+      speaker.say("a", { tapped: true });
+      expect(unlocks).toEqual(["unlocked"]);
+      timeOut();
+      await settle();
+      expect(log).toEqual(["voice a starts"]);
+    });
+
+    it("autoplay gives a loaded recording 1.5 s to be allowed, then stays silent", async () => {
+      const allowed = deferred<void>();
+      const { log, loads, speaker, timeOut } = setUp({
+        ready: () => allowed.promise,
+        voiceStopsMusic: true,
+      });
+      speaker.say("a");
+      loads[0].load.resolve(sound("a", log).sound);
+      await settle();
+      timeOut();
+      await settle();
+      allowed.resolve(); // by a touch much later
+      await settle();
+      expect(log).toEqual([]);
+      expect(speaker.state()).toBe("idle");
+    });
+
+    it("a tap while the recording is still loading unlocks the voice, in case it doesn't arrive", () => {
+      const { speaker, unlocks } = setUp({ voiceStopsMusic: true });
+      speaker.prepare("a");
+      speaker.say("a", { tapped: true });
+      expect(unlocks).toEqual(["unlocked"]);
+    });
+
+    it("a tap on a word whose recording is loaded leaves the voice alone", async () => {
+      const log: string[] = [];
+      const { loads, speaker, unlocks, voiced } = setUp({
+        voice: withVoice(log).voice,
+        voiceStopsMusic: true,
+      });
+      speaker.prepare("a");
+      loads[0].load.resolve(sound("a", log).sound);
+      await settle();
+      speaker.say("a", { tapped: true });
+      await settle();
+      expect(log).toEqual(["a starts"]);
+      expect(unlocks).toEqual([]);
+      expect(voiced).toEqual([]);
+    });
   });
 
   it("tells subscribers when the state changes, until they leave", () => {

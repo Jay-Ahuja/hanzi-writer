@@ -102,6 +102,7 @@ Unhappy paths are Flow 1's. The recording starts loading only when the word appe
 - **Loading**: nothing shows for autoplay. A tap on the speaker responds at once by showing the playing icon.
 - **No audio**: "No audio for this word on this device", in the status line, only after a tap.
 - **Instant**: sound starts within 0.3 s of the result screen when the recording is ready.
+- **Music**: what other apps play goes on while words are said (AC50).
 - **Silent mode**: an iPhone's silent switch should silence the words; checked on a real device.
 
 ## Integrations and non-functional
@@ -135,6 +136,7 @@ Numbering continues from spec 01.
 - [x] AC43: Autoplay is exported and imported; a backup without it imports as On. [unit]
 - [x] AC44: About credits audio-cmn and its speakers, with its licence and links. [e2e]
 - [x] AC45: The speaker button doesn't shrink the writing grid or push it off a 375×667 screen. [e2e]
+- [ ] AC50: On an iPhone or iPad, words play mixed with what other apps are playing (Spotify, a podcast). The device voice, which would stop it, is used only when the learner taps the speaker button of a word whose recording isn't ready; by itself such a word waits for its recording or stays silent, and Settings says so. [unit + e2e; the music itself: on a real iPhone, by the user]
 
 Checked by the user, not by a test: on the real iPad, a recording and the device voice both play without an extra tap, the device voice speaks Mandarin, and the clips in the checked list say the reading noted.
 
@@ -192,9 +194,11 @@ After milestone 1 is live, try it on the iPad before building milestone 2: wheth
 | 28 | Where the intro's speaker button goes | On the pinyin's line, to its right, with the pinyin kept centred as on the result screen. It takes no height (it overlaps the line's spacing). A long pinyin moves left of centre rather than wrap, so the button costs it 54 px of the 335 a 375 px phone gives it: the seven-character 中华人民共和国 (29 letters and spaces) still fits on one line there, and the longest HSK pinyin has 19 letters. A longer one, or the same on a 320 px phone, wraps a line earlier than it would without the button, which stays beside it | Claude (building milestone 3) |
 | 29 | The setting's wording | A group "Audio" with **On** ("Say words automatically: a new word as it appears, and every word once you've written it") and **Off** ("Say a word only when you tap its speaker button"); saving says "Say words automatically: Off." | Claude (building milestone 3) |
 | 30 | A word being said by a tap when autoplay is off | Finishing the word doesn't stop it: it plays on over the result screen, since it is the same word. "No audio for this word on this device" also stays until the word is graded | Claude (building milestone 3) |
+| 31 | Music from other apps | Asked for on 2026-12-29: Spotify must keep playing. On iPhone and iPad this changes #5, #25 and AC38: autoplay never uses the device voice, since there it stops other apps' sound. So 1,125 of the 5,419 HSK 1–6 words (21%), and any word whose recording can't be fetched, are said only on a tap, which may stop the music. A recording that takes longer than 1.5 s to load plays when it arrives. Finishing a word leaves alone what a tap is saying (as #30). When the device won't play a loaded recording (after a call), the first tap says "No audio for this word on this device" and only the next one uses the device voice. Other devices are unchanged (AC50) | user (music keeps playing); Claude (how) |
 
 ## Open questions
 
+- From #31, for the user: record the words that have no recording with an openly licensed computer voice when the data is built? Then every HSK word would play by itself on an iPhone, mixed with the music. It adds roughly 1,100 clips for HSK 1–6 and 3,000 for levels 7–9.
 - From milestone 3 (#25), for the user: on a slow connection a new word is first said in the device voice and then by its recording on the result screen. Load the next word's recording while the current word is being graded, so a new word nearly always starts with its recording?
 - From milestone 3 (#30), for the user: with autoplay off, "No audio for this word on this device" stays from a tap in the intro until the word is graded; with autoplay on, finishing the word clears it. Clear it on the result screen either way?
 - Proposed by Claude while building milestone 2, not built: 96 single-character HSK words have one reading and no recording of their own, but audio-cmn has their syllable (村 cūn, 虎 hǔ, 兔 tù…). Rule 2 gives syllables only to characters with several readings, so these get the device voice. Give them their syllable too?

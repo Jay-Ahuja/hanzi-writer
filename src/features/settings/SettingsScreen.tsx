@@ -12,6 +12,7 @@ import {
 } from "../../domain/settings.ts";
 import { SettingRadios } from "./SettingRadios.tsx";
 import { useSettings } from "./useSettings.ts";
+import { voiceStopsMusic } from "../writing/deviceVoice.ts";
 
 const STRICTNESS_HINT: Record<Strictness, string> = {
   strict: "Your writing must follow the character closely, with no strokes joined",
@@ -28,7 +29,11 @@ const WRITING_MODE_HINT: Record<WritingMode, string> = {
 const AUTOPLAY_OPTIONS = ["on", "off"] as const;
 const AUTOPLAY_LABEL = { on: "On", off: "Off" };
 const AUTOPLAY_HINT = {
-  on: "Say words automatically: a new word as it appears, and every word once you've written it",
+  on:
+    "Say words automatically: a new word as it appears, and every word once you've written it" +
+    (voiceStopsMusic()
+      ? ". A word without a recording waits for a tap on its speaker button, because saying it can stop your music"
+      : ""),
   off: "Say a word only when you tap its speaker button",
 };
 

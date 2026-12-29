@@ -1,6 +1,6 @@
 # Requirements
 
-Status: from docs/specs/01-handwriting-srs.md (approved 2026-12-10) and docs/specs/02-audio.md (approved 2026-12-25, AC33–AC45). The specs hold the detail.
+Status: from docs/specs/01-handwriting-srs.md (approved 2026-12-10) and docs/specs/02-audio.md (approved 2026-12-25, AC33–AC45 and AC50). The specs hold the detail.
 
 ## Goals
 
@@ -63,3 +63,4 @@ Status: from docs/specs/01-handwriting-srs.md (approved 2026-12-10) and docs/spe
 - [x] AC47: While a new word's stroke order plays, a tap on the grid or **Tap to skip** goes straight to the trace step; the trace itself is not skipped. [e2e]
 - [x] AC48: On the result screen every character is drawn large in the colour of how it went, the proposed grade has the word's colour, and up to three characters are all in view above the grades at 375×667, 390×844, 820×1180 and 1280×720; with English or meanings too long for that, the page scrolls. [unit + e2e]
 - [x] AC49: Each grade button shows when the word comes back ("today", "36 days", "1.3 years"), and grading it schedules the word for then. [unit + e2e]
+- [ ] AC50: On an iPhone or iPad, words play mixed with what other apps are playing (Spotify, a podcast). The device voice, which would stop it, is used only when the learner taps the speaker button of a word whose recording isn't ready; by itself such a word waits for its recording or stays silent, and Settings says so. [unit + e2e; the music itself: on a real iPhone, by the user]

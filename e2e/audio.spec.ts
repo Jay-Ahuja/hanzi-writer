@@ -309,6 +309,55 @@ test("a word without a recording is said in a Mandarin device voice, never a Can
   expect((await heard(page)).join()).not.toContain("unknown");
 });
 
+test.describe("on an iPhone, where the device voice stops the music of other apps (AC50)", () => {
+  test.use({
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+  });
+
+  test("words play mixed with the music, and the device voice is used only for a tap on a word without a recording", async ({
+    page,
+    db,
+  }) => {
+    await listen(page, { slow: true });
+    // Safari's Audio Session API, which Chromium lacks: note how the page's sound was declared when
+    // its sound was first switched on.
+    await page.addInitScript(() => {
+      const session = { type: "auto" };
+      Object.defineProperty(navigator, "audioSession", { value: session });
+      const Real = window.AudioContext;
+      window.AudioContext = class extends Real {
+        constructor() {
+          super();
+          document.documentElement.dataset.soundAs = session.type;
+        }
+      };
+    });
+    const unlocks = () => page.evaluate(() => window.__speechUnlocks ?? 0);
+    await startReviews(page, db);
+    await expect(page.locator("html")).toHaveAttribute("data-sound-as", "ambient");
+    await toHello(page);
+    await expect.poll(() => heard(page)).toContain("学生 starts"); // recordings still play by themselves
+    await write(page, "你好");
+    await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
+    // Silence leaves nothing to wait for: longer than a recording's 1.5 s.
+    await page.waitForTimeout(2500);
+    expect((await heard(page)).join()).not.toContain("你好");
+    expect(await unlocks()).toBe(0);
+    await speaker(page).click();
+    await expect.poll(async () => (await heard(page)).at(-1)).toBe(`你好 ${VOICE} starts`);
+    expect(await unlocks()).toBe(1);
+  });
+
+  test("Settings says which words wait for a tap", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Settings" }).click();
+    await expect(page.getByRole("group", { name: "Audio" })).toContainText(
+      "A word without a recording waits for a tap on its speaker button, because saying it can stop your music",
+    );
+  });
+});
+
 for (const { device, voices } of [
   { device: "no Chinese voice", voices: [] },
   { device: "only a Cantonese voice", voices: MAC_VOICES.filter((v) => v.lang === "zh-HK") },
