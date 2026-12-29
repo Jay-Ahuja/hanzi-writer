@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures.ts";
-import { drawStroke, visiblePaths, WRONG_STROKE, writeCharacter } from "./strokes.ts";
+import { drawStroke, medians, visiblePaths, WRONG_STROKE, writeCharacter } from "./strokes.ts";
 import type { Locator, Page } from "@playwright/test";
 
 // The result screen's look (spec 01 #90): the characters just written stay large, each in the colour
@@ -14,12 +14,20 @@ const result = (page: Page) => page.getByRole("region", { name: "Result" });
 const characters = (page: Page) =>
   result(page).getByRole("list", { name: "Characters" }).getByRole("listitem");
 const drawing = (character: Locator) => character.getByTestId("stroke-replay");
+/** What the grades stand on, always at the foot of the window. */
+const gradesPanel = (page: Page) => result(page).locator(".feedback");
+/** Nothing of it is cut off at the window's left or right. */
+async function expectWithin(page: Page, l: Locator) {
+  const box = (await l.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+}
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
 
-/** Every stroke the learner can see of a character is in this colour (and there are some). */
-async function expectInk(character: Locator, rgb: string) {
+/** Every stroke of the character `char` is drawn in this colour. */
+async function expectInk(character: Locator, char: string, rgb: string) {
   const svg = drawing(character).locator("svg");
-  await expect.poll(() => visiblePaths(svg, rgb)).toBeGreaterThan(0);
+  await expect.poll(() => visiblePaths(svg, rgb)).toBe(medians(char).length);
 }
 
 /** Study one new word of its own deck, writing each character cleanly, up to its result. */
@@ -66,9 +74,9 @@ test("each character is drawn in the colour of how it went, and the proposed gra
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
 
-  await expectInk(characters(page).nth(0), AMBER);
+  await expectInk(characters(page).nth(0), "老", AMBER);
   await expect(characters(page).nth(0)).toContainText("1 mistake");
-  await expectInk(characters(page).nth(1), GREEN);
+  await expectInk(characters(page).nth(1), "师", GREEN);
   await expect(characters(page).nth(1)).toContainText("no mistakes");
   await expect(button(page, "Hard proposed")).toHaveCSS("background-color", `rgb(${AMBER})`);
   await expect(result(page).getByText("1 mistake, so Hard is proposed.")).toBeVisible();
@@ -81,17 +89,26 @@ test("each character is drawn in the colour of how it went, and the proposed gra
   await expect(grid(page)).toHaveAttribute("data-hinted", "true");
   await writeCharacter(page, grid(page), "学");
   await writeCharacter(page, grid(page), "生");
-  await expectInk(characters(page).nth(0), RED);
-  await expectInk(characters(page).nth(1), GREEN);
+  await expectInk(characters(page).nth(0), "学", RED);
+  await expectInk(characters(page).nth(1), "生", GREEN);
   await expect(button(page, "Again proposed")).toHaveCSS("background-color", `rgb(${RED})`);
   await button(page, "Again proposed").click();
 
   // 你好: clean.
   await writeCharacter(page, grid(page), "你");
   await writeCharacter(page, grid(page), "好");
-  await expectInk(characters(page).nth(0), GREEN);
+  await expectInk(characters(page).nth(0), "你", GREEN);
   await expect(button(page, "Good proposed")).toHaveCSS("background-color", `rgb(${GREEN})`);
 });
+
+/** 老师, learned and due, written cleanly up to its result. */
+async function writeDueWord(page: Page) {
+  await page.goto("/");
+  await button(page, "Start writing").click();
+  await writeCharacter(page, grid(page), "老");
+  await writeCharacter(page, grid(page), "师");
+  await expect(result(page).getByText(/^radical/)).toHaveCount(2);
+}
 
 const VIEWPORTS = {
   "small phone": { width: 375, height: 667 },
@@ -99,38 +116,95 @@ const VIEWPORTS = {
   ipad: { width: 820, height: 1180 },
   desktop: { width: 1280, height: 720 },
 };
+/** The least a character's grid may measure: one, two and three characters, on each screen. */
+const SMALLEST: Record<keyof typeof VIEWPORTS, [number, number, number]> = {
+  "small phone": [225, 155, 80],
+  phone: [345, 165, 80],
+  ipad: [480, 290, 185],
+  desktop: [260, 260, 185],
+};
 
 for (const [name, viewport] of Object.entries(VIEWPORTS)) {
-  for (const [word, smallest] of [
-    ["白", 220],
-    ["爸爸", 150],
-    ["对不起", 72],
-  ] as const) {
+  for (const [i, word] of ["白", "老师", "对不起"].entries()) {
     test(`${word}: the characters are large and all in view above the grades on a ${name}`, async ({
       page,
+      db,
     }) => {
       await page.setViewportSize(viewport);
-      await writeNewWord(page, word);
+      if (word === "老师") {
+        await db.seed({ reviews: true });
+        await writeDueWord(page);
+      } else {
+        test.setTimeout(60_000); // new words: each character is traced, then written
+        await writeNewWord(page, word);
+      }
       await expect(characters(page)).toHaveCount(word.length);
-      const grades = (await result(page).getByRole("group", { name: "Grade" }).boundingBox())!;
-      expect(grades.y + grades.height).toBeLessThanOrEqual(viewport.height);
-      const panel = (await result(page).locator(".feedback").boundingBox())!; // the grades' own background
-      for (let i = 0; i < word.length; i++) {
-        const box = (await drawing(characters(page).nth(i)).boundingBox())!;
-        expect(box.width).toBeGreaterThanOrEqual(smallest);
+      const panel = (await gradesPanel(page).boundingBox())!;
+      for (const character of await characters(page).all()) {
+        const box = (await drawing(character).boundingBox())!;
+        expect(box.width).toBeGreaterThanOrEqual(SMALLEST[name as keyof typeof VIEWPORTS][i]);
         expect(box.height).toBe(box.width);
-        const item = (await characters(page).nth(i).boundingBox())!;
-        expect(item.x).toBeGreaterThanOrEqual(0);
-        expect(item.x + item.width).toBeLessThanOrEqual(viewport.width);
+        await expectWithin(page, character);
+        const item = (await character.boundingBox())!;
         expect(item.y + item.height).toBeLessThanOrEqual(panel.y); // no detail hidden behind the panel
       }
-      expect(await page.evaluate(() => window.scrollY)).toBe(0);
       await page.screenshot({
         path: `test-results/screenshots/result-${word.length}-${viewport.width}.png`,
       });
     });
   }
 }
+
+test("turning the device lays the characters out again, and a replay cut short by it can be played again", async ({
+  page,
+  db,
+}) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await db.seed({ reviews: true });
+  await writeDueWord(page);
+  const width = async () => (await drawing(characters(page).nth(0)).boundingBox())!.width;
+  expect(await width()).toBeGreaterThan(280);
+  const replay = button(page, "Replay 老");
+  const first = drawing(characters(page).nth(0));
+  await replay.click();
+  await expect(first).toHaveAttribute("data-playing", "true");
+
+  await page.setViewportSize({ width: 375, height: 667 });
+  await expect.poll(width).toBeLessThan(170);
+  for (const character of await characters(page).all()) await expectWithin(page, character);
+  await expect(first).toHaveAttribute("data-playing", "false", { timeout: 1000 });
+  await expectInk(characters(page).nth(0), "老", GREEN);
+  await replay.click();
+  await expect(first).toHaveAttribute("data-playing", "true");
+
+  // Only the height: a phone browser's bars coming and going as the page scrolls. Nothing jumps.
+  const before = await width();
+  await page.setViewportSize({ width: 375, height: 560 });
+  await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(560);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
+  expect(await width()).toBe(before);
+  await expect(first).toHaveAttribute("data-playing", "true"); // nor is the replay cut short
+});
+
+test("with long English the page scrolls, and the last detail can be brought above the grades", async ({
+  page,
+  db,
+}) => {
+  await page.setViewportSize(VIEWPORTS["small phone"]);
+  await db.seed({ reviews: true });
+  await db.setContextNote("老师", "(someone who teaches, in a school or anywhere else) ".repeat(8).trim());
+  await writeDueWord(page);
+  const last = result(page).getByText("teacher, professional, master");
+  const foot = async (l: Locator) => {
+    const box = (await l.boundingBox())!;
+    return box.y + box.height;
+  };
+  const panelTop = async () => (await gradesPanel(page).boundingBox())!.y;
+  expect(await foot(last)).toBeGreaterThan(await panelTop()); // hidden at first
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(async () => (await foot(last)) - (await panelTop())).toBeLessThanOrEqual(0);
+  await expect(gradesPanel(page)).toBeInViewport({ ratio: 1 });
+});
 
 test("with mistakes, in the dark theme, and with the edit form open above the characters", async ({
   page,
@@ -146,8 +220,8 @@ test("with mistakes, in the dark theme, and with the edit form open above the ch
   await expect(grid(page)).toHaveAttribute("data-mistakes", "1");
   await writeCharacter(page, grid(page), "老");
   await writeCharacter(page, grid(page), "师");
-  await expectInk(characters(page).nth(0), "242, 179, 92");
-  await expectInk(characters(page).nth(1), "92, 198, 106");
+  await expectInk(characters(page).nth(0), "老", "242, 179, 92");
+  await expectInk(characters(page).nth(1), "师", "92, 198, 106");
   await expect(result(page).getByText(/^radical/)).toHaveCount(2);
   await page.screenshot({ path: "test-results/screenshots/result-mistake-dark.png" });
 

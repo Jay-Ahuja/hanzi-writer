@@ -27,6 +27,22 @@ interface Props {
   onEditText(text: CardText): Promise<string | null>;
 }
 
+const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
+
+/**
+ * The window's size, read again when its width changes: the device turned, or a split view. Not for
+ * its height alone, which changes as a phone browser's bars come and go while the page scrolls.
+ */
+function useViewport() {
+  const [size, setSize] = useState(viewport);
+  useEffect(() => {
+    const resized = () => setSize((old) => (old.width === window.innerWidth ? old : viewport()));
+    window.addEventListener("resize", resized);
+    return () => window.removeEventListener("resize", resized);
+  }, []);
+  return size;
+}
+
 /**
  * After the last character: the word in tone colours, then the characters just written, large and in
  * the colour of how each went (green, amber, red: Good, Hard, Again), with a stroke-order replay and
@@ -41,9 +57,7 @@ export function ResultScreen({ card, characters, proposed, saving, audio, onGrad
   const details = useCharacterTable();
   const proposedButton = useRef<HTMLButtonElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
-  const [layout] = useState(() =>
-    resultLayout(chars.length, { width: window.innerWidth, height: window.innerHeight }),
-  );
+  const layout = resultLayout(chars.length, useViewport());
   const [editing, setEditing] = useState(false);
   const [tappable, setTappable] = useState(false);
   useEffect(() => {
@@ -143,7 +157,8 @@ export function ResultScreen({ card, characters, proposed, saving, audio, onGrad
             <li
               key={i}
               className={`graded-${proposeGrade([characters[i]])}`}
-              style={layout.columns ? { width: layout.size } : undefined}
+              // At least the grid's width, and wide enough for the details where the grid is small.
+              style={layout.columns ? { maxWidth: `max(${layout.size}px, 22rem)` } : undefined}
             >
               <StrokeReplay char={c} size={layout.size} />
               <div className="breakdown-text">

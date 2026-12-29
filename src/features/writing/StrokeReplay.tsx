@@ -26,6 +26,7 @@ export function StrokeReplay({ char, size }: { char: string; size: number }) {
     writer.current = handle.writer;
     return () => {
       writer.current = null;
+      setPlaying(false); // a new size cuts a replay short, and it never reports its end
       handle.dispose();
     };
   }, [char, size]);

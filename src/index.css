@@ -1982,6 +1982,8 @@ input[type="radio"] {
 }
 
 .breakdown-columns > li {
+  flex: 1 1 0;
+  min-width: 0;
   flex-direction: column;
   gap: 0.6rem;
   padding: 0;
@@ -2087,7 +2089,7 @@ input[type="radio"] {
   position: sticky;
   z-index: 1;
   bottom: 0;
-  margin: auto -1.25rem 0;
+  margin: 0 -1.25rem;
   padding: 0.85rem 1.25rem calc(0.85rem + env(safe-area-inset-bottom));
   background: var(--surface);
   border-top: 1px solid var(--line);
