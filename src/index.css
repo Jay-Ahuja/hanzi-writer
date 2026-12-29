@@ -73,6 +73,11 @@
   --tone-3: #1565c0;
   --tone-4: #7b1fa2;
   --tone-5: #666666;
+  /* How a character went, and the proposed grade: Again, Hard, Good. Easy is never proposed. */
+  --grade-again: #b3201f;
+  --grade-hard: #8a5300;
+  --grade-good: #1f7a41;
+  --on-grade: #ffffff;
   /* Hanzi Writer's colours, resolved by writerColors() (it can't read var()). e2e/strokes.ts
      matches the light outline and hint by value. */
   --writer-stroke: #222222;
@@ -115,6 +120,10 @@
     --tone-3: #6aa9ff;
     --tone-4: #c78bff;
     --tone-5: #a0a0a0;
+    --grade-again: #ff8a8a;
+    --grade-hard: #f2b35c;
+    --grade-good: #5cc66a;
+    --on-grade: #0b1526;
     --writer-stroke: #ffffff;
     --writer-drawing: #b9d9eb;
     --writer-outline: #3b5a82;
@@ -1920,12 +1929,12 @@ input[type="radio"] {
 
 .result-word {
   margin: 0;
-  font-size: 4rem;
+  font-size: 2.75rem;
   font-weight: 400;
   line-height: 1.15;
 }
 
-/* The pinyin stays centred, with or without the speaker button on its right. */
+/* The pinyin in the middle, the edit button on its left and the speaker button on its right. */
 .result-say {
   display: grid;
   grid-template-columns: minmax(46px, 1fr) minmax(0, auto) minmax(46px, 1fr);
@@ -1938,23 +1947,71 @@ input[type="radio"] {
   margin-block: -0.6rem;
 }
 
+.result-say .icon-button:first-child {
+  justify-self: end;
+}
+
 .result-top .result-pinyin {
   grid-column: 2;
   overflow-wrap: anywhere;
   font-size: 1.4rem;
 }
 
+/* The characters just written, in the middle of the paper as the writing grid was. */
+.breakdown {
+  width: 100%;
+  margin-block: auto;
+}
+
 .breakdown > li {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 0.25rem 1.1rem;
-  padding: 0.85rem 0;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 2px;
+}
+
+.breakdown > li:last-child {
+  border-bottom: none;
+}
+
+.breakdown-columns {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  padding-block: 1rem 0.75rem;
+}
+
+.breakdown-columns > li {
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0;
+  border: none;
+  text-align: center;
+}
+
+/*
+ * How a character went, and the grade proposed for the word: the colour of that grade. Hanzi Writer
+ * reads --writer-stroke where it draws, so the character takes it too. Always beside words ("1 mistake").
+ */
+.graded-again {
+  --graded: var(--grade-again);
+}
+.graded-hard {
+  --graded: var(--grade-hard);
+}
+.graded-good {
+  --graded: var(--grade-good);
+}
+
+.breakdown > li {
+  --writer-stroke: var(--graded);
 }
 
 .breakdown-text {
-  flex: 1 1 9rem;
+  flex: 1;
   min-width: 0;
+  font-size: 0.95rem;
+  line-height: 1.35;
   color: var(--muted);
 }
 
@@ -1962,27 +2019,36 @@ input[type="radio"] {
   margin: 0;
 }
 
+.breakdown-columns .breakdown-text {
+  flex: none;
+  width: 100%;
+}
+
+.breakdown-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+}
+
+.breakdown-columns .breakdown-facts {
+  justify-content: center;
+}
+
 .breakdown-text strong {
-  font-size: 1.15rem;
+  font-size: 1.1rem;
 }
 
 .breakdown-result {
   font-weight: 600;
-}
-
-.breakdown + .link-button {
-  align-self: flex-start;
-  margin-block: 0.5rem;
+  color: var(--graded);
 }
 
 .replay {
   position: relative;
-  padding: 0 0.6rem 0.6rem 0;
-}
-
-.replay-char {
-  border: 1px solid var(--grid-line);
-  border-radius: 6px;
+  flex-shrink: 0;
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 1.5px var(--graded);
 }
 
 .replay button {
@@ -1994,6 +2060,12 @@ input[type="radio"] {
   padding: 0;
   border: none;
   background: none;
+}
+
+/* On a small character the button hangs off the corner, clear of the strokes. */
+.breakdown:not(.breakdown-columns) .replay button {
+  right: -1.1rem;
+  bottom: -1.1rem;
 }
 
 .replay .icon {
@@ -2032,6 +2104,8 @@ input[type="radio"] {
 
 .feedback > p {
   margin: 0 0 0.6rem;
+  text-align: center;
+  color: var(--muted);
 }
 
 .grades {
@@ -2047,16 +2121,9 @@ button.grade {
 }
 
 button.grade-proposed:not([aria-disabled="true"]) {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--on-primary);
-}
-
-.feedback > .result-continue {
-  margin: 0.6rem 0 0;
-  font-size: 0.9rem;
-  text-align: center;
-  color: var(--muted);
+  background: var(--graded);
+  border-color: var(--graded);
+  color: var(--on-grade);
 }
 
 /* ---- The end of a session: all navy, with what was written ---- */

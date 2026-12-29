@@ -1,12 +1,14 @@
 import type HanziWriter from "hanzi-writer";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon.tsx";
+import { GridLines } from "./GridLines.tsx";
 import { createWriter } from "./writer.ts";
 
-const SIZE = 72;
-
-/** A small character, shown whole, with a button that replays its stroke order. */
-export function StrokeReplay({ char }: { char: string }) {
+/**
+ * A written character on its practice grid, shown whole, with a button that replays its stroke order.
+ * `size` is the grid's side in CSS pixels. Drawn in the `--writer-stroke` of where it is.
+ */
+export function StrokeReplay({ char, size }: { char: string; size: number }) {
   const target = useRef<HTMLDivElement>(null);
   const writer = useRef<HanziWriter | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -16,8 +18,8 @@ export function StrokeReplay({ char }: { char: string }) {
     const el = target.current;
     if (!el) return;
     const handle = createWriter(el, char, {
-      size: SIZE,
-      padding: 4,
+      size,
+      padding: Math.round(size / 18),
       showOutline: true,
       onLoadError: () => setFailed(true),
     });
@@ -26,7 +28,7 @@ export function StrokeReplay({ char }: { char: string }) {
       writer.current = null;
       handle.dispose();
     };
-  }, [char]);
+  }, [char, size]);
 
   async function replay() {
     const w = writer.current;
@@ -37,11 +39,11 @@ export function StrokeReplay({ char }: { char: string }) {
   }
 
   return (
-    <div className="replay">
+    <div className="replay" style={{ width: size, height: size }}>
+      <GridLines />
       <div
         ref={target}
-        className="replay-char"
-        style={{ width: SIZE, height: SIZE }}
+        className="grid-writer"
         data-testid="stroke-replay"
         data-playing={playing}
         aria-hidden="true"

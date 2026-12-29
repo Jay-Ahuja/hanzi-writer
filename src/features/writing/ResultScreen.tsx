@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CardTextForm } from "../../components/CardTextForm.tsx";
+import { Icon } from "../../components/Icon.tsx";
 import { characterInfo } from "../../data/characters.ts";
 import { charactersOf, type CardText } from "../../domain/card.ts";
-import type { CharacterResult, Grade } from "../../domain/grade.ts";
+import { proposeGrade, type CharacterResult, type Grade } from "../../domain/grade.ts";
 import { syllables, toneOf } from "../../domain/pinyin.ts";
 import type { Card } from "../../db/db.ts";
 import { describeResult, GRADE_LABEL, GRADES, whyProposed } from "./grades.ts";
+import { resultLayout } from "./gridSize.ts";
 import { SpeakerButton } from "./SpeakerButton.tsx";
 import { StrokeReplay } from "./StrokeReplay.tsx";
 import { useCharacterTable } from "./useCharacterTable.ts";
@@ -26,9 +28,10 @@ interface Props {
 }
 
 /**
- * After the last character: the word in tone colours, a stroke-order replay and breakdown per
- * character, and the four grades with the proposed one highlighted. A clean word (Good proposed)
- * also continues as Good when tapped anywhere outside a button (spec decision #26, #44), except
+ * After the last character: the word in tone colours, then the characters just written, large and in
+ * the colour of how each went (green, amber, red: Good, Hard, Again), with a stroke-order replay and
+ * breakdown each, and the four grades with the proposed one in its colour (spec decision #90). A clean
+ * word (Good proposed) also continues as Good when tapped anywhere outside a button (spec decision #26, #44), except
  * while its English and note are being edited (AC25).
  */
 export function ResultScreen({ card, characters, proposed, saving, audio, onGrade, onEditText }: Props) {
@@ -38,6 +41,9 @@ export function ResultScreen({ card, characters, proposed, saving, audio, onGrad
   const details = useCharacterTable();
   const proposedButton = useRef<HTMLButtonElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
+  const [layout] = useState(() =>
+    resultLayout(chars.length, { width: window.innerWidth, height: window.innerHeight }),
+  );
   const [editing, setEditing] = useState(false);
   const [tappable, setTappable] = useState(false);
   useEffect(() => {
@@ -83,6 +89,16 @@ export function ResultScreen({ card, characters, proposed, saving, audio, onGrad
           ))}
         </h1>
         <div className="result-say">
+          <button
+            type="button"
+            ref={editButton}
+            className="icon-button"
+            aria-label="Edit English and note"
+            aria-expanded={editing}
+            onClick={() => setEditing(true)}
+          >
+            <Icon name="edit" />
+          </button>
           <p className="result-pinyin" data-testid="result-pinyin">
             {split
               ? split.map((s, i) => (
@@ -99,6 +115,15 @@ export function ResultScreen({ card, characters, proposed, saving, audio, onGrad
           {card.contextNote && <span className="prompt-note"> {card.contextNote}</span>}
         </p>
       </div>
+      {editing && (
+        <CardTextForm
+          hanzi={card.hanzi}
+          initial={card}
+          opener={editButton}
+          onSave={onEditText}
+          onClose={() => setEditing(false)}
+        />
+      )}
       {details.kind === "error" && (
         <div className="study-row">
           <p role="alert" className="notice notice-error">
@@ -109,25 +134,42 @@ export function ResultScreen({ card, characters, proposed, saving, audio, onGrad
           </button>
         </div>
       )}
-      <ul className="breakdown" aria-label="Characters">
+      <ul className={layout.columns ? "breakdown breakdown-columns" : "breakdown"} aria-label="Characters">
         {chars.map((c, i) => {
           const info =
             details.kind === "ready" ? characterInfo(details.table, c, split?.[i].text) : undefined;
           const tone = info ? toneOf(info.pinyin) : undefined;
           return (
-            <li key={i}>
-              <StrokeReplay char={c} />
+            <li
+              key={i}
+              className={`graded-${proposeGrade([characters[i]])}`}
+              style={layout.columns ? { width: layout.size } : undefined}
+            >
+              <StrokeReplay char={c} size={layout.size} />
               <div className="breakdown-text">
+                <p className="breakdown-result">
+                  <span className="visually-hidden" lang="zh">
+                    {c}:{" "}
+                  </span>
+                  {describeResult(characters[i])}
+                </p>
                 {info ? (
                   <>
-                    <p>
-                      <strong className={`tone-${tone}`}>{info.pinyin}</strong>{" "}
-                      {tone === 5 ? "neutral tone" : `tone ${tone}`}
+                    <p className="breakdown-facts">
+                      <span>
+                        {/* A word of one character has its pinyin right above. */}
+                        {chars.length > 1 && (
+                          <>
+                            <strong className={`tone-${tone}`}>{info.pinyin}</strong>{" "}
+                          </>
+                        )}
+                        {tone === 5 ? "neutral tone" : `tone ${tone}`}
+                      </span>
+                      <span>
+                        radical <span lang="zh">{info.radical}</span>
+                      </span>
                     </p>
                     <p>{info.meaning}</p>
-                    <p>
-                      radical <span lang="zh">{info.radical}</span>
-                    </p>
                   </>
                 ) : details.kind === "loading" ? (
                   <p aria-busy="true">Loading details…</p>
@@ -135,45 +177,25 @@ export function ResultScreen({ card, characters, proposed, saving, audio, onGrad
                   <p>No details for this character.</p>
                 )}
               </div>
-              <p className="breakdown-result">
-                <span className="visually-hidden" lang="zh">
-                  {c}:{" "}
-                </span>
-                {describeResult(characters[i])}
-              </p>
             </li>
           );
         })}
       </ul>
 
-      <button
-        type="button"
-        ref={editButton}
-        className="link-button"
-        aria-expanded={editing}
-        onClick={() => setEditing(true)}
-      >
-        Edit English and note
-      </button>
-      {editing && (
-        <CardTextForm
-          hanzi={card.hanzi}
-          initial={card}
-          opener={editButton}
-          onSave={onEditText}
-          onClose={() => setEditing(false)}
-        />
-      )}
-
       <div className="feedback">
-        <p>{whyProposed(characters)}</p>
+        {/* Hidden, not gone, so the grades never move under a finger. */}
+        {clean ? (
+          <p style={{ visibility: tappable && !editing ? "visible" : "hidden" }}>Tap anywhere to continue</p>
+        ) : (
+          <p>{whyProposed(characters)}</p>
+        )}
         <div className="grades" role="group" aria-label="Grade">
           {GRADES.map((g) => (
             <button
               key={g}
               type="button"
               ref={g === proposed ? proposedButton : undefined}
-              className={g === proposed ? "grade grade-proposed" : "grade"}
+              className={g === proposed ? `grade grade-proposed graded-${g}` : "grade"}
               // aria-disabled, not disabled: the clicked button keeps focus through a failed save.
               aria-disabled={saving || editing}
               onClick={() => grade(g)}
@@ -183,11 +205,6 @@ export function ResultScreen({ card, characters, proposed, saving, audio, onGrad
             </button>
           ))}
         </div>
-        {clean && !editing && (
-          <p className="result-continue" style={{ visibility: tappable ? "visible" : "hidden" }}>
-            Tap anywhere to continue
-          </p>
-        )}
       </div>
     </section>
   );
