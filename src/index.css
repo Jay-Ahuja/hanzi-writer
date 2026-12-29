@@ -2118,8 +2118,17 @@ input[type="radio"] {
 
 button.grade {
   min-width: 0;
-  padding: 0.5rem 0;
+  flex-direction: column;
+  gap: 0;
+  padding: 0.35rem 0;
+  line-height: 1.25;
   background: var(--bg);
+}
+
+/* When the word comes back if graded so. */
+.grade-back {
+  font-size: 0.85rem;
+  font-weight: 400;
 }
 
 button.grade-proposed:not([aria-disabled="true"]) {

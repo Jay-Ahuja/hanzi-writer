@@ -1,17 +1,8 @@
-import { fsrs, Rating, type Grade as FsrsGrade } from "ts-fsrs";
 import { charactersOf } from "../domain/card.ts";
 import { proposeGrade, type CharacterResult, type Grade } from "../domain/grade.ts";
+import { schedule } from "../domain/schedule.ts";
 import { recordCharacters, unrecordCharacters } from "./charStats.ts";
 import { newId, type HanziDb, type ReviewLog } from "./db.ts";
-
-const scheduler = fsrs();
-
-const RATING: Record<Grade, FsrsGrade> = {
-  again: Rating.Again,
-  hard: Rating.Hard,
-  good: Rating.Good,
-  easy: Rating.Easy,
-};
 
 /**
  * Grade a written word, move its schedule forward with FSRS and log the review. `grade` is the
@@ -33,7 +24,7 @@ export async function saveReview(
     if (characters.length !== length) {
       throw new Error(`Expected ${length} characters for ${card.hanzi}, got ${characters.length}`);
     }
-    const next = scheduler.next(card.fsrs, now, RATING[grade]).card;
+    const next = schedule(card.fsrs, now, grade);
     const log: ReviewLog = {
       id: newId(),
       cardId,

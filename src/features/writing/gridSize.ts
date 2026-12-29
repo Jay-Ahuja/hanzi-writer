@@ -13,7 +13,7 @@ export function gridSize(): number {
  * Room the result screen needs outside its characters: the progress bar, the word, each character's
  * details and the grades. Checked by e2e/result-layout.spec.ts.
  */
-const RESULT_CHROME_HEIGHT = 435;
+const RESULT_CHROME_HEIGHT = 440;
 /** From this width the grades float this far above the window's foot (`.feedback`'s media query). */
 const WIDE = 672;
 const WIDE_FOOT = 16;

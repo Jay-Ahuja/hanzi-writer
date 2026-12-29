@@ -155,6 +155,48 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
   }
 }
 
+test("each grade says when the word comes back, and grading it schedules just that (AC49)", async ({
+  page,
+  db,
+}) => {
+  await page.setViewportSize(VIEWPORTS["small phone"]);
+  await db.seed({ reviews: true });
+  await writeDueWord(page);
+  const grade = (name: string) => result(page).getByRole("button", { name: new RegExp(`^${name}`) });
+  const back = async (name: string) => {
+    await expect(grade(name)).toHaveAccessibleDescription(/^comes back (today|in \d+ days)$/);
+    const text = (await grade(name).textContent())!;
+    return text.includes("today") ? 0 : Number(/(\d+) days/.exec(text)![1]);
+  };
+  const [again, hard, good, easy] = [
+    await back("Again"),
+    await back("Hard"),
+    await back("Good"),
+    await back("Easy"),
+  ];
+  expect(again).toBe(0);
+  expect(hard).toBeGreaterThan(0);
+  expect(good).toBeGreaterThan(hard);
+  expect(easy).toBeGreaterThan(good);
+
+  // Under the grade's name, on one line, inside its button.
+  for (const name of ["Again", "Hard", "Good", "Easy"]) {
+    const box = (await grade(name).boundingBox())!;
+    const label = (await grade(name).getByText(name, { exact: true }).boundingBox())!;
+    const when = (await grade(name).locator(".grade-back").boundingBox())!;
+    expect(when.y).toBeGreaterThanOrEqual(label.y + label.height - 1);
+    expect(when.height).toBeLessThan(20);
+    expect(when.x).toBeGreaterThanOrEqual(box.x);
+    expect(when.x + when.width).toBeLessThanOrEqual(box.x + box.width);
+  }
+
+  await grade("Hard").click();
+  await expect(page.getByRole("status")).toHaveText("老师: Hard");
+  const card = (await db.dump()).cards.find((c) => c.hanzi === "老师")!;
+  const days = (new Date(card.due).getTime() - Date.now()) / 86_400_000;
+  expect(Math.abs(days - hard)).toBeLessThan(0.1);
+});
+
 test("turning the device lays the characters out again, and a replay cut short by it can be played again", async ({
   page,
   db,

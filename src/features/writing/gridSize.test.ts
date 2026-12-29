@@ -22,7 +22,7 @@ describe("resultLayout", () => {
   });
 
   it("leaves room for the grades: they float above the window's foot from 672 px wide", () => {
-    expect(resultLayout(1, { width: 671, height: 720 }).size).toBe(285);
-    expect(resultLayout(1, { width: 672, height: 720 }).size).toBe(269);
+    expect(resultLayout(1, { width: 671, height: 720 }).size).toBe(280);
+    expect(resultLayout(1, { width: 672, height: 720 }).size).toBe(264);
   });
 });

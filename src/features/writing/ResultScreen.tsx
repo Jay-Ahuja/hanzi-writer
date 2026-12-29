@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CardTextForm } from "../../components/CardTextForm.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { characterInfo } from "../../data/characters.ts";
 import { charactersOf, type CardText } from "../../domain/card.ts";
 import { proposeGrade, type CharacterResult, type Grade } from "../../domain/grade.ts";
 import { syllables, toneOf } from "../../domain/pinyin.ts";
+import { comesBack } from "../../domain/schedule.ts";
 import type { Card } from "../../db/db.ts";
 import { describeResult, GRADE_LABEL, GRADES, whyProposed } from "./grades.ts";
 import { resultLayout } from "./gridSize.ts";
@@ -58,6 +59,8 @@ export function ResultScreen({ card, characters, proposed, saving, audio, onGrad
   const proposedButton = useRef<HTMLButtonElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const layout = resultLayout(chars.length, useViewport());
+  const [shownAt] = useState(() => new Date());
+  const id = useId();
   const [editing, setEditing] = useState(false);
   const [tappable, setTappable] = useState(false);
   useEffect(() => {
@@ -205,20 +208,30 @@ export function ResultScreen({ card, characters, proposed, saving, audio, onGrad
           <p>{whyProposed(characters)}</p>
         )}
         <div className="grades" role="group" aria-label="Grade">
-          {GRADES.map((g) => (
-            <button
-              key={g}
-              type="button"
-              ref={g === proposed ? proposedButton : undefined}
-              className={g === proposed ? `grade grade-proposed graded-${g}` : "grade"}
-              // aria-disabled, not disabled: the clicked button keeps focus through a failed save.
-              aria-disabled={saving || editing}
-              onClick={() => grade(g)}
-            >
-              {GRADE_LABEL[g]}
-              {g === proposed && <span className="visually-hidden"> proposed</span>}
-            </button>
-          ))}
+          {GRADES.map((g) => {
+            const back = comesBack(card.fsrs, shownAt, g);
+            return (
+              <button
+                key={g}
+                aria-describedby={`${id}-${g}`}
+                type="button"
+                ref={g === proposed ? proposedButton : undefined}
+                className={g === proposed ? `grade grade-proposed graded-${g}` : "grade"}
+                // aria-disabled, not disabled: the clicked button keeps focus through a failed save.
+                aria-disabled={saving || editing}
+                onClick={() => grade(g)}
+              >
+                <span>{GRADE_LABEL[g]}</span>
+                {g === proposed && <span className="visually-hidden"> proposed</span>}
+                <span className="grade-back" aria-hidden="true">
+                  {back}
+                </span>
+                <span id={`${id}-${g}`} hidden>
+                  comes back {back === "today" ? back : `in ${back}`}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </section>
