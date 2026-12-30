@@ -101,8 +101,11 @@ export function spoken(hanzi: string, pinyin: string): Spoken {
   };
 }
 
+/** Words CC-CEDICT reads another way (下载 xiàzǎi, 献血 xiànxuè) where the HSK website agrees with the list. */
+const LIST_IS_RIGHT = new Set("下载 出血 献血 一晃".split(" "));
+
 /**
- * Whether CC-CEDICT knows a word, but not with the list's reading: one of the two is wrong (the list has
+ * Whether CC-CEDICT knows a word, but not with the list's reading: one of the two is wrong (the list had
  * 肚子 as dǔzi). Then the check would keep only a take that says the list's mistake. Tones are compared
  * as spoken, and a neutral tone fits any.
  */
@@ -140,7 +143,7 @@ export function wordsToSay(
     }
     const sound = spoken(s, p);
     const readings = [...new Set((dictionary.get(s) ?? []).map(pinyinKey))];
-    if (disputed(sound, s, readings)) {
+    if (!LIST_IS_RIGHT.has(s) && disputed(sound, s, readings)) {
       unsure.add(key);
       continue;
     }

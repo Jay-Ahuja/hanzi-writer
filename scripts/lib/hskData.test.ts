@@ -158,6 +158,13 @@ describe("buildLevel", () => {
     expect(report.overridden).toEqual(["好|hào"]);
   });
 
+  it("applies an override's traditional characters, when the wrong reading is written with others", () => {
+    const { words } = buildLevel([["師", "师", "hào", "x"]], new Map(), hasStrokes, {
+      "师|hào": { p: "hǎo", e: "good", t: "好" },
+    });
+    expect(words).toEqual([{ s: "师", t: "好", p: "hǎo", e: "good" }]);
+  });
+
   it("drops a second word with the same traditional form and pinyin (one card key per script)", () => {
     const { words, report } = buildLevel(
       [

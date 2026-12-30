@@ -158,6 +158,13 @@ describe("wordsToSay", () => {
     expect(toSay.map((w) => w.hanzi)).toEqual(["一言一行", "唱歌"]);
     expect(unsure).toEqual(["肚子|dǔzi"]);
   });
+
+  it("says a word CC-CEDICT reads another way when the HSK website agrees with the list", () => {
+    const dictionary = new Map([["下载", ["xià zǎi"]]]);
+    const { toSay, unsure } = wordsToSay([[word("下载", "xiàzài")]], new Set(), { dictionary });
+    expect(toSay.map((w) => w.key)).toEqual(["下载|xiàzài"]);
+    expect(unsure).toEqual([]);
+  });
 });
 
 describe("voicedClips", () => {

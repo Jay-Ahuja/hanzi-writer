@@ -1,0 +1,280 @@
+import "fake-indexeddb/auto";
+import { State } from "ts-fsrs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { backupToJson, parseBackup } from "../domain/backup.ts";
+import { newDeck } from "../domain/deck.ts";
+import { hskDeckId, hskNewWordDue, type HskWord } from "../domain/hsk.ts";
+import { readBackup, replaceAll } from "./backup.ts";
+import { updateCardText } from "./cards.ts";
+import { correctCards, correctOnOpen } from "./corrections.ts";
+import { createDb, type Card, type HanziDb, type Script } from "./db.ts";
+import { createDeck } from "./decks.ts";
+import { activateHskDeck } from "./hsk.ts";
+import { saveReview } from "./reviews.ts";
+
+const NOW = new Date("2026-12-10T15:00:00Z");
+// As the lists had them before the correction.
+const ORGAN: HskWord = {
+  s: "脏",
+  t: "臟",
+  p: "zàng",
+  e: "viscera; (anatomy) organ",
+  n: "(internal organs, viscera)",
+};
+const SEA: HskWord = { s: "大海", t: "大海", p: "dǎhǎi", e: "sea; ocean", n: "(the open sea)" };
+const FRUIT: HskWord = {
+  s: "结果",
+  t: "結果",
+  p: "jiē guǒ",
+  e: "to bear fruit",
+  n: "(verb, plant produces)",
+};
+const TEACHER: HskWord = { s: "老师", t: "老師", p: "lǎoshī", e: "teacher", n: "(at school)" };
+
+const dbs: HanziDb[] = [];
+let db: HanziDb;
+const freshDb = () => {
+  const d = createDb(`test-${crypto.randomUUID()}`);
+  dbs.push(d);
+  return d;
+};
+beforeEach(() => {
+  db = freshDb();
+});
+afterEach(async () => {
+  for (const d of dbs.splice(0)) {
+    d.close();
+    await d.delete();
+  }
+});
+
+const byHanzi = async (hanzi: string, from = db): Promise<Card[]> =>
+  (await from.cards.toArray()).filter((c) => c.hanzi === hanzi);
+const only = async (hanzi: string, from = db): Promise<Card> => {
+  const cards = await byHanzi(hanzi, from);
+  expect(cards).toHaveLength(1);
+  return cards[0];
+};
+const write = (card: Card, at = NOW) =>
+  saveReview(
+    db,
+    card.id,
+    Array.from(card.hanzi, () => ({ mistakes: 0, hinted: false })),
+    at,
+    "easy",
+  );
+const custom = async (hanzi: string, pinyin: string, english: string, script: Script = "simplified") => {
+  const deck = newDeck({ name: "Class", kind: "custom", script }, NOW);
+  await createDeck(db, deck, [{ script, hanzi, pinyin, english, contextNote: "" }], NOW);
+  return { deck, card: (await byHanzi(hanzi)).find((c) => c.pinyin === pinyin)! };
+};
+const decksOf = async (cardId: string) =>
+  (await db.deckCards.where("cardId").equals(cardId).toArray()).map((l) => l.deckId);
+
+describe("correctCards", () => {
+  it("corrects a studied card in place: reading, English and note change, schedule and reviews stay", async () => {
+    await activateHskDeck(db, 2, "simplified", [ORGAN, SEA, TEACHER], NOW);
+    const teacher = await only("老师");
+    await write(await only("脏"));
+    const before = await only("脏");
+
+    expect(await correctCards(db)).toBe(2);
+    expect(await only("脏")).toEqual({
+      ...before,
+      key: "simplified|脏|zāng",
+      pinyin: "zāng",
+      english: "dirty; filthy",
+      contextNote: "(clothes, hands)",
+    });
+    expect(before.fsrs.state).toBe(State.Review);
+    expect((await db.reviewLogs.toArray()).map((l) => l.cardId)).toEqual([before.id]);
+    // Only the tone was wrong: the English and note were already right.
+    expect(await only("大海")).toMatchObject({
+      key: "simplified|大海|dàhǎi",
+      pinyin: "dàhǎi",
+      english: "sea; ocean",
+      contextNote: "(the open sea)",
+    });
+    expect(await only("老师")).toEqual(teacher);
+    expect(await db.deckCards.count()).toBe(3);
+    // And once is enough.
+    expect(await correctCards(db)).toBe(0);
+  });
+
+  it("keeps English and a note the learner edited", async () => {
+    await activateHskDeck(db, 2, "simplified", [ORGAN], NOW);
+    await updateCardText(db, (await only("脏")).id, { english: "dirty!", contextNote: "my note" });
+    await correctCards(db);
+    expect(await only("脏")).toMatchObject({ pinyin: "zāng", english: "dirty!", contextNote: "my note" });
+  });
+
+  it("leaves a word the learner added with that reading, and a level whose reading is right", async () => {
+    await custom("脏", "zàng", "organ");
+    await activateHskDeck(db, 7, "simplified", [FRUIT], NOW);
+    const before = await db.cards.toArray();
+    expect(await correctCards(db)).toBe(0);
+    expect(await db.cards.toArray()).toEqual(before);
+  });
+
+  it("leaves the card to another deck that has it, and gives the HSK deck the right word as a new one", async () => {
+    const { deck, card } = await custom("脏", "zàng", "organ");
+    await activateHskDeck(db, 2, "simplified", [ORGAN], NOW); // links the organ card
+    await write(card);
+    const organ = (await db.cards.get(card.id))!;
+    expect(await correctCards(db)).toBe(1);
+    expect(await db.cards.get(card.id)).toEqual(organ);
+    expect(await decksOf(card.id)).toEqual([deck.id]);
+    const dirty = (await byHanzi("脏")).find((c) => c.id !== card.id)!;
+    // With the list's text, not the other deck's, and first among HSK 2's new words.
+    expect(dirty).toMatchObject({
+      key: "simplified|脏|zāng",
+      pinyin: "zāng",
+      english: "dirty; filthy",
+      contextNote: "(clothes, hands)",
+      introducedAt: null,
+    });
+    expect(dirty.fsrs.due).toEqual(hskNewWordDue(2, 0));
+    expect(await decksOf(dirty.id)).toEqual([hskDeckId(2, "simplified")]);
+    expect((await db.reviewLogs.toArray()).map((l) => l.cardId)).toEqual([card.id]);
+    expect(await correctCards(db)).toBe(0);
+  });
+
+  it("splits 结果 when both its levels are added: a result in HSK 2, to bear fruit in 7–9", async () => {
+    await activateHskDeck(db, 2, "simplified", [TEACHER, FRUIT], NOW);
+    await activateHskDeck(db, 7, "simplified", [FRUIT], NOW);
+    const fruit = await only("结果");
+    await correctCards(db);
+    expect(await decksOf(fruit.id)).toEqual([hskDeckId(7, "simplified")]);
+    expect(await db.cards.get(fruit.id)).toEqual(fruit);
+    const result = (await byHanzi("结果")).find((c) => c.id !== fruit.id)!;
+    expect(result).toMatchObject({
+      pinyin: "jiéguǒ",
+      english: "result; outcome; as a result",
+      contextNote: "(how something turned out)",
+    });
+    expect(result.fsrs.due).toEqual(fruit.fsrs.due); // its place in the list
+    expect(await decksOf(result.id)).toEqual([hskDeckId(2, "simplified")]);
+  });
+
+  it("corrects one card for two levels that share the mistake", async () => {
+    const past: HskWord = { s: "过去", t: "過去", p: "guò qu", e: "(verb suffix)", n: "(after verb, away)" };
+    await activateHskDeck(db, 2, "simplified", [past], NOW);
+    await activateHskDeck(db, 3, "simplified", [past], NOW);
+    const before = await only("过去");
+    expect(await correctCards(db)).toBe(1);
+    expect(await only("过去")).toMatchObject({ id: before.id, pinyin: "guòqù" });
+    expect(await decksOf(before.id)).toHaveLength(2);
+  });
+
+  it("corrects 结果 for HSK 2, where it is a result, not bearing fruit", async () => {
+    await activateHskDeck(db, 2, "simplified", [FRUIT], NOW);
+    await correctCards(db);
+    expect(await only("结果")).toMatchObject({ pinyin: "jiéguǒ", english: "result; outcome; as a result" });
+  });
+
+  it("gives an unwritten traditional card the right character, and leaves a written one", async () => {
+    await activateHskDeck(db, 2, "traditional", [ORGAN], NOW);
+    await correctCards(db);
+    expect(await only("髒")).toMatchObject({ key: "traditional|髒|zāng", english: "dirty; filthy" });
+
+    db = freshDb();
+    await activateHskDeck(db, 2, "traditional", [ORGAN, SEA], NOW);
+    await write(await only("臟"));
+    const written = await only("臟");
+    expect(await correctCards(db)).toBe(1);
+    expect(await only("臟")).toEqual(written);
+    expect((await only("大海")).pinyin).toBe("dàhǎi");
+  });
+
+  it("gives the HSK deck the right character when another deck keeps the written card", async () => {
+    const { deck, card } = await custom("臟", "zàng", "organ", "traditional");
+    await activateHskDeck(db, 2, "traditional", [ORGAN], NOW);
+    await write(card);
+    await correctCards(db);
+    expect(await decksOf(card.id)).toEqual([deck.id]);
+    expect(await decksOf((await only("髒")).id)).toEqual([hskDeckId(2, "traditional")]);
+  });
+
+  describe("when the learner already has the right reading as a card", () => {
+    it("puts that card in the HSK deck, with the reviews of both, and the wrong one goes", async () => {
+      const { deck, card } = await custom("大海", "dà hǎi", "sea");
+      await write(card);
+      const right = (await db.cards.get(card.id))!;
+      await activateHskDeck(db, 2, "simplified", [SEA], NOW);
+      const wrong = (await byHanzi("大海")).find((c) => c.id !== card.id)!;
+      await write(wrong, new Date(NOW.getTime() + 60_000));
+
+      expect(await correctCards(db)).toBe(1);
+      expect(await only("大海")).toEqual(right);
+      expect((await decksOf(card.id)).sort()).toEqual([deck.id, hskDeckId(2, "simplified")].sort());
+      expect(await decksOf(wrong.id)).toEqual([]);
+      expect((await db.reviewLogs.toArray()).map((l) => l.cardId)).toEqual([card.id, card.id]);
+    });
+
+    it("gives it the wrong one's progress when it has none", async () => {
+      const { card } = await custom("大海", "dà hǎi", "sea");
+      await activateHskDeck(db, 2, "simplified", [SEA], NOW);
+      const wrong = (await byHanzi("大海")).find((c) => c.id !== card.id)!;
+      await write(wrong);
+      const { fsrs } = (await db.cards.get(wrong.id))!;
+      await correctCards(db);
+      expect(await only("大海")).toEqual({ ...card, fsrs, introducedAt: NOW });
+    });
+
+    it("keeps the wrong one, with its reviews, while another deck has it", async () => {
+      const { deck, card: organ } = await custom("脏", "zàng", "organ");
+      await write(organ);
+      const { card: dirty } = await custom("脏", "zāng", "dirty");
+      await activateHskDeck(db, 2, "simplified", [ORGAN], NOW); // links the organ card
+      expect(await decksOf(organ.id)).toHaveLength(2);
+      await correctCards(db);
+      expect(await decksOf(organ.id)).toEqual([deck.id]);
+      expect(await decksOf(dirty.id)).toContain(hskDeckId(2, "simplified"));
+      expect((await db.reviewLogs.toArray()).map((l) => l.cardId)).toEqual([organ.id]);
+      expect((await db.cards.get(dirty.id))!.introducedAt).toBeNull();
+    });
+  });
+
+  it("leaves data that exports and imports as a valid backup, also after a merge", async () => {
+    const { card } = await custom("大海", "dà hǎi", "sea");
+    await activateHskDeck(db, 2, "simplified", [SEA, ORGAN], NOW);
+    await write((await byHanzi("大海")).find((c) => c.id !== card.id)!);
+    await correctCards(db);
+    expect(parseBackup(backupToJson(await readBackup(db, NOW))).ok).toBe(true);
+  });
+});
+
+it("a backup from before the correction is corrected as it is imported", async () => {
+  await activateHskDeck(db, 2, "simplified", [SEA], NOW);
+  const parsed = parseBackup(backupToJson(await readBackup(db, NOW)));
+  if (!parsed.ok) throw new Error(parsed.error);
+  const target = freshDb();
+  await replaceAll(target, parsed.backup);
+  expect((await only("大海", target)).pinyin).toBe("dàhǎi");
+});
+
+describe("correctOnOpen", () => {
+  it("corrects old cards before the first read", async () => {
+    await activateHskDeck(db, 2, "simplified", [SEA], NOW);
+    db.close();
+    const next = createDb(db.name);
+    dbs.push(next);
+    correctOnOpen(next);
+    expect((await next.cards.toArray()).map((c) => c.pinyin)).toEqual(["dàhǎi"]);
+  });
+
+  it("still opens, changing nothing, when correcting fails", async () => {
+    await activateHskDeck(db, 2, "simplified", [SEA, ORGAN], NOW);
+    db.close();
+    const next = createDb(db.name);
+    dbs.push(next);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    next.cards.hook("updating", (change) => {
+      if ("pinyin" in change && change.pinyin === "zāng") throw new Error("disk full");
+    });
+    correctOnOpen(next);
+    expect((await next.cards.toArray()).map((c) => c.pinyin).sort()).toEqual(["dǎhǎi", "zàng"].sort());
+    expect(error).toHaveBeenCalledOnce();
+    error.mockRestore();
+  });
+});

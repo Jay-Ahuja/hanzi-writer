@@ -34,8 +34,8 @@ export interface LevelReport {
 /** Context notes by `simplified|pinyin`, the pinyin as shipped (scripts/data/context-notes.json). */
 export type ContextNotes = Readonly<Record<string, string>>;
 
-/** Corrections for words the sources get wrong, keyed by the list's `simplified|pinyin` (tone digits dropped). */
-export type Overrides = Readonly<Record<string, Partial<Pick<HskWord, "p" | "e">>>>;
+/** Fixes for words the sources get wrong, keyed by the list's `simplified|pinyin` (tone digits dropped). */
+export type Overrides = Readonly<Record<string, Partial<Pick<HskWord, "p" | "e" | "t">>>>;
 
 const HAN = /^\p{Script=Han}+$/u;
 const UNWANTED = /^(CL:|variant of|old variant of|surname |abbr\. for|see |Taiwan pr\.)/i;
@@ -114,9 +114,9 @@ export function buildLevel(
   const allStrokes = (w: string) => charactersOf(w).every(hasStrokes);
   for (const [trad, simp, rawPinyin, meaning = ""] of rows) {
     const s = simp.trim();
-    const t = trad.trim();
     const overrideKey = `${s}|${normalizePinyin(rawPinyin.replace(/\d/g, ""))}`;
     const fix = overrides[overrideKey] ?? {};
+    const t = fix.t ?? trad.trim();
     if (overrides[overrideKey]) report.overridden.push(overrideKey);
     const p = repairPinyin(fix.p ?? rawPinyin, charactersOf(s).length);
     if (!HAN.test(s) || !HAN.test(t)) {

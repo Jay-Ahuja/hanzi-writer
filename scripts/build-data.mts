@@ -18,7 +18,7 @@ import {
   type DictEntry,
   type LevelReport,
 } from "./lib/hskData.ts";
-import { OVERRIDES } from "./lib/hskOverrides.ts";
+import { OVERRIDES, overridesFor } from "./lib/hskOverrides.ts";
 
 const CACHE = ".data-cache";
 const OUT = "public/data";
@@ -57,6 +57,7 @@ mkdirSync(CACHE, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
 const applied = new Set<string>();
+const missed: string[] = [];
 const dictionary = new Map<string, DictEntry>();
 for (const { n } of LEVELS) {
   const entries = JSON.parse(
@@ -87,8 +88,10 @@ for (const { n, list } of LEVELS) {
     .split("\n")
     .filter((l) => l.trim())
     .map((l) => l.split("\t"));
-  const { words, report } = buildLevel(rows, dictionary, hasStrokes, OVERRIDES, notes);
+  const { words, report } = buildLevel(rows, dictionary, hasStrokes, overridesFor(n), notes);
   for (const k of report.overridden) applied.add(k);
+  for (const k of Object.keys(overridesFor(n)))
+    if (!(k in OVERRIDES) && !report.overridden.includes(k)) missed.push(`${n}: ${k}`);
   for (const w of words) notesUsed.add(`${w.s}|${w.p}`);
   writeFileSync(join(OUT, `hsk-${n}.json`), JSON.stringify(words));
   const left = Object.entries(report)
@@ -100,7 +103,7 @@ for (const { n, list } of LEVELS) {
   for (const k of Object.keys(totals) as (keyof LevelReport)[]) totals[k] += report[k].length;
 }
 console.log("Totals:", totals);
-const unused = Object.keys(OVERRIDES).filter((k) => !applied.has(k));
+const unused = [...Object.keys(OVERRIDES).filter((k) => !applied.has(k)), ...missed];
 if (unused.length) console.warn(`Overrides that matched no word (check the key): ${unused.join(", ")}`);
 const staleNotes = Object.keys(notes).filter((k) => !notesUsed.has(k));
 if (staleNotes.length) console.warn(`Context notes that matched no word: ${staleNotes.join(", ")}`);
