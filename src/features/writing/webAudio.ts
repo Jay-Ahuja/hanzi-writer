@@ -1,5 +1,5 @@
 import { loadRecording } from "../../data/recordings.ts";
-import { deviceVoice, unlockSpeech } from "./deviceVoice.ts";
+import { deviceVoice, unlockSpeech, voiceStopsMusic } from "./deviceVoice.ts";
 import { createSpeaker, type Sound } from "./speaker.ts";
 
 /**
@@ -9,12 +9,18 @@ import { createSpeaker, type Sound } from "./speaker.ts";
  */
 let context: AudioContext | undefined;
 
+/** Safari's Audio Session API, which TypeScript doesn't know yet. */
+type WithAudioSession = Navigator & { audioSession?: { type: string } };
+
 /**
  * Let words play without a tap from now on. iOS allows it only when called while a tap is handled.
  * Never throws: a browser without sound still lets the learner study, in silence.
  */
 export function unlockSound(): void {
-  unlockSpeech();
+  if (!voiceStopsMusic()) unlockSpeech();
+  // Words play mixed with what other apps are playing, rather than instead of it (AC50).
+  const session = (navigator as WithAudioSession).audioSession;
+  if (session) session.type = "ambient";
   try {
     context ??= new AudioContext();
   } catch {
@@ -44,6 +50,8 @@ async function loadSound(key: string): Promise<Sound> {
 export const speaker = createSpeaker({
   load: loadSound,
   voice: deviceVoice,
+  voiceStopsMusic,
+  unlockVoice: unlockSpeech,
   ready: async () => {
     if (context && context.state !== "running") await context.resume();
   },

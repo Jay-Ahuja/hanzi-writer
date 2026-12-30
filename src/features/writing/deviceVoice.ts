@@ -80,11 +80,22 @@ export async function deviceVoice(key: string): Promise<Sound | undefined> {
   };
 }
 
+/**
+ * Whether the device voice stops what other apps are playing (Spotify, a podcast): on iPhones and iPads,
+ * where Safari speaks through a sound session that doesn't mix (docs/architecture.md, Gotchas). Every
+ * browser there is Safari underneath, and an iPad calls itself a Mac, one with a touch screen.
+ */
+export function voiceStopsMusic(): boolean {
+  const { userAgent, maxTouchPoints } = navigator;
+  return /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
+}
+
 let primed = false;
 
 /**
  * Let the device voice speak without a tap from now on: iOS lets speech start by itself only after
  * the page has spoken once while a tap is handled (unverified on a device, docs/architecture.md).
+ * Even this empty utterance can stop another app's music, see `voiceStopsMusic`.
  */
 export function unlockSpeech(): void {
   const synth = speech();
