@@ -164,7 +164,7 @@ This app is built on other people's work:
 - [Hanzi Writer](https://github.com/chanind/hanzi-writer) draws the strokes and checks them in stroke by stroke mode, with data from [Make Me a Hanzi](https://github.com/skishore/makemeahanzi)
 - [CC-CEDICT](https://cc-cedict.org/wiki/) for the dictionary
 - [HSK-3.0](https://github.com/krmanik/HSK-3.0) and [complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary) for the word lists
-- [audio-cmn](https://github.com/hugolpz/audio-cmn) for the recordings
+- [audio-cmn](https://github.com/hugolpz/audio-cmn) for the recordings, and [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice) for the words it lacks
 
 Every source and its license is in [SOURCES.md](public/data/SOURCES.md).
 

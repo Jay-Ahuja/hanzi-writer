@@ -19,6 +19,7 @@ All 8 milestones of `docs/specs/01-handwriting-srs.md` (AC1–AC27), and freehan
 - **Audio, milestone 3 of 3 (pull request #16, merged and live 2026-12-27):** a new word is said once as it appears, on its first character's Watch step, and a speaker button stays beside its pinyin through watch, trace and write. **Settings → Audio** turns "Say words automatically" off: then nothing plays by itself, in the intro or on the result screen, and the speaker buttons still work. The choice is in backups; a backup from before it imports as On. The button takes no room from the writing grid (checked at 375×667). This completes spec 02 (AC33–AC45).
 - **Result screen redesign (pull request #19, merged and live 2026-12-29):** the characters just written stay large, each in the colour of how it went, and the proposed grade takes that colour (AC48, spec 01 #90, after Skritter). Each grade says when the word comes back (AC49, #91).
 - **Music keeps playing (2026-12-29, branch `fix/keep-music-playing`, not merged):** on an iPhone or iPad, words mix with Spotify instead of stopping it (AC50, spec 02 #31). The device voice would stop it, so there a word without a recording (about 1 in 5 of HSK 1–6) is said only on a tap of its speaker button; Settings → Audio says so.
+- **Recordings for the missing words (2026-12-29, branch `feat/computer-recordings`, not merged):** a computer voice (Qwen3-TTS) says 3,941 HSK words nobody has recorded, each clip checked for its syllables and tones, and 95 characters got their syllable's recording. 10,921 of 11,034 HSK words (99%) now have a recording, so nearly all play by themselves over Spotify (AC51, spec 02 #32, #33).
 - **Skip the animation (2026-12-28, pull request #18, merged and live):** while a new word's stroke order plays, a tap on the grid or **Tap to skip** goes straight to tracing (AC47, spec 01 #89).
 - **Morning Ink (2026-12-25, pull requests #8 and #9, merged):** the app's new name (晨墨), with a new icon, Low Library at sunrise (spec #87), and a new README with a banner and screenshots. The repo, the web address, the database and the backup format keep the old name, so nobody's progress is lost.
 - **Live** since 2026-12-24 at https://hanzi-writer.jay-ahuja-apps.workers.dev: Cloudflare Workers static assets (`wrangler.jsonc`, spec #76). Every merge into `main` deploys. HSK strokes download as 128 packs (spec #77), so offline is ready in 4–24 s on a desktop connection. **About** (from Settings) credits data and libraries (AC27).
@@ -47,12 +48,11 @@ Work goes on a branch and through a pull request; merging needs the user's OK (d
   1. practising a weak **traditional** character can be ambiguous: 31 groups share meaning and pinyin (後/后, 麵/面). Show a studied word with the character blanked out? (spec #73)
   2. the install reminder shows Safari's steps in every browser and can't be dismissed (spec #69)
   3. the grid's size is fixed when a session starts (rotating doesn't resize it) and capped at 480 px
-  4. 96 single-character HSK words with one reading and no recording of their own (村, 虎, 兔…) could play their syllable recording instead of the device voice (spec 02, open questions)
-  5. on a slow connection a new word is first said in the device voice, then by its recording on the result screen; loading the next word's recording ahead would fix it (spec 02 #25, open questions)
-  6. with "Say words automatically" off, "No audio for this word on this device" stays from the intro until the word is graded (spec 02 #30, open questions)
+  4. on a slow connection a new word is first said in the device voice, then by its recording on the result screen; loading the next word's recording ahead would fix it (spec 02 #25, open questions)
+  5. with "Say words automatically" off, "No audio for this word on this device" stays from the intro until the word is graded (spec 02 #30, open questions)
 
 - **Smaller:** Remove on the edit-deck screen can't be undone (it asks first); long English is cut off in the paste review; errors show the database's own wording; 呢's prompt pushes a new word's grid slightly off a 375×667 screen.
-- **Data quality:** about 380 long HSK glosses, 36 fallback meanings, 224 toneless matches (fixes go in `scripts/lib/hskOverrides.ts`). 43 context notes say little (decision #64).
+- **Data quality:** about 380 long HSK glosses, 36 fallback meanings, 224 toneless matches (fixes go in `scripts/lib/hskOverrides.ts`). 43 context notes say little (decision #64). 14 words' pinyin in the HSK list disagrees with CC-CEDICT, and most of those are the list's mistakes, shown on the card too (大海 dǎhǎi, 肚子 dǔzi, 毫不 hàobù, 应付 yīngfù, 密切 mìqiē, 高涨 gāozhàng…); `npm run data:audio` prints them. Fix in `hskOverrides.ts`, after checking what a changed pinyin does to cards already studied.
 
 ## Next step
 
@@ -61,7 +61,7 @@ Merge `fix/keep-music-playing` once the user agrees and CI is green, run the liv
 1. On the iPad, at the live address: start a session that opens on a new word, and study a few words, one without a recording (你好 in the sample deck). Is each recorded word said without a tap, the new word included? Does a tap on 你好's speaker button say it, in Mandarin? Does the silent switch mute both? Does Settings → Audio → Off silence everything but the speaker buttons?
 2. When you have 20 minutes: `npm run data:audio`, open `.data-cache/listen.html`, tick what each recording says, save the download as `scripts/data/checked-readings.json`, and run `npm run data:audio` again.
 
-Spec 02 has no milestone left. Its four open questions still wait for you: computer-voiced clips for the words without a recording (#31), 96 single-character words that could use their syllable recording, loading the next new word's recording ahead of time (#25), and how long "No audio for this word on this device" stays when "Say words automatically" is off (#30).
+Spec 02 has no milestone left. Its two open questions still wait for you: loading the next new word's recording ahead of time (#25), and how long "No audio for this word on this device" stays when "Say words automatically" is off (#30).
 
 If freehand writing refuses correct writing or accepts wrong characters: `/debug <what you wrote and what happened>`.
 

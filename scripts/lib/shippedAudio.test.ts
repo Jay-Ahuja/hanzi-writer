@@ -20,6 +20,10 @@ const hsk = HSK_LEVELS.map((n) => read<HskWord[]>(`hsk-${n}.json`));
 const checked = JSON.parse(
   readFileSync(resolve(import.meta.dirname, "../data/checked-readings.json"), "utf8"),
 ) as CheckedReadings;
+/** The words the computer voice says (scripts/computer-voice.py): its clips say exactly their key's pinyin. */
+const voiced = new Set(
+  JSON.parse(readFileSync(resolve(import.meta.dirname, "../data/computer-voiced.json"), "utf8")) as string[],
+);
 
 describe("audio/", () => {
   it("holds exactly the packs the index names, each named after its content", () => {
@@ -57,20 +61,24 @@ describe("audio/", () => {
       unused += packBytes[pack].length - at;
     });
     expect(wrong).toEqual([]);
-    expect(unused).toBeLessThan(100_000);
+    // Clips no longer used stay in their packs (packClips): a person's recording replacing a computer
+    // voice's leaves about 3 KB, and the 132 waiting to be heard would leave 0.2 MB.
+    expect(unused).toBeLessThan(1_000_000);
   });
 
-  it("has a recording for most HSK 1–6 words, and gives both scripts the same one (AC37)", () => {
-    const words = hsk.slice(0, 6).flat();
+  it("has a recording for nearly every HSK word, and gives both scripts the same one (AC37, AC51)", () => {
+    const words = hsk.flat();
     const recorded = words.filter((w) => clips[recordingKey(w.s, w.p)]);
-    expect(recorded.length / words.length).toBeGreaterThan(0.7);
+    expect(recorded.length / words.length).toBeGreaterThan(0.95);
+    const byPerson = recorded.filter((w) => !voiced.has(recordingKey(w.s, w.p)));
+    expect(byPerson.length / words.length).toBeGreaterThan(0.6);
     const differs = recorded.filter(
       (w) => w.t && String(clips[recordingKey(w.t, w.p)]) !== String(clips[recordingKey(w.s, w.p)]),
     );
     expect(differs.map((w) => w.s)).toEqual([]);
   });
 
-  it("gives an HSK word the lists give several readings a recording only for a reading a person heard, or a character its syllables (AC37)", () => {
+  it("gives an HSK word the lists give several readings a person's recording only for a reading someone heard, or a character its syllables (AC37)", () => {
     const rows = Array.from({ length: DICTIONARY_SHARDS }, (_, n) =>
       read<DictionaryRow[]>(`cedict/${n}.json`),
     ).flat();
@@ -95,7 +103,8 @@ describe("audio/", () => {
       return c.length > 1 || h.length > 1 || (c.length === 1 && c[0] !== h[0] && conflict(c[0], h[0], s));
     });
     expect(severalWays.length).toBeGreaterThan(100);
-    const heard = (s: string, p: string) => (checked[s] ?? []).some((r) => pinyinKey(r) === pinyinKey(p));
+    const heard = (s: string, p: string) =>
+      voiced.has(recordingKey(s, p)) || (checked[s] ?? []).some((r) => pinyinKey(r) === pinyinKey(p));
     const words = severalWays.filter((w) => charactersOf(w.s).length > 1);
     expect(words.filter((w) => clips[recordingKey(w.s, w.p)] && !heard(w.s, w.p)).map((w) => w.s)).toEqual(
       [],
@@ -133,9 +142,16 @@ describe("audio/", () => {
       if (!heard(hanzi, pinyin)) expect(clips[recordingKey(hanzi, pinyin)], hanzi).toBeUndefined();
   });
 
-  it("has the sample deck's words but 你好 and 中国, which audio-cmn lacks (the e2e tests rely on it)", () => {
-    const recorded = SAMPLE_WORDS.filter((w) => clips[recordingKey(w.hanzi, w.pinyin)]);
-    expect(recorded.map((w) => w.hanzi)).toEqual(["老师", "学生", "谢谢"]);
+  it("has the sample deck's words, 中国 in the computer voice, but not 你好, which no HSK list has (the e2e tests rely on it)", () => {
+    const keys = SAMPLE_WORDS.map((w) => recordingKey(w.hanzi, w.pinyin));
+    expect(keys.filter((key) => !clips[key])).toEqual(["你好|nǐhǎo"]);
+    expect(keys.filter((key) => voiced.has(key))).toEqual(["中国|zhōngguó"]);
+  });
+
+  it("uses the computer voice only for HSK words, each clip for one word (AC51)", () => {
+    const inHsk = new Set(hsk.flat().map((w) => recordingKey(w.s, w.p)));
+    expect([...voiced].filter((key) => !inHsk.has(key) || !clips[key])).toEqual([]);
+    expect(new Set([...voiced].map((key) => String(clips[key]))).size).toBe(voiced.size);
   });
 });
 

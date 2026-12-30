@@ -41,7 +41,8 @@ One meaning per term. Code, UI copy, tests and docs all use these words. The gri
 | Script          | Simplified or traditional                                                                                                                        | "variant"                            |
 | Strictness      | How closely writing must match the character to be accepted: strict, normal or lenient (a setting)                                               | "tolerance", "difficulty" in UI      |
 | Backup          | One file with all decks, cards, reviews, character stats and settings; exporting writes it, importing replaces all data with it                  | "sync", "save file"                  |
-| Recording       | A native speaker's clip of a word or syllable, from audio-cmn                                                                                    | "sound file", "audio" alone          |
+| Recording       | A clip of a word or syllable the app ships: a native speaker's, from audio-cmn, or the computer voice's                                          | "sound file", "audio" alone          |
+| Computer voice  | The voice (Qwen3-TTS) that said, when the data was built, the HSK words nobody has recorded; its clips are recordings                            | "device voice", "AI voice"           |
 | Device voice    | The device's own computer voice, used for a word without a recording                                                                             | "TTS", "robot voice" in UI copy      |
 | Checked reading | The reading a person heard an ambiguous recording say, noted in `scripts/data/checked-readings.json`; only then may that recording play for it   | "verified"                           |
 | Autoplay        | Saying a word without a tap; "Say words automatically" in Settings                                                                               | —                                    |

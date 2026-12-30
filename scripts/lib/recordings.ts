@@ -55,16 +55,17 @@ export interface ToCheck {
 /**
  * Words whose neutral-tone form is another word or sense, not another spelling (用人 yòngren, a
  * servant; yòngrén, to employ people). CC-CEDICT gives them one full-tone entry, so the lists can't
- * show it. Picked by hand from the 135 words `sameReading` pairs up (spec 02 #16).
+ * show it. Picked by hand from the 135 recorded words `sameReading`
+ * pairs up (spec 02 #16), plus 合计, which the computer voice would say (#32).
  */
-const NEUTRAL_IS_ANOTHER_WORD = new Set(
-  "用人 兄弟 花费 配合 人性 风光 过年 运动 来往 开发 劳动 大大 自然 实在 口头 方向 想法 男人 刑法 废物".split(
+export const NEUTRAL_IS_ANOTHER_WORD = new Set(
+  "用人 兄弟 花费 配合 人性 风光 过年 运动 来往 开发 劳动 大大 自然 实在 口头 方向 想法 男人 刑法 废物 合计".split(
     " ",
   ),
 );
 
 /** One reading written two ways: the same syllables, whose tones differ only where one is neutral. */
-function sameReading(a: string, b: string, length: number): boolean {
+export function sameReading(a: string, b: string, length: number): boolean {
   const [x, y] = [syllables(a, length), syllables(b, length)];
   if (!x || !y) return false;
   return x.every(
@@ -79,7 +80,8 @@ function sameReading(a: string, b: string, length: number): boolean {
  *    write one reading two ways (HSK xiǎoxin, CC-CEDICT xiǎoxīn); both then get the clip, unless the
  *    neutral tone makes another word. A word with several readings, or one the lists disagree on, is
  *    `ambiguous` and gets none here. HSK words come first, in list order, so words learned together share packs;
- * 2. for a character with several readings, the syllable recording of each reading there is one for;
+ * 2. for a character with several readings, or an HSK one with no recording of its own, the syllable
+ *    recording of each reading there is one for;
  * 3. an ambiguous word's own recording, for the readings a person heard it say (`checked`). What is
  *    left for a person to hear is `toCheck`.
  */
@@ -125,7 +127,9 @@ export function chooseClips(
         !NEUTRAL_IS_ANOTHER_WORD.has(word) &&
         sameReading(readings[0], readings[1], charactersOf(word).length));
     const isCharacter = charactersOf(word).length === 1;
-    if (!single && isCharacter)
+    // A character with one reading needs its syllable only when it has no recording of its own; beyond
+    // the HSK lists that would add thousands of keys to the index for characters nobody studies.
+    if (isCharacter && (!single || (!recorded.has(word) && hsk.size)))
       for (const r of readings.filter((r) => said.has(r)))
         bySyllable.push({ syllable: r, keys: keysOf(entry, [r]) });
     if (!recorded.has(word)) continue;

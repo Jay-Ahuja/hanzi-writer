@@ -30,6 +30,12 @@ test("About, from Settings, credits every data source with its licence, and Back
       "CC BY-SA 4.0",
       /creativecommons\.org\/licenses\/by-sa\/4\.0/,
     ],
+    [
+      "Qwen3-TTS",
+      "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice",
+      "Apache 2.0",
+      "https://www.apache.org/licenses/LICENSE-2.0",
+    ],
     ["complete-hsk-vocabulary", /drkameleon\/complete-hsk-vocabulary$/, "MIT", "/data/LICENSES.txt"],
     ["Make Me a Hanzi", "https://github.com/skishore/makemeahanzi", "LGPL", /gnu\.org\/licenses\/lgpl/],
     ["hanzi-writer-data", /chanind\/hanzi-writer-data$/, "Arphic Public License", "/strokes/ARPHICPL.TXT"],

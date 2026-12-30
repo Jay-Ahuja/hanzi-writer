@@ -127,9 +127,15 @@ describe("chooseClips: syllables and the checked list (spec 02, rules 2 and 3)",
     });
   });
 
-  it("gives no syllable to a character with one reading", () => {
-    // 老 has one reading and no recording of its own here: its syllable isn't used for it (rule 2 is for several readings).
-    expect(keysOf([], [[hsk("老", "lǎo")]], { syllables: ["lǎo"] })).toEqual({});
+  it("gives a character with one reading its syllable only when HSK teaches it and it has no recording", () => {
+    const lines = ["老 老 [lao3] /old/"];
+    const options = { syllables: ["lǎo"] };
+    const inHsk = [[hsk("老", "lǎo")]];
+    const names = (words: string[], levels: HskWord[][]) =>
+      chooseClips(words, levels, lines, options).clips.map(nameOf);
+    expect(names([], inHsk)).toEqual(["syllable lǎo"]);
+    expect(names(["老"], inHsk)).toEqual(["老"]);
+    expect(names([], [])).toEqual([]);
   });
 
   it("gives an ambiguous word's recording only to the readings a person ticked (AC37)", () => {
