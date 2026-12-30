@@ -135,7 +135,7 @@ describe("audio/", () => {
       ["东西", "dōngxi"],
       ["高涨", "gāozhàng"],
       ["用人", "yòngren"],
-      ["用人", "yòngrén"],
+      ["想法", "xiǎngfǎ"], // to think of a way; the HSK word is xiǎngfa, an idea
       ["的", "de"], // no syllable recording of a neutral-tone de
       ["吧", "ba"], // audio-cmn's neutral-tone syllables aren't used: cmn-ba5.mp3 is in French
     ])

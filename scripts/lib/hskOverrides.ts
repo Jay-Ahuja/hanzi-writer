@@ -1,7 +1,10 @@
+import { CORRECTIONS } from "../../src/domain/corrections.ts";
 import type { Overrides } from "./hskData.ts";
 
-// Words the sources get wrong (wrong reading in the list, or no English anywhere). Keyed by the
-// list's simplified|pinyin; checked by hand. Add to it when a build report or a learner finds one.
+// Words with English the sources get wrong or don't have. Keyed by the list's simplified|pinyin; checked
+// by hand. Add to it when a build report or a learner finds one. A wrong reading goes in CORRECTIONS
+// (src/domain/corrections.ts) instead, so that cards already made are corrected too (便宜 was fixed before
+// the app had any users).
 export const OVERRIDES: Overrides = {
   "便宜|biànyí": { p: "piányi", e: "cheap; inexpensive" },
   "干吗|gànmá": { e: "why?; what for?; what are you doing?" },
@@ -23,3 +26,12 @@ export const OVERRIDES: Overrides = {
   "茅台|Máotái": { e: "Maotai (liquor); Maotai town in Guizhou" },
   "字典|zìdiǎn": { e: "character dictionary; dictionary" },
 };
+
+/** Every fix for one level's list: `OVERRIDES`, and the readings corrected in that level. */
+export function overridesFor(level: number): Overrides {
+  const corrected = CORRECTIONS.filter((c) => c.level === level).map(({ s, t = s, was, now }) => [
+    `${s}|${was.p}`,
+    { p: now.p, ...(now.e && { e: now.e }), ...(was.t && { t }) },
+  ]);
+  return { ...OVERRIDES, ...Object.fromEntries(corrected) };
+}

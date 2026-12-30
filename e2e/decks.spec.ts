@@ -181,6 +181,38 @@ test("turning a deck off leaves it out of Study, and turning it on brings it bac
   await expect(page.getByRole("button", { name: "Options for HSK 1 sample" })).toBeFocused();
 });
 
+test("a deck added before a reading was corrected shows the right one the next time the app opens", async ({
+  page,
+  db,
+}) => {
+  // HSK 2 as it was: 脏 with the reading and English of another word, and 大海 with a wrong tone.
+  await page.route("**/data/hsk-2.json", (route) =>
+    route.fulfill({
+      json: [
+        { s: "脏", t: "臟", p: "zàng", e: "viscera; (anatomy) organ", n: "(internal organs, viscera)" },
+        { s: "大海", t: "大海", p: "dǎhǎi", e: "sea; ocean", n: "(the open sea)" },
+      ],
+    }),
+  );
+  await page.goto("/");
+  await addHskDeck(page, "HSK 2", "Simplified");
+  await expect(decks(page)).toContainText("HSK 2 · simplified");
+  const words = async () => (await db.dump()).cards.map((c) => [c.hanzi, c.pinyin, c.english]).sort();
+  expect(await words()).toEqual([
+    ["大海", "dǎhǎi", "sea; ocean"],
+    ["脏", "zàng", "viscera; (anatomy) organ"],
+  ]);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await expect(prompt(page).getByRole("heading", { name: "dirty; filthy" })).toBeVisible();
+  await expect(prompt(page).getByText("zāng", { exact: true })).toBeVisible();
+  expect(await words()).toEqual([
+    ["大海", "dàhǎi", "sea; ocean"],
+    ["脏", "zāng", "dirty; filthy"],
+  ]);
+});
+
 test("a word list that fails to load shows an error, adds nothing, and a second try works", async ({
   page,
   db,
