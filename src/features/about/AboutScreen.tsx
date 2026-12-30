@@ -43,6 +43,11 @@ const SOURCES: { what: string; source: Link; licence: Link }[] = [
     licence: CC_BY_SA,
   },
   {
+    what: "The computer voice that says HSK words nobody has recorded",
+    source: { name: "Qwen3-TTS", url: "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice" },
+    licence: { name: "Apache 2.0", url: "https://www.apache.org/licenses/LICENSE-2.0" },
+  },
+  {
     what: "Stroke drawings, from Make Me a Hanzi and Arphic's fonts",
     source: { name: "hanzi-writer-data", url: "https://github.com/chanind/hanzi-writer-data" },
     licence: {

@@ -349,6 +349,20 @@ test.describe("on an iPhone, where the device voice stops the music of other app
     expect(await unlocks()).toBe(1);
   });
 
+  test("a word only the computer voice has recorded plays by itself, without the device voice", async ({
+    page,
+    db,
+  }) => {
+    await listen(page);
+    await startReviews(page, db);
+    await toHello(page);
+    await write(page, "你好");
+    await good(page).click();
+    await write(page, "中国");
+    await expect.poll(async () => (await heard(page)).slice(-2)).toEqual(["中国 starts", "中国 ends"]);
+    expect(await page.evaluate(() => window.__speechUnlocks ?? 0)).toBe(0);
+  });
+
   test("Settings says which words wait for a tap", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Settings" }).click();

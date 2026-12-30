@@ -4,6 +4,10 @@
 // audio-cmn is fetched with git into .data-cache/ (gitignored) at a pinned commit, only the folders used.
 // Packs only grow: clips already in a committed pack stay there, and the rest go in new packs
 // (packClips), so a rebuild never changes a pack that is committed or cached on a device.
+// HSK words no person has recorded are said by a computer voice: this build lists them in
+// .data-cache/voice/words.json, scripts/computer-voice.py says and checks them, and the next run packs
+// them last. A clip already in a committed pack is kept, so the voice is only needed for new words. A
+// word whose clip a person finds wrong goes in scripts/data/computer-rejected.json.
 // Ambiguous recordings get keys only once a person has heard them: scripts/data/checked-readings.json,
 // written with the page this build leaves in .data-cache/listen.html.
 // Run after `npm run data:build`: it reads the HSK lists and that build's copy of CC-CEDICT.
@@ -12,7 +16,10 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { HSK_LEVELS, type HskWord } from "../src/domain/hsk.ts";
+import { fromNumbered } from "../src/domain/pinyin.ts";
 import { recordingKey, type RecordingIndex } from "../src/domain/recording.ts";
+import { spoken, voicedClips, wordsToSay } from "./lib/computerVoice.ts";
+import { parseCedict } from "./lib/cedict.ts";
 import { listenPage } from "./lib/listenPage.ts";
 import {
   chooseClips,
@@ -31,6 +38,9 @@ const LISTEN = join(".data-cache", "listen.html");
 const CACHE = join(".data-cache", "audio-cmn");
 const CEDICT = join(".data-cache", "cedict.txt");
 const OUT = join("public", "data", "audio");
+const VOICE = join(".data-cache", "voice");
+const COMPUTER_VOICED = join("scripts", "data", "computer-voiced.json");
+const COMPUTER_REJECTED = join("scripts", "data", "computer-rejected.json");
 
 if (!existsSync(CEDICT)) throw new Error(`${CEDICT} is missing: run npm run data:build first`);
 
@@ -59,15 +69,11 @@ const levels = HSK_LEVELS.map(
   (n) => JSON.parse(readFileSync(`public/data/hsk-${n}.json`, "utf8")) as HskWord[],
 );
 const checked = JSON.parse(readFileSync(CHECKED, "utf8")) as CheckedReadings;
-const { clips, ambiguous, unknown, toCheck } = chooseClips(
-  [...files.keys()],
-  levels,
-  readFileSync(CEDICT, "utf8").split("\n"),
-  {
-    syllables: [...syllableFiles.keys()],
-    checked,
-  },
-);
+const cedict = readFileSync(CEDICT, "utf8").split("\n");
+const { clips, ambiguous, unknown, toCheck } = chooseClips([...files.keys()], levels, cedict, {
+  syllables: [...syllableFiles.keys()],
+  checked,
+});
 // The rules come first: a word heard but no longer ambiguous, or a character's reading a syllable
 // already says, keeps the recording the rules give it.
 const unused = Object.keys(checked).filter((word) => !toCheck.some((c) => c.word === word));
@@ -79,11 +85,54 @@ const earlier = existsSync(earlierIndex)
       return { index, files: new Map(index.packs.map((name) => [name, readFileSync(join(OUT, name))])) };
     })()
   : undefined;
+
+// Last, so that a person's recording always wins.
+const dictionary = new Map<string, string[]>();
+for (const { s, numbered } of parseCedict(cedict))
+  dictionary.set(s, [...(dictionary.get(s) ?? []), fromNumbered(numbered)]);
+const { toSay, unsure } = wordsToSay(levels, new Set(clips.flatMap((c) => c.keys)), {
+  dictionary,
+  rejected: JSON.parse(readFileSync(COMPUTER_REJECTED, "utf8")) as string[],
+});
+mkdirSync(VOICE, { recursive: true });
+writeFileSync(join(VOICE, "words.json"), JSON.stringify(toSay));
+// What computer-voice.py learns the tones from: how each HSK word a person says should sound.
+const hskWords = new Map(levels.flat().map((w) => [recordingKey(w.s, w.p), w]));
+const recorded = clips.flatMap((c) => {
+  const word = c.keys.map((key) => hskWords.get(key)).find((w) => w !== undefined);
+  const file = "word" in c ? files.get(c.word)! : syllableFiles.get(c.syllable)!;
+  return word ? [{ hanzi: word.s, file, ...spoken(word.s, word.p) }] : [];
+});
+writeFileSync(join(VOICE, "recorded.json"), JSON.stringify(recorded));
+const voicedBefore = new Set(
+  existsSync(COMPUTER_VOICED) ? (JSON.parse(readFileSync(COMPUTER_VOICED, "utf8")) as string[]) : [],
+);
+const said = voicedClips(
+  toSay,
+  (key) => {
+    const file = join(VOICE, "clips", `${key.replace("|", "_")}.mp3`);
+    return existsSync(file) ? new Uint8Array(readFileSync(file)) : undefined;
+  },
+  voicedBefore,
+  earlier,
+);
+writeFileSync(
+  COMPUTER_VOICED,
+  `${JSON.stringify(
+    said.map((w) => w.key),
+    null,
+    2,
+  )}\n`,
+);
+
 const { index, files: packs } = packClips(
-  clips.map((c) => ({
-    keys: c.keys,
-    bytes: readFileSync("word" in c ? files.get(c.word)! : syllableFiles.get(c.syllable)!),
-  })),
+  [
+    ...clips.map((c) => ({
+      keys: c.keys,
+      bytes: readFileSync("word" in c ? files.get(c.word)! : syllableFiles.get(c.syllable)!),
+    })),
+    ...said,
+  ],
   earlier,
 );
 
@@ -105,6 +154,7 @@ const bySyllable = clips.filter((c) => "syllable" in c).length;
 console.log(
   `${clips.length} recordings (${bySyllable} of them syllables) in ${packs.size} packs, ${added} new (${(total / 1e6).toFixed(1)} MB), ${Object.keys(index.clips).length} keys.`,
   `Left out: ${ambiguous.length} words with several readings, ${unknown.length} in neither list (${unknown.join(", ")}).`,
+  `${said.length} words said by the computer voice; ${toSay.length - said.length} have no recording at all, nor do ${unsure.length} that CC-CEDICT reads another way (${unsure.join(", ")}).`,
   `${toCheck.length} recordings wait for a person to hear them (${toCheck.filter((c) => c.hsk).length} HSK words): open ${LISTEN}.`,
 );
 for (const [i, words] of levels.entries()) {

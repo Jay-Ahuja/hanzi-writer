@@ -1,0 +1,9 @@
+lameenc==1.9.0
+mlx-audio==0.6.13
+mlx==0.33.0
+numpy==2.6.0
+praat-parselmouth==0.4.7
+pypinyin==0.56.0
+scikit-learn==1.10.0
+sherpa-onnx==2.0.4
+soundfile==0.14.0

@@ -16,6 +16,7 @@ const WORDS = new Map(
     ["老师", "lǎoshī"],
     ["学生", "xuésheng"],
     ["谢谢", "xièxie"],
+    ["中国", "zhōngguó"], // said by the computer voice
   ].map(([hanzi, pinyin]) => [index.clips[recordingKey(hanzi, pinyin)][2], hanzi]),
 );
 

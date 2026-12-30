@@ -5,7 +5,7 @@ Written by /interview. /build, /parallel-plan and the reviewer read it. If somet
 
 ## Summary
 
-The learner hears each word they study: once when a new word is introduced, and again on the result screen after writing it. A native speaker's **recording** is used where there is one, and the **device voice** for the rest. Audio was left out of version 1 (spec 01, non-goals and decision #16); it is the first gap to close against Skritter and Pleco.
+The learner hears each word they study: once when a new word is introduced, and again on the result screen after writing it. A **recording** is used where there is one: a native speaker's, or, for most HSK words nobody has recorded, one made with a computer voice and checked (#32). The **device voice** says the rest. Audio was left out of version 1 (spec 01, non-goals and decision #16); it is the first gap to close against Skritter and Pleco.
 
 ## Goals and success signal
 
@@ -18,7 +18,7 @@ The learner hears each word they study: once when a new word is introduced, and 
 
 - The word's audio on the result screen, playing by itself, with a speaker button to replay.
 - The word's audio once at the start of a new word's intro, with a speaker button through the whole intro.
-- Recordings from audio-cmn; the device voice for words without one.
+- Recordings from audio-cmn, and from a computer voice for HSK words it lacks (#32); the device voice for words without one.
 - A setting that turns autoplay off.
 - Recordings saved on the device when first needed; offline fallback to the device voice.
 
@@ -70,9 +70,10 @@ Unhappy paths are Flow 1's. The recording starts loading only when the word appe
 **Which clip a card gets**, first match wins:
 
 1. One character with one reading, or a longer word with one reading: the word's recording.
-2. One character with several readings (276 in the HSK lists, e.g. 长 cháng / zhǎng): the syllable recording that matches the card's pinyin and tone.
+2. One character with several readings (276 in the HSK lists, e.g. 长 cháng / zhǎng), or an HSK character with one reading and no recording of its own (#33): the syllable recording that matches the card's pinyin and tone.
 3. A longer word with several readings (62 recorded HSK words, e.g. 便宜), or a character whose syllable has no recording (的, 了, 句): its recording, only once a person has listened to it and noted its reading in a checked list (`scripts/data/checked-readings.json`, made with the page `npm run data:audio` writes to `.data-cache/listen.html`, #21).
-4. Otherwise: the device voice.
+4. An HSK word none of these gives a recording: the computer voice's, if one passed the checks for this reading (#32).
+5. Otherwise: the device voice.
 
 ## Rules and edge cases
 
@@ -108,14 +109,15 @@ Unhappy paths are Flow 1's. The recording starts loading only when the word appe
 ## Integrations and non-functional
 
 - [audio-cmn](https://github.com/hugolpz/audio-cmn) (CC BY-SA 4.0; speakers Yue Tan and Chen Wang) is used only when building the data. The app contacts no other server. It is credited on About and in `public/data/SOURCES.md`.
+- [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice) (Apache 2.0) makes the computer voice's recordings, also only when building the data, and is credited in the same places.
 - The device voice is the browser's Web Speech API. Only voices are chosen; no text goes to a service of ours. Some browsers' voices work online only.
-- Coverage: 81% of HSK 1–6 words (4,378 of 5,419) and 46% of levels 7–9 have a word recording. As built (milestone 2, with syllables and before any checked readings): 79% of HSK 1–6 (4,294) and 46% of levels 7–9 (2,587 of 5,615). About 30 MB for HSK words, up to about 45 MB with the extra dictionary words and syllables.
+- Coverage: 81% of HSK 1–6 words (4,378 of 5,419) and 46% of levels 7–9 have a word recording. As built (milestone 2, with syllables and before any checked readings): 79% of HSK 1–6 (4,294) and 46% of levels 7–9 (2,587 of 5,615). With the computer voice (#32): 10,921 of 11,034, 99%. About 30 MB for HSK words, up to about 45 MB with the extra dictionary words and syllables.
 - The clips are not precached. Packs are cached on first use and stay small enough to load while a word is being written (aim for under 100 KB each).
 - No cost.
 
 ## Deploy and operations
 
-- The packs are committed to the repository, as `public/data` is, so a deploy doesn't depend on another site. This adds up to about 45 MB to a 7 MB repository, permanently.
+- The packs are committed to the repository, as `public/data` is, so a deploy doesn't depend on another site. This adds about 54 MB (with the computer voice, #32) to a 7 MB repository, permanently.
 - A rebuilt pack needs a new URL or cache name, or devices keep the old one.
 - Merging deploys, with the user's approval.
 
@@ -136,6 +138,7 @@ Numbering continues from spec 01.
 - [x] AC43: Autoplay is exported and imported; a backup without it imports as On. [unit]
 - [x] AC44: About credits audio-cmn and its speakers, with its licence and links. [e2e]
 - [x] AC45: The speaker button doesn't shrink the writing grid or push it off a 375×667 screen. [e2e]
+- [x] AC51: 99% of HSK words have a recording. A person's always wins; the computer voice's play only for the reading they were checked for, by themselves on an iPhone or iPad too, and About credits the voice. [unit + e2e; how they sound: by the user]
 - [ ] AC50: On an iPhone or iPad, words play mixed with what other apps are playing (Spotify, a podcast). The device voice, which would stop it, is used only when the learner taps the speaker button of a word whose recording isn't ready; by itself such a word waits for its recording or stays silent, and Settings says so. [unit + e2e; the music itself: on a real iPhone, by the user]
 
 Checked by the user, not by a test: on the real iPad, a recording and the device voice both play without an extra tap, the device voice speaks Mandarin, and the clips in the checked list say the reading noted.
@@ -187,18 +190,18 @@ After milestone 1 is live, try it on the iPad before building milestone 2: wheth
 | 21 | The checked list's page | `npm run data:audio` writes it to `.data-cache/listen.html`, next to the audio-cmn files it plays: tick each reading heard ("Heard" alone: none fits), Download, save as `scripts/data/checked-readings.json`, rebuild. It starts empty: 132 recordings (116 HSK words) use the device voice until then | Claude (building milestone 2) |
 | 22 | No recording and no voice | The speaker button shows on every result screen; a tap with nothing to play says "No audio for this word on this device", replacing #17's message | Claude (building milestone 2, as #17 planned) |
 | 23 | Which Mandarin voice | Mainland (zh-CN, zh-Hans-CN, cmn-CN), then Taiwan (zh-TW…); a bare "zh" or zh-SG is not used. Within one, a voice on the device (works offline), then the device's default, then the first listed. Waits up to 1 s for the browser to list its voices | Claude (building milestone 2) |
-| 24 | Offline | The index of recordings is precached (it changes with the packs); packs are kept once fetched, with no limit (about 40 MB if every one were heard) | Claude (building milestone 2) |
+| 24 | Offline | The index of recordings is precached (it changes with the packs); packs are kept once fetched, with no limit (about 54 MB if every one were heard) | Claude (building milestone 2) |
 | 25 | A new word's recording isn't loaded before it appears | It gets the same 1.5 s as on the result screen, counted from the moment the word appears; after that the device voice says it, and the result screen then plays the recording, so the voice can change within one word. Loading the next word's recording ahead would avoid it and was not built (see Open questions) | Claude (building milestone 3) |
 | 26 | When a changed setting applies | From the next session: a session reads its settings once, as it starts, and Settings can't be opened while writing | Claude (building milestone 3) |
 | 27 | A new word that appears a second time | Undo from a new word goes back to the result screen before it; grading that again brings the new word back from its Watch step, and it is said again, as any word that appears | Claude (building milestone 3) |
 | 28 | Where the intro's speaker button goes | On the pinyin's line, to its right, with the pinyin kept centred as on the result screen. It takes no height (it overlaps the line's spacing). A long pinyin moves left of centre rather than wrap, so the button costs it 54 px of the 335 a 375 px phone gives it: the seven-character 中华人民共和国 (29 letters and spaces) still fits on one line there, and the longest HSK pinyin has 19 letters. A longer one, or the same on a 320 px phone, wraps a line earlier than it would without the button, which stays beside it | Claude (building milestone 3) |
 | 29 | The setting's wording | A group "Audio" with **On** ("Say words automatically: a new word as it appears, and every word once you've written it") and **Off** ("Say a word only when you tap its speaker button"); saving says "Say words automatically: Off." | Claude (building milestone 3) |
 | 30 | A word being said by a tap when autoplay is off | Finishing the word doesn't stop it: it plays on over the result screen, since it is the same word. "No audio for this word on this device" also stays until the word is graded | Claude (building milestone 3) |
-| 31 | Music from other apps | Asked for on 2026-12-29: Spotify must keep playing. On iPhone and iPad this changes #5, #25 and AC38: autoplay never uses the device voice, since there it stops other apps' sound. So 1,125 of the 5,419 HSK 1–6 words (21%), and any word whose recording can't be fetched, are said only on a tap, which may stop the music. A recording that takes longer than 1.5 s to load plays when it arrives. Finishing a word leaves alone what a tap is saying (as #30). When the device won't play a loaded recording (after a call), the first tap says "No audio for this word on this device" and only the next one uses the device voice. Other devices are unchanged (AC50) | user (music keeps playing); Claude (how) |
+| 31 | Music from other apps | Asked for on 2026-12-29: Spotify must keep playing. On iPhone and iPad this changes #5, #25 and AC38: autoplay never uses the device voice, since there it stops other apps' sound. So 1,125 of the 5,419 HSK 1–6 words (21%), and any word whose recording can't be fetched, are said only on a tap, which may stop the music. A recording that takes longer than 1.5 s to load plays when it arrives. Finishing a word leaves alone what a tap is saying (as #30). When the device won't play a loaded recording (after a call), the first tap says "No audio for this word on this device" and only the next one uses the device voice. Other devices are unchanged (AC50). Since #32 nearly every HSK word has a recording | user (music keeps playing); Claude (how) |
+| 32 | HSK words nobody has recorded | A computer voice says them when the data is built (Qwen3-TTS 0.6B, speaker Vivian, Apache 2.0): 3,941 words, so 10,921 of 11,034 HSK words have a recording. The app plays them like any recording, with no mark that a computer says them. Nobody can hear thousands of clips, so each is the best of several takes that passed two checks: two speech recognisers hear the word's syllables, and the pitch of each syllable fits its tone, judged by a model learned from audio-cmn's recordings (told a wrong tone for a finished clip, it accepts it for 0.1% of first syllables, 7% of last ones and 12% of middle ones; its weak spot is a final third tone, which could be said as a second). 79 words never passed (句, 教学 and the particles 的, 了, 吗 among them), 15 have characters usually read another way, which the checks can't tell apart (所长), and 14 have a reading in the HSK list that CC-CEDICT contradicts (肚子 dǔzi: the check would have picked the take that says the mistake): all keep the device voice, as does any word added to `scripts/data/computer-rejected.json` after a person hears a bad clip. Kokoro and MeloTTS were tried first and dropped: Kokoro's third tones were nearly always wrong, though the recognisers heard its words right | user (make them, 2026-12-29); Claude (which voice, the checks) |
+| 33 | An HSK character with one reading and no recording of its own | It gets its syllable's recording (村 cūn, 虎 hǔ; 95 characters), as proposed in milestone 2: a person's voice before a computer's | Claude (with #32) |
 
 ## Open questions
 
-- From #31, for the user: record the words that have no recording with an openly licensed computer voice when the data is built? Then every HSK word would play by itself on an iPhone, mixed with the music. It adds roughly 1,100 clips for HSK 1–6 and 3,000 for levels 7–9.
 - From milestone 3 (#25), for the user: on a slow connection a new word is first said in the device voice and then by its recording on the result screen. Load the next word's recording while the current word is being graded, so a new word nearly always starts with its recording?
 - From milestone 3 (#30), for the user: with autoplay off, "No audio for this word on this device" stays from a tap in the intro until the word is graded; with autoplay on, finishing the word clears it. Clear it on the result screen either way?
-- Proposed by Claude while building milestone 2, not built: 96 single-character HSK words have one reading and no recording of their own, but audio-cmn has their syllable (村 cūn, 虎 hǔ, 兔 tù…). Rule 2 gives syllables only to characters with several readings, so these get the device voice. Give them their syllable too?

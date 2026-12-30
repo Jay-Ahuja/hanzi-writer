@@ -81,7 +81,7 @@ export default defineConfig({
           },
           {
             // Packs are named after their content, so a kept one is never out of date. No limit: all
-            // of them are about 40 MB, and a pack dropped from the cache would leave its words silent
+            // of them are about 54 MB, and a pack dropped from the cache would leave its words silent
             // offline.
             urlPattern: ({ url }) => url.pathname.startsWith("/data/audio/") && url.pathname.endsWith(".bin"),
             handler: "CacheFirst",
