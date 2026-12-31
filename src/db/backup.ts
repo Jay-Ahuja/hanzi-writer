@@ -1,5 +1,5 @@
 import { BACKUP_FORMAT, type Backup } from "../domain/backup.ts";
-import { correctCards } from "./corrections.ts";
+import { updateHskDecks } from "./hskUpdates.ts";
 import type { HanziDb } from "./db.ts";
 import { getSettings } from "./settings.ts";
 
@@ -24,7 +24,7 @@ export async function readBackup(db: HanziDb, now: Date): Promise<Backup> {
 /**
  * Replace all data with a backup (from `parseBackup`), in one transaction over every table:
  * either everything is replaced or, if any write fails, nothing changes (spec Flow 5). Cards from an
- * older backup get the corrected readings (`correctCards`).
+ * older backup get the corrected readings and missing words (`updateHskDecks`).
  */
 export async function replaceAll(db: HanziDb, backup: Backup): Promise<void> {
   await db.transaction("rw", db.tables, async () => {
@@ -35,6 +35,6 @@ export async function replaceAll(db: HanziDb, backup: Backup): Promise<void> {
     await db.reviewLogs.bulkAdd(backup.reviewLogs);
     await db.charStats.bulkAdd(backup.charStats);
     await db.settings.put({ ...backup.settings, id: "settings" });
-    await correctCards(db);
+    await updateHskDecks(db);
   });
 }

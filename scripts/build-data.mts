@@ -18,7 +18,7 @@ import {
   type DictEntry,
   type LevelReport,
 } from "./lib/hskData.ts";
-import { OVERRIDES, overridesFor } from "./lib/hskOverrides.ts";
+import { OVERRIDES, overridesFor, withAddedWords } from "./lib/hskOverrides.ts";
 
 const CACHE = ".data-cache";
 const OUT = "public/data";
@@ -88,7 +88,8 @@ for (const { n, list } of LEVELS) {
     .split("\n")
     .filter((l) => l.trim())
     .map((l) => l.split("\t"));
-  const { words, report } = buildLevel(rows, dictionary, hasStrokes, overridesFor(n), notes);
+  const { words: listed, report } = buildLevel(rows, dictionary, hasStrokes, overridesFor(n), notes);
+  const words = withAddedWords(n, listed);
   for (const k of report.overridden) applied.add(k);
   for (const k of Object.keys(overridesFor(n)))
     if (!(k in OVERRIDES) && !report.overridden.includes(k)) missed.push(`${n}: ${k}`);

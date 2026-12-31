@@ -13,17 +13,18 @@ export interface Correction {
   /** With `t` when the wrong reading is written with other characters in traditional (臟, organ; 髒, dirty). */
   was: Reading & { t?: string };
   now: Reading;
+  /** `was` is a word of its own, not a mistake for `now`: see `SECOND_READINGS`. */
+  secondReading?: true;
 }
 
 type Reading = Pick<HskWord, "p"> & Partial<Pick<HskWord, "e" | "n">>;
 
 /**
- * The words whose reading in the source HSK list isn't the one the HSK website gives (every word compared
- * on 2026-12-29, spec 01 #92), without those where both are right (血 xuè or xiě, 小心 xiǎoxin or xiǎoxīn).
- * `npm run data:build` puts `now` in the shipped lists; `correctCards` puts it on cards made before. Never remove a row or change its
- * `was`: a device or a backup may still have the old card.
+ * The words and levels whose reading in the source HSK list isn't the one the HSK website gives (every word
+ * compared on 2026-12-29, spec 01 #92), without those where both are right (血 xuè or xiě, 小心 xiǎoxin or
+ * xiǎoxīn).
  */
-export const CORRECTIONS: readonly Correction[] = [
+const WRONG_READINGS: readonly Correction[] = [
   {
     level: 1,
     s: "教",
@@ -476,4 +477,277 @@ export const CORRECTIONS: readonly Correction[] = [
   { level: 6, s: "图书", t: "圖書", was: { p: "túshu" }, now: { p: "túshū" } },
   { level: 7, s: "出主意", was: { p: "chū zhǔyì" }, now: { p: "chū zhǔyi" } },
   { level: 7, s: "惊醒", t: "驚醒", was: { p: "jīngxing" }, now: { p: "jīngxǐng" } },
+];
+
+/**
+ * Characters the lists teach at two levels, once for each reading (行 xíng, to walk, in HSK 1; háng, a row,
+ * in HSK 3), where the source list gives one of the readings both times (spec 01 #93).
+ */
+const SECOND_READINGS: readonly Correction[] = [
+  {
+    level: 2,
+    s: "过",
+    t: "過",
+    was: { p: "guò", e: "to cross; to go over; to pass (time)", n: "(go across or spend time)" },
+    now: { p: "guo", e: "(after a verb) to have done before", n: "(particle, past experience)" },
+  },
+  {
+    level: 3,
+    s: "为",
+    t: "為",
+    was: { p: "wèi", e: "because of; for; to", n: "(for the sake of)" },
+    now: { p: "wéi", e: "to act as; to become; to be", n: "(written, formal)" },
+  },
+  {
+    level: 3,
+    s: "了",
+    was: {
+      p: "le",
+      e: "(completed action marker); (modal particle indicating change of state, situation now); (modal particle intensifying preceding clause)",
+      n: "(particle, after verbs)",
+    },
+    now: {
+      p: "liǎo",
+      e: "to finish; to settle; (after a verb) can or can't",
+      n: "(ending things, possibility)",
+    },
+  },
+  {
+    level: 3,
+    s: "只",
+    t: "隻",
+    was: { p: "zhǐ", t: "只", e: "only; merely; just", n: "(single character adverb)" },
+    now: { p: "zhī", e: "classifier for animals; one of a pair", n: "(cats, birds, hands)" },
+  },
+  {
+    level: 3,
+    s: "行",
+    was: { p: "xíng", e: "to walk; to go; to travel", n: "(okay, single char)" },
+    now: { p: "háng", e: "row; line; profession", n: "(rows of text, trades)" },
+  },
+  {
+    level: 3,
+    s: "重",
+    was: { p: "zhòng", e: "heavy; serious; to attach importance to", n: "(heavy, single char)" },
+    now: { p: "chóng", e: "again; to repeat; layer", n: "(doing it over)" },
+  },
+  {
+    level: 4,
+    s: "好",
+    was: { p: "hǎo", e: "good; appropriate; proper", n: "(basic positive adjective)" },
+    now: { p: "hào", e: "to be fond of; to be prone to", n: "(a habit or hobby)" },
+  },
+  {
+    level: 4,
+    s: "得",
+    was: {
+      p: "de",
+      e: "structural particle: used after a verb (or adjective as main verb), linking it to following phrase indicating effect, degree, possibility etc",
+      n: "(particle, complement marker)",
+    },
+    now: { p: "děi", e: "must; to have to; to need to", n: "(spoken, obligation)" },
+  },
+  {
+    level: 4,
+    s: "打",
+    was: { p: "dǎ", e: "to beat; to strike; to hit", n: "(hit, single char)" },
+    now: { p: "dá", e: "dozen", n: "(twelve eggs, pencils)" },
+  },
+  {
+    level: 4,
+    s: "着",
+    t: "著",
+    was: {
+      p: "zhe",
+      e: "aspect particle indicating action in progress or ongoing state",
+      n: "(particle, after verbs)",
+    },
+    now: { p: "zháo", e: "to touch; to catch (a cold, fire); to fall asleep", n: "(reaching a result)" },
+  },
+  {
+    level: 4,
+    s: "种",
+    t: "種",
+    was: { p: "zhǒng", e: "seed; species; kind", n: "(single char, sort)" },
+    now: { p: "zhòng", e: "to plant; to grow; to cultivate", n: "(trees, vegetables)" },
+  },
+  {
+    level: 4,
+    s: "空",
+    was: { p: "kōng", e: "empty; air; sky", n: "(empty, vacant)" },
+    now: { p: "kòng", e: "vacant; to leave blank; free time", n: "(no one using it)" },
+  },
+  {
+    level: 4,
+    s: "系",
+    t: "繫",
+    was: { p: "xì", t: "系", e: "to connect; to relate to; to tie up", n: "(tie, also department)" },
+    now: { p: "jì", e: "to tie; to fasten; to button up", n: "(shoelaces, seat belt)" },
+  },
+  {
+    level: 4,
+    s: "啊",
+    was: {
+      p: "a",
+      e: "modal particle ending sentence, showing affirmation, approval, or consent",
+      n: "(particle, exclamation)",
+    },
+    now: { p: "ā", e: "ah!; oh!", n: "(surprise, starts a sentence)" },
+  },
+  {
+    level: 4,
+    s: "哪",
+    was: { p: "nǎ", e: "how; which", n: "(which one)" },
+    now: { p: "na", e: "sentence-final particle for emphasis", n: "(only after a sound ending in n)" },
+  },
+  {
+    level: 4,
+    s: "地方",
+    was: { p: "dìfang", e: "area; place; space", n: "(place, local)" },
+    now: { p: "dìfāng", e: "local; regional", n: "(not the central government)" },
+  },
+  {
+    level: 5,
+    s: "应",
+    t: "應",
+    was: { p: "yīng", e: "to agree (to do sth); should; ought to", n: "(respond or agree, single)" },
+    now: { p: "yìng", e: "to answer; to respond; to comply with", n: "(a call, a request)" },
+  },
+  {
+    level: 5,
+    s: "待",
+    was: { p: "dài", e: "to wait; to treat; to deal with", n: "(wait, treat, stay)" },
+    now: { p: "dāi", e: "to stay; to remain", n: "(at home, for a few days)" },
+  },
+  {
+    level: 5,
+    s: "散",
+    was: {
+      p: "sàn",
+      e: "to scatter; to break up (a meeting etc); to disperse",
+      n: "(disperse, meeting ends)",
+    },
+    now: { p: "sǎn", e: "loose; scattered; to fall apart", n: "(not tied or packed together)" },
+  },
+  {
+    level: 5,
+    s: "落",
+    was: {
+      p: "luò",
+      e: "to fall or drop; (of the sun) to set; (of a tide) to go out",
+      n: "(fall, drop down)",
+    },
+    now: {
+      p: "là",
+      e: "to leave out; to leave behind; to lag behind",
+      n: "(forgetting something somewhere)",
+    },
+  },
+  {
+    level: 6,
+    s: "冲",
+    t: "衝",
+    was: {
+      p: "chōng",
+      t: "沖",
+      e: "(of water) to dash against; to mix with water; to infuse",
+      n: "(rinse, rush forward)",
+    },
+    now: { p: "chòng", e: "towards; powerful; pungent", n: "(facing someone, a strong smell)" },
+  },
+  {
+    level: 6,
+    s: "尽",
+    t: "盡",
+    was: {
+      p: "jǐn",
+      t: "儘",
+      e: "to the greatest extent; (when used before a noun of location) furthest or extreme; to be within the limits of",
+      n: "(single character, utmost)",
+    },
+    now: { p: "jìn", e: "to use up; to do one's utmost; entirely", n: "(nothing left, all one's effort)" },
+  },
+  {
+    level: 6,
+    s: "当",
+    t: "當",
+    was: { p: "dāng", e: "(onom.) dong; ding dong (bell); to be", n: "(serve as, act as)" },
+    now: { p: "dàng", e: "to treat as; to take for; to pawn", n: "(mistaking one thing for another)" },
+  },
+  {
+    level: 6,
+    s: "涨",
+    t: "漲",
+    was: { p: "zhǎng", e: "to rise (of prices, rivers)", n: "(price or water rises, single)" },
+    now: { p: "zhàng", e: "to swell; to distend", n: "(soaked beans, a red face)" },
+  },
+  {
+    level: 6,
+    s: "看",
+    was: { p: "kàn", e: "to see; to look at; to read", n: "(the basic action, watch)" },
+    now: { p: "kān", e: "to look after; to guard; to watch over", n: "(a child, a shop)" },
+  },
+  {
+    level: 6,
+    s: "转",
+    t: "轉",
+    was: { p: "zhuǎn", e: "to turn; to change direction; to transfer", n: "(turn, switch, forward)" },
+    now: { p: "zhuàn", e: "to revolve; to spin; to stroll around", n: "(wheels, a walk round the shops)" },
+  },
+  {
+    level: 6,
+    s: "转动",
+    t: "轉動",
+    was: { p: "zhuǎn dòng", e: "to turn sth around; to swivel", n: "(rotate, spin)" },
+    now: { p: "zhuàndòng", e: "to rotate; to revolve; to spin", n: "(by itself, a wheel)" },
+  },
+  {
+    level: 7,
+    s: "传",
+    t: "傳",
+    was: { p: "chuán", e: "to pass on; to spread; to transmit", n: "(pass on, spread)" },
+    now: { p: "zhuàn", e: "biography; commentary (on a classic)", n: "(someone's life story)" },
+  },
+  {
+    level: 7,
+    s: "卡",
+    was: { p: "kǎ", e: "to stop; to block; (computing) (coll.) slow", n: "(card, stuck, lagging)" },
+    now: { p: "qiǎ", e: "to get stuck; to wedge; clip", n: "(a bone in the throat)" },
+  },
+  {
+    level: 7,
+    s: "圈",
+    was: { p: "quān", e: "circle; ring; loop", n: "(ring, circle, single)" },
+    now: { p: "juàn", e: "pen; sty; fold (for livestock)", n: "(pigs, sheep)" },
+  },
+  {
+    level: 7,
+    s: "横",
+    t: "橫",
+    was: { p: "héng", e: "horizontal; across; crosswise", n: "(sideways stroke)" },
+    now: { p: "hèng", e: "harsh and unreasonable; unexpected", n: "(rude manner, sudden luck)" },
+  },
+  {
+    level: 7,
+    s: "炸",
+    was: { p: "zhà", e: "to burst; to explode; to blow up", n: "(explode, deep fry)" },
+    now: { p: "zhá", e: "to deep-fry", n: "(chicken, dough sticks)" },
+  },
+  {
+    level: 7,
+    s: "结",
+    t: "結",
+    was: { p: "jié", e: "knot; sturdy; bond", n: "(tie, knot, conclude)" },
+    now: { p: "jiē", e: "to bear (fruit); to produce (seeds)", n: "(plants and trees)" },
+  },
+];
+
+/**
+ * Every correction of the source HSK list. `npm run data:build` puts `now` in the shipped lists;
+ * `correctCards` puts it on cards made before. Never remove a row or change its `was`: a device or a
+ * backup may still have the old card.
+ */
+export const CORRECTIONS: readonly Correction[] = [
+  ...WRONG_READINGS,
+  ...SECOND_READINGS.map((c) => ({ ...c, secondReading: true as const })),
 ];

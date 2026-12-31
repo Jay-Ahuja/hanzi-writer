@@ -148,7 +148,7 @@ async function customDeck(db: HanziDb, deckId: string, action: string): Promise<
 }
 
 /** Add-or-link `words` into `deckId`. Call inside a transaction on decks, cards and deckCards. */
-async function putWords(
+export async function putWords(
   db: HanziDb,
   deckId: string,
   words: readonly WordToAdd[],

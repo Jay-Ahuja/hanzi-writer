@@ -2,8 +2,8 @@ import type { Page } from "@playwright/test";
 import { test, expect, addHskDeck, expectToday, openDeck } from "./fixtures.ts";
 import { passIntro, writeCharacter } from "./strokes.ts";
 
-// HSK 1 as built by `npm run data:build` (public/data/hsk-1.json): 497 words, first 爱 ài.
-const HSK1_WORDS = 497;
+// HSK 1 as built by `npm run data:build` (public/data/hsk-1.json): 500 words, first 爱 ài.
+const HSK1_WORDS = 500;
 const FIRST_ENGLISH = "to love; to be fond of; to like";
 const FIRST_NOTE = "(strongest everyday affection)"; // scripts/data/context-notes.json
 
@@ -181,7 +181,7 @@ test("turning a deck off leaves it out of Study, and turning it on brings it bac
   await expect(page.getByRole("button", { name: "Options for HSK 1 sample" })).toBeFocused();
 });
 
-test("a deck added before a reading was corrected shows the right one the next time the app opens", async ({
+test("a deck added before the lists were corrected has the right readings and the missing words the next time the app opens", async ({
   page,
   db,
 }) => {
@@ -207,10 +207,15 @@ test("a deck added before a reading was corrected shows the right one the next t
   await page.getByRole("button", { name: "Start writing" }).click();
   await expect(prompt(page).getByRole("heading", { name: "dirty; filthy" })).toBeVisible();
   await expect(prompt(page).getByText("zāng", { exact: true })).toBeVisible();
-  expect(await words()).toEqual([
-    ["大海", "dàhǎi", "sea; ocean"],
-    ["脏", "zāng", "dirty; filthy"],
-  ]);
+  expect(await words()).toEqual(
+    [
+      ["大海", "dàhǎi", "sea; ocean"],
+      ["脏", "zāng", "dirty; filthy"],
+      ["长", "cháng", "long; length"],
+      ["倒", "dǎo", "to fall over; to collapse; to go bankrupt"],
+      ["得", "dé", "to get; to obtain; to win"],
+    ].sort(),
+  );
 });
 
 test("a word list that fails to load shows an error, adds nothing, and a second try works", async ({
@@ -242,14 +247,14 @@ test("the shelf has every level with its word count in the chosen script; a firs
   await page.goto("/");
   const shelf = page.getByRole("list", { name: "HSK levels to add" }).getByRole("listitem");
   await expect(shelf).toHaveCount(7);
-  await expect(shelf.first()).toContainText("497 words");
-  await expect(shelf.last()).toContainText("5,615 words");
+  await expect(shelf.first()).toContainText("500 words");
+  await expect(shelf.last()).toContainText("5,625 words");
   await page.getByRole("button", { name: "Traditional" }).click();
-  await expect(shelf.first()).toContainText("495 words");
+  await expect(shelf.first()).toContainText("498 words");
   await page.getByRole("button", { name: "Add HSK 3" }).click();
   await expect(decks(page)).toContainText("HSK 3 · traditional");
   await expect(page.getByRole("button", { name: "Start writing" })).toBeFocused();
-  await expect(decks(page)).toContainText("0 of 963 learned");
+  await expect(decks(page)).toContainText("0 of 966 learned");
   // The script chosen on the first run stays chosen.
   await expect(page.getByRole("button", { name: "Traditional", exact: true })).toHaveAttribute(
     "aria-pressed",
