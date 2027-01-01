@@ -23,9 +23,11 @@ interface Props {
   proposed: Grade;
   saving: boolean;
   audio: Pick<WordAudio, "playing" | "play">;
+  /** Practice (AC56): one Continue button instead of the grades; it calls onGrade with the proposed one. */
+  practice?: boolean;
   onGrade(grade: Grade): void;
-  /** Save edited English and note; resolves null once saved, or why not. */
-  onEditText(text: CardText): Promise<string | null>;
+  /** Save edited English and note; resolves null once saved, or why not. Without it they can't be edited. */
+  onEditText?(text: CardText): Promise<string | null>;
 }
 
 const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
@@ -51,7 +53,16 @@ function useViewport() {
  * word (Good proposed) also continues as Good when tapped anywhere outside a button (spec decision #26, #44), except
  * while its English and note are being edited (AC25).
  */
-export function ResultScreen({ card, characters, proposed, saving, audio, onGrade, onEditText }: Props) {
+export function ResultScreen({
+  card,
+  characters,
+  proposed,
+  saving,
+  audio,
+  practice = false,
+  onGrade,
+  onEditText,
+}: Props) {
   const chars = charactersOf(card.hanzi);
   const split = syllables(card.pinyin, chars.length);
   const clean = proposed === "good";
@@ -106,16 +117,18 @@ export function ResultScreen({ card, characters, proposed, saving, audio, onGrad
           ))}
         </h1>
         <div className="result-say">
-          <button
-            type="button"
-            ref={editButton}
-            className="icon-button"
-            aria-label="Edit English and note"
-            aria-expanded={editing}
-            onClick={() => setEditing(true)}
-          >
-            <Icon name="edit" />
-          </button>
+          {onEditText && (
+            <button
+              type="button"
+              ref={editButton}
+              className="icon-button"
+              aria-label="Edit English and note"
+              aria-expanded={editing}
+              onClick={() => setEditing(true)}
+            >
+              <Icon name="edit" />
+            </button>
+          )}
           <p className="result-pinyin" data-testid="result-pinyin">
             {split
               ? split.map((s, i) => (
@@ -132,7 +145,7 @@ export function ResultScreen({ card, characters, proposed, saving, audio, onGrad
           {card.contextNote && <span className="prompt-note"> {card.contextNote}</span>}
         </p>
       </div>
-      {editing && (
+      {editing && onEditText && (
         <CardTextForm
           hanzi={card.hanzi}
           initial={card}
@@ -144,7 +157,7 @@ export function ResultScreen({ card, characters, proposed, saving, audio, onGrad
       {details.kind === "error" && (
         <div className="study-row">
           <p role="alert" className="notice notice-error">
-            Couldn't load character details. You can still grade the word.
+            Couldn't load character details. You can still {practice ? "go on" : "grade the word"}.
           </p>
           <button type="button" onClick={details.retry}>
             Try again
@@ -205,34 +218,45 @@ export function ResultScreen({ card, characters, proposed, saving, audio, onGrad
         {clean ? (
           <p style={{ visibility: tappable && !editing ? "visible" : "hidden" }}>Tap anywhere to continue</p>
         ) : (
-          <p>{whyProposed(characters)}</p>
+          <p>{practice ? "Practising doesn't change when this word comes back." : whyProposed(characters)}</p>
         )}
-        <div className="grades" role="group" aria-label="Grade">
-          {GRADES.map((g) => {
-            const back = comesBack(card.fsrs, shownAt, g);
-            return (
-              <button
-                key={g}
-                aria-describedby={`${id}-${g}`}
-                type="button"
-                ref={g === proposed ? proposedButton : undefined}
-                className={g === proposed ? `grade grade-proposed graded-${g}` : "grade"}
-                // aria-disabled, not disabled: the clicked button keeps focus through a failed save.
-                aria-disabled={saving || editing}
-                onClick={() => grade(g)}
-              >
-                <span>{GRADE_LABEL[g]}</span>
-                {g === proposed && <span className="visually-hidden"> proposed</span>}
-                <span className="grade-back" aria-hidden="true">
-                  {back}
-                </span>
-                <span id={`${id}-${g}`} hidden>
-                  comes back {back === "today" ? back : `in ${back}`}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        {practice ? (
+          <button
+            type="button"
+            className="primary wide"
+            ref={proposedButton}
+            onClick={() => onGrade(proposed)}
+          >
+            Continue
+          </button>
+        ) : (
+          <div className="grades" role="group" aria-label="Grade">
+            {GRADES.map((g) => {
+              const back = comesBack(card.fsrs, shownAt, g);
+              return (
+                <button
+                  key={g}
+                  aria-describedby={`${id}-${g}`}
+                  type="button"
+                  ref={g === proposed ? proposedButton : undefined}
+                  className={g === proposed ? `grade grade-proposed graded-${g}` : "grade"}
+                  // aria-disabled, not disabled: the clicked button keeps focus through a failed save.
+                  aria-disabled={saving || editing}
+                  onClick={() => grade(g)}
+                >
+                  <span>{GRADE_LABEL[g]}</span>
+                  {g === proposed && <span className="visually-hidden"> proposed</span>}
+                  <span className="grade-back" aria-hidden="true">
+                    {back}
+                  </span>
+                  <span id={`${id}-${g}`} hidden>
+                    comes back {back === "today" ? back : `in ${back}`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </section>
   );

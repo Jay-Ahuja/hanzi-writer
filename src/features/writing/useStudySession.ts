@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HanziDb, ReviewLog, Settings } from "../../db/db.ts";
-import { loadDueQueue } from "../../db/queue.ts";
+import { loadDueQueue, nextNewWords } from "../../db/queue.ts";
 import { updateCardText } from "../../db/cards.ts";
 import { getSettings } from "../../db/settings.ts";
 import { DEFAULT_SETTINGS } from "../../domain/settings.ts";
@@ -38,7 +38,8 @@ export type SessionState =
   | { kind: "loading" }
   | (OnScreen & { kind: "writing" })
   | ResultState
-  | { kind: "done"; summary: Summary }
+  /** `more`: the ids of the next set of new words, to learn on asking (AC55); none when no new word is left. */
+  | { kind: "done"; summary: Summary; more: string[] }
   | { kind: "error"; message: string };
 
 export interface Notice {
@@ -59,9 +60,10 @@ function message(e: unknown): string {
 /**
  * One study session, of every active deck or only `deckId`: due cards one at a time (learning
  * cards due soon come back in it). Each written word goes to its result screen and is saved with
- * the grade the learner confirms.
+ * the grade the learner confirms. `startWithMore`: begin with the next set of new words, though the
+ * day's are done (AC55).
  */
-export function useStudySession(db: HanziDb, deckId?: string) {
+export function useStudySession(db: HanziDb, deckId: string | undefined, startWithMore: boolean) {
   const [state, setState] = useState<SessionState>({ kind: "loading" });
   const [notice, setNotice] = useState<Notice | null>(null);
   const [lastReview, setLastReview] = useState<LastReview | null>(null);
@@ -71,6 +73,9 @@ export function useStudySession(db: HanziDb, deckId?: string) {
   // Reviews saved and words skipped so far (src/domain/session.ts). A ref, not state: it is read
   // by loadNext right after it changes, and nothing renders it directly.
   const progress = useRef(emptyProgress());
+  // New words asked for beyond the day's (AC55). Set by learnMore and at the start, never cleared: a
+  // learned one is no longer new, so the queue drops it. Set twice (a double tap), it is the same set.
+  const extra = useRef<ReadonlySet<string>>(new Set());
   // Set while a grade is being saved or a review undone; a second tap meanwhile does nothing.
   // Cleared when that one call finishes, success or failure.
   const busy = useRef(false);
@@ -92,15 +97,21 @@ export function useStudySession(db: HanziDb, deckId?: string) {
     let next: SessionState;
     try {
       const p = progress.current;
-      const queue = await loadDueQueue(db, new Date(), {
+      const now = new Date();
+      const queue = await loadDueQueue(db, now, {
         skip: p.skipped,
         learnAheadMs: LEARN_AHEAD_MS,
         deckId,
+        extra: extra.current,
       });
       const first = queue.at(0);
       next = first
         ? { kind: "writing", current: first, ...place(p, queue.length) }
-        : { kind: "done", summary: summary(p) };
+        : {
+            kind: "done",
+            summary: summary(p),
+            more: await nextNewWords(db, now, { deckId, skip: p.skipped }),
+          };
     } catch (e) {
       next = { kind: "error", message: message(e) };
     }
@@ -113,9 +124,21 @@ export function useStudySession(db: HanziDb, deckId?: string) {
     // after them fails on the same database and shows the error.
     void getSettings(db)
       .then(setSettings)
+      .then(async () => {
+        if (startWithMore) extra.current = new Set(await nextNewWords(db, new Date(), { deckId }));
+      })
       .catch(() => {})
       .then(loadNext);
-  }, [db, loadNext]);
+  }, [db, deckId, startWithMore, loadNext]);
+
+  /** Go on with these new words, though the day's are done: the `more` of the session's end (AC55). */
+  const learnMore = useCallback(
+    async (ids: readonly string[]) => {
+      extra.current = new Set(ids);
+      await loadNext();
+    },
+    [loadNext],
+  );
 
   /** The learner finished every character of the word: show its result screen. */
   const finishWord = useCallback(
@@ -227,5 +250,6 @@ export function useStudySession(db: HanziDb, deckId?: string) {
     undo,
     skipWord,
     editCardText,
+    learnMore,
   };
 }

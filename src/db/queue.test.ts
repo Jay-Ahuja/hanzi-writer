@@ -5,7 +5,7 @@ import { studyDay } from "../domain/studyDay.ts";
 import { createDb, newId, type HanziDb } from "./db.ts";
 import { addWords, deckWords } from "./decks.ts";
 import { activateHskDeck } from "./hsk.ts";
-import { homeSummary, loadDueQueue } from "./queue.ts";
+import { homeSummary, loadDueQueue, nextNewWords } from "./queue.ts";
 import { saveReview } from "./reviews.ts";
 import { SAMPLE_DECK_NAME, SAMPLE_WORDS, seed } from "./seed.ts";
 
@@ -162,6 +162,7 @@ describe("homeSummary", () => {
       decks: [],
       due: 0,
       new: 0,
+      more: 0,
       nextNew: null,
       nextDue: null,
     });
@@ -263,5 +264,54 @@ describe("homeSummary: counts per deck", () => {
     const s = await homeSummary(db, LATER);
     expect([s.due, s.new]).toEqual([0, 0]);
     expect(s.nextDue).toEqual(next);
+  });
+});
+
+describe("more new words than the day's (AC55)", () => {
+  it("gives the next set once the limit is used up, and the queue then holds exactly those", async () => {
+    await seeded();
+    await setNewPerDay(1);
+    await saveReview(db, (await cardFor("老师")).id, CLEAN, LATER, "easy");
+    expect(await loadDueQueue(db, LATER)).toEqual([]);
+    const ids = await nextNewWords(db, LATER);
+    const q = await loadDueQueue(db, LATER, { extra: new Set(ids) });
+    expect(hanzi(q)).toEqual(SAMPLE_WORDS.slice(1).map((w) => w.hanzi));
+    expect(q.every((e) => e.isNew)).toBe(true);
+  });
+
+  it("leaves tomorrow's new words as they are", async () => {
+    await seeded();
+    await setNewPerDay(1);
+    for (const w of ["老师", "学生"]) await saveReview(db, (await cardFor(w)).id, CLEAN, LATER, "easy");
+    const tomorrow = new Date(LATER.getTime() + 24 * 3600_000);
+    expect(hanzi((await loadDueQueue(db, tomorrow)).filter((e) => e.isNew))).toEqual(["你好"]);
+  });
+
+  it("leaves out skipped words and other decks' words", async () => {
+    await seeded();
+    const sample = (await db.decks.toArray())[0];
+    await db.decks.add({ ...sample, id: "0-other", name: "Other" });
+    await db.deckCards.add({ deckId: "0-other", cardId: (await cardFor("中国")).id });
+    const skip = new Set([(await cardFor("老师")).id]);
+    expect(await nextNewWords(db, LATER, { skip })).toHaveLength(SAMPLE_WORDS.length - 1);
+    expect(await nextNewWords(db, LATER, { deckId: "0-other" })).toEqual([(await cardFor("中国")).id]);
+  });
+
+  it("home counts the next set, per deck and in all; none for a deck turned off or with no new words", async () => {
+    await seeded();
+    await setNewPerDay(1);
+    await saveReview(db, (await cardFor("老师")).id, CLEAN, LATER, "easy");
+    const sample = (await db.decks.toArray())[0];
+    await db.decks.add({ ...sample, id: "zz-off", name: "Off", active: false });
+    await db.deckCards.add({ deckId: "zz-off", cardId: (await cardFor("中国")).id });
+    await db.decks.add({ ...sample, id: "zz-learned", name: "Learned" });
+    await db.deckCards.add({ deckId: "zz-learned", cardId: (await cardFor("老师")).id });
+    const s = await homeSummary(db, LATER);
+    expect([s.new, s.more]).toEqual([0, 4]);
+    expect(Object.fromEntries(s.decks.map((d) => [d.name, d.more]))).toEqual({
+      [SAMPLE_DECK_NAME]: 4,
+      Off: 0,
+      Learned: 0,
+    });
   });
 });

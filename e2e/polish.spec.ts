@@ -376,6 +376,45 @@ for (const scheme of ["light", "dark"] as const) {
         await shoot(page, "practice-done", { tab: true });
       });
 
+      test("learning more: a session's end with every button, word practice, home done for today", async ({
+        page,
+        db,
+      }) => {
+        test.setTimeout(60_000);
+        await db.seed({ writingMode: "strokes", newPerDay: 1 });
+        await page.goto("/");
+        await openHome(page, "Start writing");
+        for (const char of "老师") {
+          await expect(grid(page)).toHaveAttribute("data-char", char);
+          await openHome(page, "Tap to skip");
+          await expect(grid(page)).toHaveAttribute("data-step", "trace");
+          await writeCharacter(page, grid(page), char);
+          await expect(grid(page)).toHaveAttribute("data-step", "write");
+          await writeCharacter(page, grid(page), char);
+        }
+        await page.getByRole("button", { name: /^Easy/ }).click();
+        await expect(page.getByRole("button", { name: "Learn 4 more words" })).toBeVisible();
+        await expect(page.locator(".wall svg.glyph")).toHaveCount(2);
+        await shoot(page, "session-done-more", { tab: true });
+
+        await openHome(page, "Practise this word");
+        await expect(grid(page)).toHaveAttribute("data-ready", "true");
+        await expect(grid(page)).toBeInViewport({ ratio: 1 });
+        await shoot(page, "word-practice", { tab: true });
+        for (const char of "老师") await writeCharacter(page, grid(page), char);
+        await expect(page.getByText("old, aged; experienced")).toBeVisible();
+        await expect(page.getByRole("button", { name: "Continue" })).toBeInViewport({ ratio: 1 });
+        await shoot(page, "word-practice-result", { tab: true });
+        await openHome(page, "Continue");
+        await expect(page.getByRole("heading", { name: "Practice done" })).toBeVisible();
+        await shoot(page, "word-practice-done", { tab: true });
+        await openHome(page, "Home");
+        await expect(page.getByRole("button", { name: "Practise recent words" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Learn 4 more words" })).toBeVisible();
+        await openDeck(page, "HSK 1 sample");
+        await shoot(page, "home-done-more", { tab: true });
+      });
+
       test("about", async ({ page }) => {
         await openHome(page, "Settings");
         await openHome(page, "About");

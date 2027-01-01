@@ -32,11 +32,12 @@ One meaning per term. Code, UI copy, tests and docs all use these words. The gri
 | Learning step   | A short FSRS interval (minutes) for a new or lapsed card; such cards come back in the same session                                               | —                                    |
 | Review          | One graded attempt at a card, stored as a ReviewLog                                                                                              | "attempt"                            |
 | New word        | A card never introduced yet                                                                                                                      | —                                    |
+| More words      | The next set of up to 10 new words, asked for once the day's are done; "Learn more" on a cover                                                   | "extra", "bonus" in UI copy          |
 | Intro           | Watch → trace → write from memory, for a new word                                                                                                | "lesson"                             |
 | Session         | One run of studying until nothing is due or the learner leaves                                                                                   | —                                    |
 | Study day       | 04:00 to 04:00 local time; due counts and new-per-day use it                                                                                     | "day" alone in code                  |
 | Weak character  | A character with mistakes or hints in the last 30 days                                                                                           | —                                    |
-| Practice        | Writing weak characters one at a time, ungraded; saves nothing                                                                                   | "study", "review" (those are graded) |
+| Practice        | Writing weak characters, or learned words, again, ungraded; saves nothing                                                                        | "study", "review" (those are graded) |
 | Streak          | Study days in a row with at least one review                                                                                                     | —                                    |
 | Script          | Simplified or traditional                                                                                                                        | "variant"                            |
 | Strictness      | How closely writing must match the character to be accepted: strict, normal or lenient (a setting)                                               | "tolerance", "difficulty" in UI      |

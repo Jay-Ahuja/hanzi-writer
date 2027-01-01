@@ -12,11 +12,13 @@ import { StatsScreen } from "./features/stats/StatsScreen.tsx";
 import { WeakCharactersScreen } from "./features/weak/WeakCharactersScreen.tsx";
 import { StudyScreen } from "./features/writing/StudyScreen.tsx";
 import { unlockSound } from "./features/writing/webAudio.ts";
+import { WordPractice } from "./features/writing/WordPractice.tsx";
 
-/** Home, a study session of every active deck (no deckId) or of one deck, making and editing custom decks, weak characters, stats, settings, or about. */
+/** Home, a study session or practice of every active deck (no deckId) or of one deck, making and editing custom decks, weak characters, stats, settings, or about. */
 type Screen =
   | { kind: "home"; notice?: string; focus?: string }
-  | { kind: "study"; deckId?: string }
+  | { kind: "study"; deckId?: string; more?: boolean }
+  | { kind: "practice"; deckId?: string; cardIds?: string[] }
   | { kind: "new-deck" }
   | { kind: "deck"; deckId: string }
   | { kind: "weak" }
@@ -70,7 +72,24 @@ function ScreenView({
   const home = (notice?: string, focus?: string) => setScreen({ kind: "home", notice, focus });
   switch (screen.kind) {
     case "study":
-      return <StudyScreen db={db} deckId={screen.deckId} onExit={() => home()} />;
+      return (
+        <StudyScreen
+          db={db}
+          deckId={screen.deckId}
+          more={screen.more}
+          onExit={() => home()}
+          onPractise={(cardIds) => setScreen({ kind: "practice", deckId: screen.deckId, cardIds })}
+        />
+      );
+    case "practice":
+      return (
+        <WordPractice
+          db={db}
+          deckId={screen.deckId}
+          cardIds={screen.cardIds}
+          onExit={() => home(undefined, "heading")}
+        />
+      );
     case "new-deck":
       // Saved: the notice, focus on home's heading. Cancelled: back on New deck.
       return <NewDeckScreen db={db} onDone={(notice) => home(notice, notice ? "heading" : "new-deck")} />;
@@ -103,9 +122,13 @@ function ScreenView({
           db={db}
           notice={screen.notice}
           focus={screen.focus}
-          onStudy={(deckId) => {
+          onStudy={(options) => {
             unlockSound(); // in the tap itself: iOS allows sound only from there
-            setScreen({ kind: "study", deckId });
+            setScreen({ kind: "study", ...options });
+          }}
+          onPractise={(deckId) => {
+            unlockSound();
+            setScreen({ kind: "practice", deckId });
           }}
           onNewDeck={() => setScreen({ kind: "new-deck" })}
           onEditDeck={(deckId) => setScreen({ kind: "deck", deckId })}

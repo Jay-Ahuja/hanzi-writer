@@ -95,7 +95,7 @@ test("home shows the next new word as text when its strokes can't be loaded", as
   consoleErrors.length = 0; // the browser logs the deliberate 503
 });
 
-test("a deck's cover studies it, by keyboard too, and does nothing when nothing is due", async ({
+test("a deck's cover studies it, by keyboard too, and does nothing once it has no words", async ({
   page,
   db,
 }) => {
@@ -111,6 +111,10 @@ test("a deck's cover studies it, by keyboard too, and does nothing when nothing 
   await expect(grid(page)).toBeVisible();
   await writeWord(page, "1 / 1", "Good");
   await page.getByRole("button", { name: "Home" }).click();
+  // Done for today, with a learned word: the cover isn't a dead end (AC56, learn-more.spec.ts).
+  await expect(page.getByRole("button", { name: "Done today: HSK 1 sample Practise" })).toBeEnabled();
+  await db.deleteCard("老师");
+  await page.reload();
   await expect(row).toContainText("Done today");
   await expect(row).toHaveAttribute("aria-disabled", "true");
   await row.click({ force: true });

@@ -879,7 +879,7 @@ button.book {
   outline: 1px solid var(--mark);
 }
 
-.book[aria-disabled="true"] .cover-badge {
+.cover-badge-done {
   background: var(--navy);
   color: #ffffff;
 }

@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
 jobs:
-  check:
+  code:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,10 +15,30 @@ jobs:
       - run: npm ci
       - run: npm run check # format, lint, typecheck, unit tests: the same command as locally
       - run: npm run build
+  e2e: # in three parts side by side: in one job the suite reached its 15-minute limit (2027-01-01)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run e2e # builds its own e2e bundle
+      - run: npm run e2e -- --shard=${{ matrix.part }}/3 # builds its own e2e bundle
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.part }}
           path: test-results/
+  # The one check GitHub requires before a merge. always(): a skipped job would count as passed.
+  check:
+    runs-on: ubuntu-latest
+    needs: [code, e2e]
+    if: always()
+    steps:
+      - run: test "${{ needs.code.result }}" = success && test "${{ needs.e2e.result }}" = success

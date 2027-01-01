@@ -42,7 +42,13 @@ describe("place", () => {
 
 describe("summary", () => {
   it("is all zero for an empty session", () => {
-    expect(summary(emptyProgress())).toEqual({ words: 0, reviews: 0, again: 0, characters: [] });
+    expect(summary(emptyProgress())).toEqual({
+      words: 0,
+      reviews: 0,
+      again: 0,
+      characters: [],
+      cardIds: [],
+    });
   });
 
   it("counts a word once in words, every review, and reviews graded Again", () => {
@@ -56,6 +62,7 @@ describe("summary", () => {
       reviews: 1,
       again: 0,
       characters: ["学", "生"],
+      cardIds: ["a"],
     });
   });
 });
@@ -69,6 +76,19 @@ describe("summary's characters", () => {
   it("lose an undone word's, unless another word has them", () => {
     const p = run(saved("a", "good"), saved("b", "good"), undone("a"));
     expect(summary(p).characters).toEqual(["同", "学"]);
+  });
+});
+
+describe("summary's card ids", () => {
+  it("are each word's once, without an undone one", () => {
+    const p = run(
+      saved("a", "again"),
+      saved("b", "good"),
+      saved("a", "good"),
+      saved("c", "easy"),
+      undone("c"),
+    );
+    expect(summary(p).cardIds).toEqual(["a", "b"]);
   });
 });
 
