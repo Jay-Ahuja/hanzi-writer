@@ -52,8 +52,17 @@ export function StudyScreen({ db, deckId, more = false, onExit, onPractise }: Pr
     if (appearing) sayNewWord.current();
   }, [appearing]);
 
+  // "Learn more" is gone once its first word shows: that word's prompt takes the focus.
+  const mainRef = useRef<HTMLElement>(null);
+  const focusPrompt = useRef(false);
+  useEffect(() => {
+    if (!focusPrompt.current || state.kind !== "writing") return;
+    focusPrompt.current = false;
+    mainRef.current?.querySelector<HTMLElement>("h1")?.focus();
+  }, [state.kind]);
+
   return (
-    <main className="app study">
+    <main className="app study" ref={mainRef}>
       {/* One element for the whole session, so its status line is one live region. */}
       <div className="band session-top">
         {onWord && (
@@ -104,7 +113,14 @@ export function StudyScreen({ db, deckId, more = false, onExit, onPractise }: Pr
           characters={state.summary.characters}
         >
           {state.more.length > 0 && (
-            <button type="button" className="primary" onClick={() => void learnMore(state.more)}>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                focusPrompt.current = true;
+                void learnMore(state.more);
+              }}
+            >
               {learnMoreLabel(state.more.length)}
             </button>
           )}

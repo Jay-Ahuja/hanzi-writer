@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, openDeck, type Db } from "./fixtures.ts";
+import { test, expect, addHskDeck, goHome, openDeck, type Db } from "./fixtures.ts";
 import { heard, listen } from "./sound.ts";
 import { drawStroke, WRONG_STROKE, writeCharacter } from "./strokes.ts";
 
@@ -60,7 +60,7 @@ test("with the day's new words done, the end of the session and home offer more,
 
   await button(page, "Learn 2 more words").click();
   await expect(page.getByText("2 / 3")).toBeVisible();
-  await expect(heading(page, "student")).toBeVisible();
+  await expect(heading(page, "student")).toBeFocused(); // the button that led here is gone
 
   // Undo still reaches the word before, and the words asked for are still there after it.
   await button(page, "Undo").click();
@@ -173,6 +173,18 @@ test("learned words can be practised from home and from their deck, whether or n
   await expect(heading(page, "All done for today")).toBeVisible();
 });
 
+test("the end of one deck's session offers that deck's new words only", async ({ page, db }) => {
+  await start(page, db, ["老师"], { reviews: true });
+  await addHskDeck(page, "HSK 1", "Simplified"); // hundreds of new words, in another deck
+  await expect(button(page, "Options for HSK 1 · simplified")).toBeVisible();
+  await page.getByRole("button", { name: `Study ${DECK} 1 today` }).click();
+  await write(page, "老师");
+  await grade(page, "Easy");
+  await expect(heading(page, "All done for now")).toBeVisible();
+  await expect(button(page, "Practise this word")).toBeVisible();
+  await expect(button(page, /^Learn \d/)).toHaveCount(0);
+});
+
 test("a deck with nothing learned offers no practice", async ({ page, db }) => {
   await start(page, db, ["老师"], {});
   await openDeck(page, DECK);
@@ -190,6 +202,78 @@ test("a practised word is said once it is written, not before", async ({ page, d
   expect(await heard(page)).toEqual([]);
   await writeCharacter(page, grid(page), "师");
   await expect.poll(() => heard(page)).toEqual(["老师 starts", "老师 ends"]);
+});
+
+test("with Say words automatically off, practice is silent but for the speaker button (AC42)", async ({
+  page,
+  db,
+}) => {
+  await listen(page);
+  await start(page, db, ["老师"], { reviews: true });
+  await button(page, "Settings").click();
+  await page.getByRole("group", { name: "Audio" }).getByRole("radio", { name: /^Off/ }).check();
+  await expect(page.getByRole("status")).toHaveText("Say words automatically: Off.");
+  await goHome(page);
+  await openDeck(page, DECK);
+  await button(page, `Practise ${DECK}`).click();
+  await write(page, "老师");
+  await expect(result(page).getByText("Tap anywhere to continue")).toBeVisible();
+  expect(await heard(page)).toEqual([]);
+  await button(page, "Play the word").click();
+  await expect.poll(() => heard(page)).toEqual(["老师 starts", "老师 ends"]);
+});
+
+test("Continue stops a word still being said, even when the next word sounds the same", async ({
+  page,
+  db,
+}) => {
+  test.setTimeout(60_000);
+  await listen(page, { slow: true });
+  // 你好 in both scripts: two cards, one sound.
+  await start(page, db, ["你好"], { reviews: true });
+  await button(page, "New deck").click();
+  await page.getByLabel("Name").fill("Traditional");
+  await page.getByLabel("Script").selectOption("traditional");
+  await page.getByLabel("Words, one per line").fill("你好");
+  await button(page, "Look up").click();
+  await expect(page.getByRole("region", { name: "Words to add" })).toBeVisible();
+  await button(page, "Save deck").click();
+  await button(page, "Study Traditional 1 today").click();
+  await learn(page, "你好");
+  await button(page, "Home").click();
+  await button(page, "Start writing").click(); // the simplified one is still due
+  await write(page, "你好");
+  await grade(page, "Easy");
+  await button(page, "Home").click();
+
+  await button(page, "Practise recent words").click();
+  await expect(page.getByText("1 / 2")).toBeVisible();
+  const before = (await heard(page)).length;
+  await write(page, "你好");
+  const since = async () => (await heard(page)).slice(before).map((s) => s.split(" ").at(-1));
+  await expect.poll(since).toEqual(["starts"]);
+  await button(page, "Continue").click();
+  await expect(page.getByText("2 / 2")).toBeVisible();
+  await expect.poll(since).toEqual(["starts", "stops"]);
+});
+
+test("if the character details don't load in practice, the message says nothing of grades, and Try again loads them", async ({
+  page,
+  db,
+  consoleErrors,
+}) => {
+  let fail = true;
+  await page.route("**/data/characters.json", (r) => (fail ? r.fulfill({ status: 503 }) : r.continue()));
+  await start(page, db, ["老师"], { reviews: true });
+  await openDeck(page, DECK);
+  await button(page, `Practise ${DECK}`).click();
+  await write(page, "老师");
+  await expect(page.getByRole("alert")).toHaveText("Couldn't load character details. You can still go on.");
+  fail = false;
+  await button(page, "Try again").click();
+  await expect(page.getByText("old, aged; experienced")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  consoleErrors.length = 0; // the browser logs the deliberate 503
 });
 
 test("in practice, a word whose strokes don't load is skipped with a message", async ({

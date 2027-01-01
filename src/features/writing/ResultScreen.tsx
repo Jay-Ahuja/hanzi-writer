@@ -157,7 +157,7 @@ export function ResultScreen({
       {details.kind === "error" && (
         <div className="study-row">
           <p role="alert" className="notice notice-error">
-            Couldn't load character details. You can still grade the word.
+            Couldn't load character details. You can still {practice ? "go on" : "grade the word"}.
           </p>
           <button type="button" onClick={details.retry}>
             Try again

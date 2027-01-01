@@ -48,6 +48,7 @@ export function WordPractice({ db, deckId, cardIds, onExit }: Props) {
   }, [state.kind, round, index, onResult]);
 
   function next() {
+    audio.stop(); // the next word can have the same sound, in the other script: it wouldn't stop by itself
     setWritten(null);
     setIndex((i) => i + 1);
   }

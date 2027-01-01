@@ -230,6 +230,8 @@ True today, will break later. /handoff raises these when the next step crosses o
 - The e2e fake `speechSynthesis` copies Chromium's shape (no voices until `voiceschanged`; `cancel()` ends the utterance with an error), read once on macOS; its `error` on cancel is assumed, not observed. The `speaking` and `pending` getters are the fake's own (not read from a browser).
 - The static site has about 9,700 files and Cloudflare's free plan allows 20,000 per version, so audio clips go in packs (spec 02 #11). Breaks at: shipping many thousands of files one by one.
 - Words asked for beyond the day's (AC55) are ids held by the session (`extra` in `useStudySession`), not saved: leaving or a reload drops them and they stay new, so home offers them again. Breaks at: wanting a set to survive iOS evicting the page.
+- A set of more words still open at 04:00 is joined by the new day's words: with 10 a day in two decks, 10 words asked for can become 20 in the queue. Breaks at: studying across 04:00; leaving the session drops the rest of the set.
+- `homeSummary` maps every card to its decks again for each deck, twice since AC55 (about 50 ms more with all 14 HSK decks on, in Node on the Mac). Breaks at: many large decks on an old phone; then build the map once.
 - `loadPracticeWords` reads every learned card to find the 20 reviewed last, since no index has the last review. Breaks at: many thousands of learned words; then index `fsrs.last_review`.
 
 ## Decisions
