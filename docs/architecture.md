@@ -128,6 +128,7 @@ Framework or library behaviour that surprised us. Read before UI or framework wo
 - A pack's bytes can hold clips no key uses any more (a word dropped since it was packed): `shippedAudio.test.ts` allows gaps, under 1 MB in all.
 - A second worktree borrows the main checkout's packages through a link (`node_modules` → the main checkout's). `.gitignore` must say `node_modules`, not `node_modules/`: the slash matches folders only, so `git add -A` committed the link into `main` (pull request #13; CI and the host still built). While a branch tracks that link, checking it out in the main checkout deletes the real folder without asking and leaves a link to itself (tried in a scratch repo): `npm install` again.
 - A new worktree has no `public/strokes/` until `npm run data:strokes` (or a dev server or build) copies it. The live tests read it and don't build, so there they fail with `ENOENT … public/strokes/爱.json`, which says nothing about the live app.
+- The whole e2e suite (293 tests) outgrew its 15-minute limit in one GitHub job (2 workers; 245 passed, 47 never ran, 2027-01-01), which reads as a failed check with no failed test. CI now runs it in three parts (`--shard`); add a part when one nears 10 minutes. A job skipped because an earlier one failed counts as passed for a required check, so `check` runs `always()` and tests the others' results.
 
 ## Assumptions
 

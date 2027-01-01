@@ -22,7 +22,7 @@ Permission rules only match how a command _starts_. The hook reads the whole com
 Every push to `main` deploys to the live site; Cloudflare itself does not wait for CI. So, since 2026-12-24 (the user's decision):
 
 - Never commit to or push `main` directly. Start each piece of work on a branch from an up-to-date `main` (`feat/…`, `fix/…`, `docs/…`).
-- Pushing that branch and opening its pull request is part of the work. CI runs the checks, build and e2e on it.
+- Pushing that branch and opening its pull request is part of the work. CI runs the checks, build and e2e on it (e2e in three parallel parts); its last job, `check`, passes only if all of them did.
 - **Merging is a deploy:** ask first, and only when CI is green. Then run the live smoke test and update local `main`.
 - **Enforced by GitHub** since 2026-12-25: `main` takes changes only through a pull request whose `check` job passed, for the owner too; no force-push or deletion. Asking before a merge is still only an instruction.
 
