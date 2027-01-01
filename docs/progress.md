@@ -84,4 +84,4 @@ Written by /retro and /architecture-review when they run. Copied unchanged by /h
 
 ## Last checked
 
-2026-12-29, `fix/keep-music-playing`: format, lint, typecheck and unit tests (565/565) passed with no warnings; e2e, whole suite once: 270 passed and 1 skipped (271 tests). Not tried on a real iPhone or iPad.
+2027-01-01, `feat/learn-any-time`: format, lint, typecheck and unit tests (663/663) passed with no warnings; e2e, whole suite twice: 584 passed and 2 skipped (293 tests). Not tried on a real iPhone or iPad.
