@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { cardKey, charactersOf } from "../../src/domain/card.ts";
-import { ADDED_WORDS } from "../../src/domain/addedWords.ts";
+import { ADDED_WORDS, MISSING_TRADITIONAL } from "../../src/domain/addedWords.ts";
 import { CORRECTIONS } from "../../src/domain/corrections.ts";
 import { DICTIONARY_SHARDS, dictionaryShard, type DictionaryRow } from "../../src/domain/dictionary.ts";
 import { HSK_LEVELS, hskCover, hskWordCount, type HskWord } from "../../src/domain/hsk.ts";
@@ -126,8 +126,9 @@ describe("CORRECTIONS", () => {
   it("are what each level ships: the right reading, English, note and characters, and not the wrong ones", () => {
     for (const { level, s, t = s, was, now } of CORRECTIONS) {
       const words = levels.find(({ n }) => n === level)!.words.filter((w) => w.s === s);
-      expect(words, `${level} ${s}`).toEqual([expect.objectContaining({ t, ...now })]);
-      expect(words[0].p).not.toBe(was.p);
+      const right = words.filter((w) => w.p === now.p);
+      expect(right, `${level} ${s}`).toEqual([expect.objectContaining({ t, ...now })]);
+      expect(words, `${level} ${s}`).not.toContainEqual(expect.objectContaining({ t, ...was }));
       // A card gets new English or a new note only in place of the old one.
       expect([was.e === undefined, was.n === undefined]).toEqual([now.e === undefined, now.n === undefined]);
     }
@@ -141,6 +142,19 @@ describe("ADDED_WORDS", () => {
       expect(words[at], `${level} ${word.s}`).toEqual(word);
       expect(words.filter((w) => w.s === word.s).length, word.s).toBeGreaterThan(1);
     }
+  });
+});
+
+describe("MISSING_TRADITIONAL", () => {
+  it("are each at their place in the shipped list, which now has every word in traditional", () => {
+    for (const { level, at, word } of MISSING_TRADITIONAL)
+      expect(levels.find(({ n }) => n === level)!.words[at], `${level} ${word.s}`).toEqual(word);
+    expect(
+      levels
+        .flatMap(({ words }) => words)
+        .filter((w) => !w.t)
+        .map((w) => w.s),
+    ).toEqual([]);
   });
 });
 

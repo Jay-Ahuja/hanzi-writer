@@ -156,8 +156,8 @@ describe("export then import (AC17)", () => {
       "HSK 1 sample",
     ]);
     const cards = await target.cards.toArray();
-    // With the three words HSK 1 lacked then, in its traditional deck (spec decision #93).
-    const added = ["地", "乾", "還"];
+    // With the words HSK 1 lacked then, in its traditional deck (spec decisions #93, #94).
+    const added = ["地", "乾", "還", "出", "歲"];
     expect(cards.map((c) => c.hanzi).sort()).toEqual(
       ["中国", "你好", "学生", "學生", "老师", "谢谢", ...added].sort(),
     );

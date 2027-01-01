@@ -41,7 +41,7 @@ function written(char: string, wobble = 40, seed = 1): Ink {
 }
 
 let ofEveryHsk: Recognizer | undefined;
-/** Knows all 4,081 HSK characters, as the app does. */
+/** Knows all 4,099 HSK characters, as the app does. */
 function everyHsk(): Recognizer {
   if (!ofEveryHsk) {
     ofEveryHsk = createRecognizer();
@@ -143,7 +143,7 @@ describe("matches", () => {
     );
     expect(chars.filter((c, i) => !everyHsk().matches(ink(c, i), c, normal))).toEqual([]);
     expect(passed).toEqual([]);
-  }, 30_000); // about 300 checks among 4,081 characters: a few seconds
+  }, 30_000); // about 300 checks among 4,099 characters: a few seconds
 
   // Every kind of simple mistake, on one stroke at a time. Before 2026-12-25 most of these passed: only
   // likeness to another real character refused ink, and these make no real character. In real, unsteady
