@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HSK_LEVELS, type HskWord } from "../../src/domain/hsk.ts";
-import { hskCharacters, STROKE_PACKS, strokeFromPack, strokePacks } from "./precache.ts";
+import { hskCharacters, offlineCharacters, STROKE_PACKS, strokeFromPack, strokePacks } from "./precache.ts";
 
 describe("hskCharacters", () => {
   const word = (s: string, t: string | null): HskWord => ({ s, t, p: "", e: "" });
@@ -19,7 +19,7 @@ describe("hskCharacters", () => {
 
   // On the shipped lists: what the service worker precaches (AC19).
   const data = resolve(import.meta.dirname, "../../public/data");
-  const chars = hskCharacters(
+  const chars = offlineCharacters(
     HSK_LEVELS.map((n) => JSON.parse(readFileSync(join(data, `hsk-${n}.json`), "utf8")) as HskWord[]),
   );
   const strokeDir = dirname(createRequire(import.meta.url).resolve("hanzi-writer-data/package.json"));
@@ -28,6 +28,8 @@ describe("hskCharacters", () => {
     expect(chars.length).toBeGreaterThan(3000);
     expect(chars.length).toBeLessThan(6000);
     expect(chars).toContain("師");
+    // Of 剛纔 and 鷄, as a traditional card written before the lists were corrected still has them.
+    expect(chars).toEqual(expect.arrayContaining(["纔", "鷄"]));
     expect(chars.filter((c) => !existsSync(join(strokeDir, `${c}.json`)))).toEqual([]);
     const packs = strokePacks(chars);
     expect(packs).toHaveLength(STROKE_PACKS);

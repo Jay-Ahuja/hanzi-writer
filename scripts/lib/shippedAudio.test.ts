@@ -10,6 +10,7 @@ import { DICTIONARY_SHARDS, type DictionaryRow } from "../../src/domain/dictiona
 import { HSK_LEVELS, type HskWord } from "../../src/domain/hsk.ts";
 import { pinyinKey, syllables, toneless } from "../../src/domain/pinyin.ts";
 import { recordingKey, type RecordingIndex } from "../../src/domain/recording.ts";
+import { FORMER_WORDS } from "./hskOverrides.ts";
 import { PACK_BYTES, type CheckedReadings } from "./recordings.ts";
 
 const DATA = resolve(import.meta.dirname, "../../public/data");
@@ -76,6 +77,16 @@ describe("audio/", () => {
       (w) => w.t && String(clips[recordingKey(w.t, w.p)]) !== String(clips[recordingKey(w.s, w.p)]),
     );
     expect(differs.map((w) => w.s)).toEqual([]);
+  });
+
+  it("keeps the recording of a traditional card written before its characters were corrected (剛纔)", () => {
+    const silent = FORMER_WORDS.filter(
+      (w) =>
+        clips[recordingKey(w.s, w.p)] &&
+        String(clips[recordingKey(w.t!, w.p)]) !== String(clips[recordingKey(w.s, w.p)]),
+    );
+    expect(silent.map((w) => w.t)).toEqual([]);
+    expect(clips[recordingKey("剛纔", "gāngcái")]).toBeDefined();
   });
 
   it("gives an HSK word the lists give several readings a person's recording only for a reading someone heard, or a character its syllables (AC37)", () => {

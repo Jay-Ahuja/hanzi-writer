@@ -1,5 +1,6 @@
 import { charactersOf } from "../../src/domain/card.ts";
 import type { HskWord } from "../../src/domain/hsk.ts";
+import { FORMER_WORDS } from "./hskOverrides.ts";
 
 /**
  * Offline strokes (spec: offline, decisions #41 and #77). The app always asks for one character's
@@ -17,6 +18,10 @@ export function hskCharacters(levels: readonly (readonly HskWord[])[]): string[]
   }
   return [...chars];
 }
+
+/** What is kept offline: the lists' characters, and those a card already written may still have. */
+export const offlineCharacters = (levels: readonly (readonly HskWord[])[]): string[] =>
+  hskCharacters([...levels, FORMER_WORDS]);
 
 /** The characters of each pack: pack n is `/strokes/packs/<n>.json`, `{ <char>: <its stroke file> }`. */
 export function strokePacks(chars: readonly string[]): string[][] {

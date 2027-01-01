@@ -20,6 +20,7 @@ import { fromNumbered } from "../src/domain/pinyin.ts";
 import { recordingKey, type RecordingIndex } from "../src/domain/recording.ts";
 import { spoken, voicedClips, wordsToSay } from "./lib/computerVoice.ts";
 import { parseCedict } from "./lib/cedict.ts";
+import { FORMER_WORDS } from "./lib/hskOverrides.ts";
 import { listenPage } from "./lib/listenPage.ts";
 import {
   chooseClips,
@@ -68,9 +69,12 @@ for (const name of readdirSync(join(CACHE, SYLLABLES))) {
 const levels = HSK_LEVELS.map(
   (n) => JSON.parse(readFileSync(`public/data/hsk-${n}.json`, "utf8")) as HskWord[],
 );
+// And the characters a traditional card written before its word was corrected still has.
+const inLists = new Set(levels.flat().map((w) => recordingKey(w.s, w.p)));
+const sayable = [...levels, FORMER_WORDS.filter((w) => inLists.has(recordingKey(w.s, w.p)))];
 const checked = JSON.parse(readFileSync(CHECKED, "utf8")) as CheckedReadings;
 const cedict = readFileSync(CEDICT, "utf8").split("\n");
-const { clips, ambiguous, unknown, toCheck } = chooseClips([...files.keys()], levels, cedict, {
+const { clips, ambiguous, unknown, toCheck } = chooseClips([...files.keys()], sayable, cedict, {
   syllables: [...syllableFiles.keys()],
   checked,
 });
@@ -90,7 +94,7 @@ const earlier = existsSync(earlierIndex)
 const dictionary = new Map<string, string[]>();
 for (const { s, numbered } of parseCedict(cedict))
   dictionary.set(s, [...(dictionary.get(s) ?? []), fromNumbered(numbered)]);
-const { toSay, unsure } = wordsToSay(levels, new Set(clips.flatMap((c) => c.keys)), {
+const { toSay, unsure } = wordsToSay(sayable, new Set(clips.flatMap((c) => c.keys)), {
   dictionary,
   rejected: JSON.parse(readFileSync(COMPUTER_REJECTED, "utf8")) as string[],
 });

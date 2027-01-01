@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { hskCharacters } from "../../scripts/lib/precache.ts";
+import { offlineCharacters } from "../../scripts/lib/precache.ts";
 import { HSK_LEVELS, type HskWord } from "./hsk.ts";
 import { createRecognizer, inkFromMedians, type Ink, type Point, type Recognizer } from "./recognition.ts";
 import { toleranceFor } from "./settings.ts";
@@ -16,7 +16,7 @@ const template = (char: string): Ink =>
   );
 
 const CHARS = "老师学生你好中国谢大太天夫犬人入八土士未末己已日目木本反友板极爱我们是不了在有这一二三十口田";
-const HSK = hskCharacters(
+const HSK = offlineCharacters(
   HSK_LEVELS.map(
     (n) =>
       JSON.parse(
@@ -41,7 +41,7 @@ function written(char: string, wobble = 40, seed = 1): Ink {
 }
 
 let ofEveryHsk: Recognizer | undefined;
-/** Knows all 4,099 HSK characters, as the app does. */
+/** Knows all 4,104 HSK characters, as the app does. */
 function everyHsk(): Recognizer {
   if (!ofEveryHsk) {
     ofEveryHsk = createRecognizer();
@@ -143,7 +143,7 @@ describe("matches", () => {
     );
     expect(chars.filter((c, i) => !everyHsk().matches(ink(c, i), c, normal))).toEqual([]);
     expect(passed).toEqual([]);
-  }, 30_000); // about 300 checks among 4,099 characters: a few seconds
+  }, 30_000); // about 300 checks among 4,104 characters: a few seconds
 
   // Every kind of simple mistake, on one stroke at a time. Before 2026-12-25 most of these passed: only
   // likeness to another real character refused ink, and these make no real character. In real, unsteady
