@@ -231,10 +231,10 @@ test("counts over a thousand are written the same on a deck, turned on or off, a
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Add HSK 6" }).click();
-  await expect(page.getByRole("list", { name: "Decks" })).toContainText("0 of 1,134 learned");
+  await expect(page.getByRole("list", { name: "Decks" })).toContainText("0 of 1,136 learned");
   await openDeck(page, "HSK 6 · simplified");
   await page.getByRole("button", { name: "Turn off HSK 6 · simplified" }).click();
-  await expect(page.getByRole("list", { name: "Turned-off decks" })).toContainText("1,134 words");
+  await expect(page.getByRole("list", { name: "Turned-off decks" })).toContainText("1,136 words");
 });
 
 /** Open a session at phone size on the sample deck, without the words given. */

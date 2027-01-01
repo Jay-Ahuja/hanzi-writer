@@ -1,4 +1,6 @@
+import { ADDED_WORDS } from "../../src/domain/addedWords.ts";
 import { CORRECTIONS } from "../../src/domain/corrections.ts";
+import type { HskWord } from "../../src/domain/hsk.ts";
 import type { Overrides } from "./hskData.ts";
 
 // Words with English the sources get wrong or don't have. Keyed by the list's simplified|pinyin; checked
@@ -16,6 +18,7 @@ export const OVERRIDES: Overrides = {
   "抑扬顿挫|yìyáng-dùncuò": { e: "rising and falling cadence (of speech or music)" },
   // Senses that showed the word's own characters are dropped (spec decision #61); these words
   // lost their main meaning with them, so the English is written by hand.
+  "蒙|méng": { e: "to cover; to drape over" }, // was 濛's: drizzle
   "逊色|xùnsè": { e: "inferior; to compare unfavourably" },
   "辞典|cídiǎn": { e: "dictionary" },
   "高考|gāokǎo": { e: "college entrance exam" },
@@ -34,4 +37,11 @@ export function overridesFor(level: number): Overrides {
     { p: now.p, ...(now.e && { e: now.e }), ...(was.t && { t }) },
   ]);
   return { ...OVERRIDES, ...Object.fromEntries(corrected) };
+}
+
+/** A level's list with the words the source leaves out (`ADDED_WORDS`), each at its place. */
+export function withAddedWords(level: number, words: readonly HskWord[]): HskWord[] {
+  const all = [...words];
+  for (const added of ADDED_WORDS) if (added.level === level) all.splice(added.at, 0, added.word);
+  return all;
 }

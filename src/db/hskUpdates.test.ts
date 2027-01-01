@@ -2,11 +2,13 @@ import "fake-indexeddb/auto";
 import { State } from "ts-fsrs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { backupToJson, parseBackup } from "../domain/backup.ts";
+import { ADDED_WORDS } from "../domain/addedWords.ts";
+import { CORRECTIONS } from "../domain/corrections.ts";
 import { newDeck } from "../domain/deck.ts";
 import { hskDeckId, hskNewWordDue, type HskWord } from "../domain/hsk.ts";
 import { readBackup, replaceAll } from "./backup.ts";
 import { updateCardText } from "./cards.ts";
-import { correctCards, correctOnOpen } from "./corrections.ts";
+import { addMissingWords, correctCards, updateHskDecks, updateOnOpen } from "./hskUpdates.ts";
 import { createDb, type Card, type HanziDb, type Script } from "./db.ts";
 import { createDeck } from "./decks.ts";
 import { activateHskDeck } from "./hsk.ts";
@@ -244,6 +246,151 @@ describe("correctCards", () => {
   });
 });
 
+describe("addMissingWords", () => {
+  const STILL: HskWord = { s: "还", t: "還", p: "hái", e: "still", n: "(still, single)" };
+
+  it("adds a level's missing words to its deck as new words, at their place in the list", async () => {
+    await activateHskDeck(db, 1, "simplified", [TEACHER, STILL], NOW);
+    await write(await only("还"));
+    const still = await only("还");
+    expect(await addMissingWords(db)).toBe(3);
+    const back = (await byHanzi("还")).find((c) => c.id !== still.id)!;
+    expect(back).toMatchObject({
+      key: "simplified|还|huán",
+      english: "to return; to pay back",
+      contextNote: "(a book, money)",
+      introducedAt: null,
+    });
+    const at = ADDED_WORDS.find((w) => w.word.p === "huán")!.at;
+    expect(back.fsrs.due).toEqual(hskNewWordDue(1, at));
+    expect(await decksOf(back.id)).toEqual([hskDeckId(1, "simplified")]);
+    expect(await db.cards.get(still.id)).toEqual(still);
+    expect((await db.cards.toArray()).map((c) => c.hanzi).sort()).toEqual(
+      ["老师", "还", "还", "干", "地"].sort(),
+    );
+    // And once is enough.
+    expect(await addMissingWords(db)).toBe(0);
+    expect(await db.cards.count()).toBe(5);
+  });
+
+  it("writes them in the deck's script, and leaves custom decks alone", async () => {
+    await activateHskDeck(db, 1, "traditional", [TEACHER], NOW);
+    await custom("狗", "gǒu", "dog");
+    await addMissingWords(db);
+    const added = (await db.cards.toArray()).filter((c) => !["老師", "狗"].includes(c.hanzi));
+    expect(added.map((c) => `${c.script} ${c.hanzi}`).sort()).toEqual(
+      ["traditional 還", "traditional 乾", "traditional 地"].sort(),
+    );
+  });
+
+  it("links a word the learner already has, with its progress", async () => {
+    const { deck, card } = await custom("还", "huán", "give back");
+    await write(card);
+    const mine = (await db.cards.get(card.id))!;
+    await activateHskDeck(db, 1, "simplified", [TEACHER], NOW);
+    expect(await addMissingWords(db)).toBe(3);
+    expect(await only("还")).toEqual(mine);
+    expect((await decksOf(card.id)).sort()).toEqual([deck.id, hskDeckId(1, "simplified")].sort());
+  });
+});
+
+describe("a second reading: 行 xíng in HSK 1, and again in HSK 3 for háng", () => {
+  const before = (s: string, level: number): HskWord => {
+    const { t = s, was } = CORRECTIONS.find((c) => c.s === s && c.level === level && c.secondReading)!;
+    return { s, t: was.t ?? t, p: was.p, e: was.e!, n: was.n };
+  };
+  const WALK = before("行", 3);
+  const HSK1 = hskDeckId(1, "simplified");
+  const HSK3 = hskDeckId(3, "simplified");
+  const row = async () => (await byHanzi("行")).find((c) => c.pinyin === "háng")!;
+  const ROW = {
+    english: "row; line; profession",
+    contextNote: CORRECTIONS.find((c) => c.s === "行" && c.secondReading)!.now.n,
+    introducedAt: null,
+  };
+
+  it("with both levels, the lower one keeps the card and the higher one gets the reading as new", async () => {
+    await activateHskDeck(db, 1, "simplified", [WALK], NOW);
+    await activateHskDeck(db, 3, "simplified", [WALK], NOW);
+    await write(await only("行"));
+    const walk = await only("行");
+    await updateHskDecks(db);
+    expect(await db.cards.get(walk.id)).toEqual(walk);
+    expect(await decksOf(walk.id)).toEqual([HSK1]);
+    expect(await row()).toMatchObject(ROW);
+    expect(await decksOf((await row()).id)).toEqual([HSK3]);
+  });
+
+  it("with only the higher level, a card not studied yet becomes the second reading", async () => {
+    await activateHskDeck(db, 3, "simplified", [WALK], NOW);
+    const walk = await only("行");
+    await correctCards(db);
+    expect(await only("行")).toMatchObject({ ...ROW, id: walk.id, pinyin: "háng", fsrs: walk.fsrs });
+  });
+
+  it("does so for a card from before the notes too", async () => {
+    await activateHskDeck(db, 3, "simplified", [{ ...WALK, n: undefined }], NOW);
+    await correctCards(db);
+    expect(await only("行")).toMatchObject({ ...ROW, pinyin: "háng" });
+  });
+
+  it("with only the higher level, a written card stays as it is and the reading is a new word", async () => {
+    await activateHskDeck(db, 3, "simplified", [WALK], NOW);
+    await write(await only("行"));
+    const walk = await only("行");
+    expect(await correctCards(db)).toBe(1);
+    expect(await db.cards.get(walk.id)).toEqual(walk);
+    expect(await db.reviewLogs.where("cardId").equals(walk.id).count()).toBe(1);
+    expect(await decksOf(walk.id)).toEqual([HSK3]);
+    expect(await row()).toMatchObject({ ...ROW, fsrs: { due: hskNewWordDue(3, 0) } });
+    expect(await decksOf((await row()).id)).toEqual([HSK3]);
+    // Once is enough.
+    expect(await correctCards(db)).toBe(0);
+    expect(await byHanzi("行")).toHaveLength(2);
+    // Adding the lower level later puts the first reading where the list has it.
+    await activateHskDeck(db, 1, "simplified", [WALK], NOW);
+    await correctCards(db);
+    expect(await db.cards.get(walk.id)).toEqual(walk);
+    expect(await decksOf(walk.id)).toEqual([HSK1]);
+    expect(await decksOf((await row()).id)).toEqual([HSK3]);
+  });
+
+  it("never puts edited English on the other reading", async () => {
+    await activateHskDeck(db, 3, "simplified", [WALK], NOW);
+    const walk = await only("行");
+    await db.cards.update(walk.id, { english: "to walk (slowly)" });
+    await correctCards(db);
+    expect(await db.cards.get(walk.id)).toEqual({ ...walk, english: "to walk (slowly)" });
+    expect(await row()).toMatchObject(ROW);
+  });
+
+  it("nor an edited note", async () => {
+    await activateHskDeck(db, 3, "simplified", [WALK], NOW);
+    const walk = await only("行");
+    await db.cards.update(walk.id, { contextNote: "(on foot)" });
+    await correctCards(db);
+    expect(await db.cards.get(walk.id)).toEqual({ ...walk, contextNote: "(on foot)" });
+    expect(await row()).toMatchObject(ROW);
+  });
+
+  it("comes among its own level's new words, not where the lower level has the character", async () => {
+    await activateHskDeck(db, 1, "simplified", [TEACHER, WALK], NOW);
+    await activateHskDeck(db, 3, "simplified", [WALK], NOW);
+    await correctCards(db);
+    expect((await row()).fsrs.due).toEqual(hskNewWordDue(3, 0));
+  });
+
+  it("a card written with other traditional characters stays, and the reading still arrives (只, 隻)", async () => {
+    await activateHskDeck(db, 3, "traditional", [before("只", 3)], NOW);
+    await write(await only("只"));
+    const onlyCard = await only("只");
+    await correctCards(db);
+    expect(await only("只")).toEqual(onlyCard);
+    expect(await only("隻")).toMatchObject({ pinyin: "zhī", introducedAt: null });
+    expect(await correctCards(db)).toBe(0);
+  });
+});
+
 it("a backup from before the correction is corrected as it is imported", async () => {
   await activateHskDeck(db, 2, "simplified", [SEA], NOW);
   const parsed = parseBackup(backupToJson(await readBackup(db, NOW)));
@@ -251,16 +398,18 @@ it("a backup from before the correction is corrected as it is imported", async (
   const target = freshDb();
   await replaceAll(target, parsed.backup);
   expect((await only("大海", target)).pinyin).toBe("dàhǎi");
+  expect((await only("长", target)).pinyin).toBe("cháng");
 });
 
-describe("correctOnOpen", () => {
-  it("corrects old cards before the first read", async () => {
+describe("updateOnOpen", () => {
+  it("corrects old cards and adds missing words before the first read", async () => {
     await activateHskDeck(db, 2, "simplified", [SEA], NOW);
     db.close();
     const next = createDb(db.name);
     dbs.push(next);
-    correctOnOpen(next);
-    expect((await next.cards.toArray()).map((c) => c.pinyin)).toEqual(["dàhǎi"]);
+    updateOnOpen(next);
+    const pinyin = (await next.cards.toArray()).map((c) => c.pinyin);
+    expect(pinyin.sort()).toEqual(["cháng", "dàhǎi", "dé", "dǎo"].sort());
   });
 
   it("still opens, changing nothing, when correcting fails", async () => {
@@ -272,7 +421,7 @@ describe("correctOnOpen", () => {
     next.cards.hook("updating", (change) => {
       if ("pinyin" in change && change.pinyin === "zāng") throw new Error("disk full");
     });
-    correctOnOpen(next);
+    updateOnOpen(next);
     expect((await next.cards.toArray()).map((c) => c.pinyin).sort()).toEqual(["dǎhǎi", "zàng"].sort());
     expect(error).toHaveBeenCalledOnce();
     error.mockRestore();

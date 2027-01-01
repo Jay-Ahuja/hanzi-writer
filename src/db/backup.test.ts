@@ -156,9 +156,13 @@ describe("export then import (AC17)", () => {
       "HSK 1 sample",
     ]);
     const cards = await target.cards.toArray();
-    expect(cards.map((c) => c.hanzi).sort()).toEqual(["中国", "你好", "学生", "學生", "老师", "谢谢"].sort());
+    // With the three words HSK 1 lacked then, in its traditional deck (spec decision #93).
+    const added = ["地", "乾", "還"];
+    expect(cards.map((c) => c.hanzi).sort()).toEqual(
+      ["中国", "你好", "学生", "學生", "老师", "谢谢", ...added].sort(),
+    );
     expect(cards.find((c) => c.hanzi === "學生")!.contextNote).toBe("(at school)");
-    expect(await target.deckCards.count()).toBe(6);
+    expect(await target.deckCards.count()).toBe(6 + added.length);
     const logs = await target.reviewLogs.orderBy("reviewedAt").toArray();
     expect(logs).toHaveLength(6);
     expect(logs[5]).toMatchObject({ reviewedAt: NOW, mistakes: [1, 0], hinted: true });
@@ -172,8 +176,8 @@ describe("export then import (AC17)", () => {
     // Format 1 has no character stats: 老's mistake comes from the review; its hint, logged for the
     // whole word, can't be given to a character.
     expect(await target.charStats.toArray()).toEqual([{ script: "simplified", char: "老", events: [NOW] }]);
-    // Due dates came back as dates: the queue finds the four words not reviewed today, and the new one.
-    expect(await loadDueQueue(target, NOW)).toHaveLength(5);
+    // Due dates came back as dates: the queue finds the four words not reviewed today, and the new ones.
+    expect(await loadDueQueue(target, NOW)).toHaveLength(5 + added.length);
   });
 
   it("an import that fails part-way changes nothing", async () => {

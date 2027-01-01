@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { cardKey, charactersOf } from "../../src/domain/card.ts";
+import { ADDED_WORDS } from "../../src/domain/addedWords.ts";
 import { CORRECTIONS } from "../../src/domain/corrections.ts";
 import { DICTIONARY_SHARDS, dictionaryShard, type DictionaryRow } from "../../src/domain/dictionary.ts";
 import { HSK_LEVELS, hskCover, hskWordCount, type HskWord } from "../../src/domain/hsk.ts";
@@ -129,6 +130,16 @@ describe("CORRECTIONS", () => {
       expect(words[0].p).not.toBe(was.p);
       // A card gets new English or a new note only in place of the old one.
       expect([was.e === undefined, was.n === undefined]).toEqual([now.e === undefined, now.n === undefined]);
+    }
+  });
+});
+
+describe("ADDED_WORDS", () => {
+  it("are each at their place in the shipped list, beside the character's other reading", () => {
+    for (const { level, at, word } of ADDED_WORDS) {
+      const words = levels.find(({ n }) => n === level)!.words;
+      expect(words[at], `${level} ${word.s}`).toEqual(word);
+      expect(words.filter((w) => w.s === word.s).length, word.s).toBeGreaterThan(1);
     }
   });
 });

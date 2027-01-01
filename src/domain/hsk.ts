@@ -40,13 +40,13 @@ export function hskNewWordDue(level: number, index: number): Date {
 
 /** Per level: words in its simplified and traditional deck, and the character on each one's cover (a word of that level). */
 const HSK_DECKS: Record<number, Record<Script, readonly [words: number, cover: string]>> = {
-  1: { simplified: [497, "书"], traditional: [495, "書"] },
-  2: { simplified: [763, "船"], traditional: [763, "船"] },
-  3: { simplified: [965, "城"], traditional: [963, "城"] },
-  4: { simplified: [993, "梦"], traditional: [993, "夢"] },
-  5: { simplified: [1067, "舞"], traditional: [1067, "舞"] },
-  6: { simplified: [1134, "塔"], traditional: [1134, "塔"] },
-  7: { simplified: [5615, "鹿"], traditional: [5614, "鹿"] },
+  1: { simplified: [500, "书"], traditional: [498, "書"] },
+  2: { simplified: [766, "船"], traditional: [766, "船"] },
+  3: { simplified: [968, "城"], traditional: [966, "城"] },
+  4: { simplified: [997, "梦"], traditional: [997, "夢"] },
+  5: { simplified: [1069, "舞"], traditional: [1069, "舞"] },
+  6: { simplified: [1136, "塔"], traditional: [1136, "塔"] },
+  7: { simplified: [5625, "鹿"], traditional: [5624, "鹿"] },
 };
 
 /** How many words a level's deck has, known before its word list is downloaded. */
