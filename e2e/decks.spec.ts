@@ -250,11 +250,11 @@ test("the shelf has every level with its word count in the chosen script; a firs
   await expect(shelf.first()).toContainText("500 words");
   await expect(shelf.last()).toContainText("5,625 words");
   await page.getByRole("button", { name: "Traditional" }).click();
-  await expect(shelf.first()).toContainText("498 words");
+  await expect(shelf.first()).toContainText("500 words");
   await page.getByRole("button", { name: "Add HSK 3" }).click();
   await expect(decks(page)).toContainText("HSK 3 · traditional");
   await expect(page.getByRole("button", { name: "Start writing" })).toBeFocused();
-  await expect(decks(page)).toContainText("0 of 966 learned");
+  await expect(decks(page)).toContainText("0 of 968 learned");
   // The script chosen on the first run stays chosen.
   await expect(page.getByRole("button", { name: "Traditional", exact: true })).toHaveAttribute(
     "aria-pressed",

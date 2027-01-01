@@ -743,6 +743,132 @@ const SECOND_READINGS: readonly Correction[] = [
 ];
 
 /**
+ * Words with the right reading, but English without their main meaning, or of another word with the same
+ * simplified characters (台 as 颱, typhoon, and 檯, desk; spec 01 #94).
+ */
+const WRONG_ENGLISH: readonly Correction[] = [
+  {
+    level: 1,
+    s: "干",
+    t: "幹",
+    was: { p: "gàn", e: "tree trunk; main part of sth; to manage", n: "(do, verb)" },
+    now: { p: "gàn", e: "to do; to work; to manage", n: "(spoken, a job)" },
+  },
+  {
+    level: 2,
+    s: "长",
+    t: "長",
+    was: { p: "zhǎng", e: "chief; head; elder", n: "(head of a unit, suffix)" },
+    now: { p: "zhǎng", e: "to grow; to increase; chief; head", n: "(get taller; who leads)" },
+  },
+  {
+    level: 6,
+    s: "长",
+    t: "長",
+    was: { p: "zhǎng", e: "chief; head; elder", n: "(head of a unit, suffix)" },
+    now: { p: "zhǎng", e: "to grow; to increase; chief; head", n: "(get taller; who leads)" },
+  },
+  {
+    level: 3,
+    s: "台",
+    t: "臺",
+    was: {
+      p: "tái",
+      t: "颱",
+      e: "Taiwan (abbr.); (classical) you (in letters); desk",
+      n: "(stage, platform)",
+    },
+    now: { p: "tái", e: "platform; stage; classifier for machines", n: "(raised floor; counts TVs)" },
+  },
+  {
+    level: 5,
+    s: "机制",
+    t: "機制",
+    was: { p: "jīzhì", t: "機製", e: "mechanism; machine-processed; machine-made", n: "(mechanism, system)" },
+    now: { p: "jīzhì", e: "mechanism", n: "(how a system works)" },
+  },
+  { level: 7, s: "凶恶", t: "兇惡", was: { p: "xiōngè", t: "凶惡" }, now: { p: "xiōng'è" } },
+];
+
+/**
+ * Words whose traditional characters were another word's (回憶 as 迴憶, 薑 ginger as 姜, a surname) or a rare
+ * variant (雞 as 鷄): level, simplified, pinyin, then the characters before and after (spec 01 #94).
+ */
+const TRADITIONAL_FORMS: readonly (readonly [number, string, string, string, string])[] = [
+  [2, "刚才", "gāngcái", "剛纔", "剛才"],
+  [2, "鸡", "jī", "鷄", "雞"],
+  [2, "向", "xiàng", "嚮", "向"],
+  [3, "并", "bìng", "并", "並"],
+  [3, "反复", "fǎnfù", "反復", "反覆"],
+  [3, "尽量", "jǐnliàng", "盡量", "儘量"],
+  [3, "周围", "zhōuwéi", "週圍", "周圍"],
+  [4, "标志", "biāozhì", "標志", "標誌"],
+  [4, "并", "bìng", "并", "並"],
+  [4, "称赞", "chēngzàn", "稱贊", "稱讚"],
+  [4, "词汇", "cíhuì", "詞匯", "詞彙"],
+  [4, "汇报", "huìbào", "彙報", "匯報"],
+  [4, "伙伴", "huǒbàn", "伙伴", "夥伴"],
+  [4, "小伙子", "xiǎohuǒzi", "小伙子", "小夥子"],
+  [4, "赞赏", "zànshǎng", "贊賞", "讚賞"],
+  [5, "答复", "dáfu", "答復", "答覆"],
+  [5, "低于", "dīyú", "低于", "低於"],
+  [5, "回忆", "huíyì", "迴憶", "回憶"],
+  [5, "摩托", "mótuō", "摩託", "摩托"],
+  [5, "升高", "shēnggāo", "昇高", "升高"],
+  [5, "用于", "yòngyú", "用于", "用於"],
+  [6, "复苏", "fùsū", "復蘇", "復甦"],
+  [6, "面向", "miànxiàng", "面嚮", "面向"],
+  [6, "症状", "zhèngzhuàng", "癥狀", "症狀"],
+  [7, "癌症", "áizhèng", "癌癥", "癌症"],
+  [7, "包扎", "bāozā", "包扎", "包紮"],
+  [7, "标签", "biāoqiān", "標簽", "標籤"],
+  [7, "别扭", "bièniu", "別扭", "彆扭"],
+  [7, "别致", "biézhì", "別致", "別緻"],
+  [7, "病症", "bìngzhèng", "病癥", "病症"],
+  [7, "铲", "chǎn", "铲", "鏟"],
+  [7, "抽签", "chōu qiān", "抽簽", "抽籤"],
+  [7, "存折", "cúnzhé", "存折", "存摺"],
+  [7, "炖", "dùn", "炖", "燉"],
+  [7, "泛滥", "fànlàn", "泛濫", "氾濫"],
+  [7, "杠铃", "gànglíng", "杠鈴", "槓鈴"],
+  [7, "古迹", "gǔjì", "古跡", "古蹟"],
+  [7, "合伙", "héhuǒ", "合伙", "合夥"],
+  [7, "后遗症", "hòuyízhèng", "後遺癥", "後遺症"],
+  [7, "呼吁", "hūyù", "呼吁", "呼籲"],
+  [7, "回首", "huíshǒu", "迴首", "回首"],
+  [7, "汇集", "huìjí", "彙集", "匯集"],
+  [7, "汇聚", "huìjù", "會聚", "匯聚"],
+  [7, "姜", "jiāng", "姜", "薑"],
+  [7, "尽早", "jǐnzǎo", "盡早", "儘早"],
+  [7, "开采", "kāicǎi", "開采", "開採"],
+  [7, "开辟", "kāipì", "開辟", "開闢"],
+  [7, "开天辟地", "kāitiān-pìdì", "開天辟地", "開天闢地"],
+  [7, "卤味", "lǔwèi", "鹵味", "滷味"],
+  [7, "萝卜", "luóbo", "蘿卜", "蘿蔔"],
+  [7, "攀升", "pānshēng", "攀昇", "攀升"],
+  [7, "奇迹", "qíjì", "奇跡", "奇蹟"],
+  [7, "事迹", "shìjì", "事跡", "事蹟"],
+  [7, "坛", "tán", "罈", "壇"],
+  [7, "喂养", "wèiyǎng", "喂養", "餵養"],
+  [7, "无精打采", "wújīng-dǎcǎi", "無精打採", "無精打采"],
+  [7, "小丑", "xiǎochǒu", "小醜", "小丑"],
+  [7, "幸存", "xìngcún", "幸存", "倖存"],
+  [7, "凶残", "xiōngcán", "凶殘", "兇殘"],
+  [7, "汹涌", "xiōngyǒng", "洶涌", "洶湧"],
+  [7, "炎症", "yánzhèng", "炎癥", "炎症"],
+  [7, "涌", "yǒng", "涌", "湧"],
+  [7, "涌现", "yǒngxiàn", "涌現", "湧現"],
+  [7, "赞不绝口", "zànbùjuékǒu", "贊不絕口", "讚不絕口"],
+  [7, "赞叹", "zàntàn", "贊嘆", "讚嘆"],
+  [7, "赞许", "zànxǔ", "贊許", "讚許"],
+  [7, "赞美", "zànměi", "贊美", "讚美"],
+  [7, "赞扬", "zànyáng", "贊揚", "讚揚"],
+  [7, "众所周知", "zhòngsuǒzhōuzhī", "眾所週知", "眾所周知"],
+  [7, "周到", "zhōudào", "週到", "周到"],
+  [7, "准许", "zhǔnxǔ", "準許", "准許"],
+];
+
+/**
  * Every correction of the source HSK list. `npm run data:build` puts `now` in the shipped lists;
  * `correctCards` puts it on cards made before. Never remove a row or change its `was`: a device or a
  * backup may still have the old card.
@@ -750,4 +876,13 @@ const SECOND_READINGS: readonly Correction[] = [
 export const CORRECTIONS: readonly Correction[] = [
   ...WRONG_READINGS,
   ...SECOND_READINGS.map((c) => ({ ...c, secondReading: true as const })),
+  ...WRONG_ENGLISH,
+  ...TRADITIONAL_FORMS.map(([level, s, p, was, t]) => ({ level, s, t, was: { p, t: was }, now: { p } })),
+  {
+    level: 7,
+    s: "赞叹不已",
+    t: "讚嘆不已",
+    was: { p: "Zàntànbùyǐ", t: "贊嘆不已" },
+    now: { p: "zàntànbùyǐ" },
+  },
 ];

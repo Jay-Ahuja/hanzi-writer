@@ -1,10 +1,13 @@
 import type { HskWord } from "./hsk.ts";
+import type { Script } from "../db/db.ts";
 
 /** A word a level's list lacked, and its place in the list as shipped now. */
 export interface AddedWord {
   level: number;
   /** Its position in the level's list, counting from 0 with every added word in place. */
   at: number;
+  /** Only in decks of this script: the other's always had it. */
+  script?: Script;
   word: HskWord;
 }
 
@@ -201,5 +204,54 @@ export const ADDED_WORDS: readonly AddedWord[] = [
     level: 7,
     at: 3835,
     word: { s: "率", t: "率", p: "shuài", e: "to lead; to command", n: "(troops, a team)" },
+  },
+];
+
+/**
+ * Words the traditional lists left out, since the source wrote them with a rare character that has no
+ * strokes (岁 as 嵗; spec 01 #94). The source list has them, so only `addMissingWords` needs these.
+ */
+export const MISSING_TRADITIONAL: readonly AddedWord[] = [
+  {
+    level: 1,
+    at: 48,
+    script: "traditional",
+    word: { s: "出", t: "出", p: "chū", e: "to go out; to come out; to occur", n: "(out, single char)" },
+  },
+  {
+    level: 1,
+    at: 351,
+    script: "traditional",
+    word: {
+      s: "岁",
+      t: "歲",
+      p: "suì",
+      e: "years old; classifier for years (of age); year",
+      n: "(age in years)",
+    },
+  },
+  {
+    level: 3,
+    at: 76,
+    script: "traditional",
+    word: { s: "厂", t: "廠", p: "chǎng", e: "factory; yard; depot", n: "(factory, single)" },
+  },
+  {
+    level: 3,
+    at: 957,
+    script: "traditional",
+    word: { s: "总", t: "總", p: "zǒng", e: "general; overall; to sum up", n: "(always, overall)" },
+  },
+  {
+    level: 7,
+    at: 3821,
+    script: "traditional",
+    word: {
+      s: "竖",
+      t: "豎",
+      p: "shù",
+      e: "to erect; vertical; vertical stroke (in Chinese characters)",
+      n: "(stand upright, vertical)",
+    },
   },
 ];

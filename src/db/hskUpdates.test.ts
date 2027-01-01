@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { State } from "ts-fsrs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { backupToJson, parseBackup } from "../domain/backup.ts";
-import { ADDED_WORDS } from "../domain/addedWords.ts";
+import { ADDED_WORDS, MISSING_TRADITIONAL } from "../domain/addedWords.ts";
 import { CORRECTIONS } from "../domain/corrections.ts";
 import { newDeck } from "../domain/deck.ts";
 import { hskDeckId, hskNewWordDue, type HskWord } from "../domain/hsk.ts";
@@ -279,7 +279,7 @@ describe("addMissingWords", () => {
     await addMissingWords(db);
     const added = (await db.cards.toArray()).filter((c) => !["老師", "狗"].includes(c.hanzi));
     expect(added.map((c) => `${c.script} ${c.hanzi}`).sort()).toEqual(
-      ["traditional 還", "traditional 乾", "traditional 地"].sort(),
+      ["還", "乾", "地", "出", "歲"].map((h) => `traditional ${h}`).sort(),
     );
   });
 
@@ -388,6 +388,73 @@ describe("a second reading: 行 xíng in HSK 1, and again in HSK 3 for háng", (
     expect(await only("只")).toEqual(onlyCard);
     expect(await only("隻")).toMatchObject({ pinyin: "zhī", introducedAt: null });
     expect(await correctCards(db)).toBe(0);
+  });
+});
+
+describe("wrong English and traditional forms (spec 01 #94)", () => {
+  const was = CORRECTIONS.find((c) => c.s === "干" && c.was.p === "gàn")!;
+  const TRUNK: HskWord = { s: "干", t: "幹", p: "gàn", e: was.was.e!, n: was.was.n };
+  const RECALL: HskWord = { s: "回忆", t: "迴憶", p: "huíyì", e: "to recall", n: "(memory)" };
+  const recall = async () => (await db.cards.toArray()).map((c) => c.hanzi);
+
+  it("puts right English on the card, with its progress, once", async () => {
+    await activateHskDeck(db, 1, "simplified", [TRUNK], NOW);
+    await write(await only("干"));
+    const before = await only("干");
+    expect(await correctCards(db)).toBe(1);
+    expect(await only("干")).toEqual({ ...before, english: was.now.e, contextNote: was.now.n });
+    expect(await correctCards(db)).toBe(0);
+  });
+
+  it("keeps edited English", async () => {
+    await activateHskDeck(db, 1, "traditional", [TRUNK], NOW);
+    await db.cards.update((await only("幹")).id, { english: "do" });
+    await correctCards(db);
+    expect(await only("幹")).toMatchObject({ english: "do", contextNote: was.now.n });
+  });
+
+  it("keeps an edited note", async () => {
+    await activateHskDeck(db, 1, "simplified", [TRUNK], NOW);
+    await db.cards.update((await only("干")).id, { contextNote: "(mine)" });
+    await correctCards(db);
+    expect(await only("干")).toMatchObject({ english: was.now.e, contextNote: "(mine)" });
+  });
+
+  it("puts a word's pinyin right where its key stays the same", async () => {
+    const SIGH: HskWord = { s: "赞叹不已", t: "贊嘆不已", p: "Zàntànbùyǐ", e: "to praise", n: "(praise)" };
+    await activateHskDeck(db, 7, "simplified", [SIGH], NOW);
+    expect(await correctCards(db)).toBe(1);
+    expect(await only("赞叹不已")).toMatchObject({ pinyin: "zàntànbùyǐ", english: "to praise" });
+  });
+
+  it("corrects a word of two levels once, in both decks (并)", async () => {
+    const AND: HskWord = { s: "并", t: "并", p: "bìng", e: "and", n: "(formal)" };
+    for (const level of [3, 4]) await activateHskDeck(db, level, "traditional", [AND], NOW);
+    expect(await correctCards(db)).toBe(1);
+    expect(await decksOf((await only("並")).id)).toHaveLength(2);
+    expect(await correctCards(db)).toBe(0);
+  });
+
+  it("gives a card not written yet the right traditional characters; a written one keeps its own", async () => {
+    await activateHskDeck(db, 5, "traditional", [RECALL], NOW);
+    const before = await only("迴憶");
+    expect(await correctCards(db)).toBe(1);
+    expect(await only("回憶")).toEqual({ ...before, hanzi: "回憶", key: "traditional|回憶|huíyì" });
+
+    await db.cards.clear();
+    await db.deckCards.clear();
+    await db.decks.clear();
+    await activateHskDeck(db, 5, "traditional", [RECALL], NOW);
+    await write(await only("迴憶"));
+    expect(await correctCards(db)).toBe(0);
+    expect(await recall()).toEqual(["迴憶"]);
+  });
+
+  it("adds the words the traditional lists left out to traditional decks only", async () => {
+    await activateHskDeck(db, 3, "traditional", [TEACHER], NOW);
+    await activateHskDeck(db, 3, "simplified", [TEACHER], NOW);
+    await addMissingWords(db, MISSING_TRADITIONAL);
+    expect((await recall()).sort()).toEqual(["老師", "老师", "廠", "總"].sort());
   });
 });
 

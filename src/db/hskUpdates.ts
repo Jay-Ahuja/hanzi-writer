@@ -1,4 +1,4 @@
-import { ADDED_WORDS, type AddedWord } from "../domain/addedWords.ts";
+import { ADDED_WORDS, type AddedWord, MISSING_TRADITIONAL } from "../domain/addedWords.ts";
 import { cardKey, newCard } from "../domain/card.ts";
 import { CORRECTIONS, type Correction } from "../domain/corrections.ts";
 import { hskDeckId, hskNewWordDue } from "../domain/hsk.ts";
@@ -8,7 +8,7 @@ import { putWords, type WordToAdd } from "./decks.ts";
 /**
  * Put the corrected readings (`CORRECTIONS`) on the cards of HSK decks added before, since a card keeps
  * its own copy of the list's text (spec 01 #92). Runs when the app opens and after a backup is imported;
- * once everything is corrected it finds nothing to do. One transaction: all or nothing.
+ * once everything is corrected it changes nothing. One transaction: all or nothing.
  *
  * - The card keeps its id, schedule and reviews. Its English and note change with the reading, unless
  *   the learner edited them.
@@ -23,6 +23,9 @@ import { putWords, type WordToAdd } from "./decks.ts";
  *   right reading. A card the learner has written or edited stays in the deck as it is, and the second
  *   reading joins it as a new word.
  *
+ * - Where only the English was wrong (干 gàn, "tree trunk"; spec 01 #94), the card gets the right text in every
+ *   deck, unless it was edited.
+ *
  * Returns how many words it corrected.
  */
 export async function correctCards(
@@ -30,22 +33,29 @@ export async function correctCards(
   corrections: readonly Correction[] = CORRECTIONS,
 ): Promise<number> {
   return db.transaction("rw", ["cards", "deckCards", "reviewLogs"], async () => {
-    const mistakes = corrections.flatMap((c) => [mistakeIn(c, "simplified"), mistakeIn(c, "traditional")]);
+    const mistakes = corrections
+      .flatMap((c) => [mistakeIn(c, "simplified"), mistakeIn(c, "traditional")])
+      // Not where only the other script was wrong.
+      .filter(({ c, key, rightKey }) => key !== rightKey || c.now.e || c.now.p !== c.was.p);
     const found = await db.cards
       .where("key")
       .anyOf(mistakes.map((m) => m.key))
       .toArray();
     const cards = new Map(found.map((card) => [card.key, card]));
     let corrected = 0;
-    for (const { c, key, hanzi, deckId } of mistakes) {
+    for (const { c, key, rightKey, hanzi, deckId } of mistakes) {
       const card = cards.get(key);
       if (!card || !(await db.deckCards.get({ deckId, cardId: card.id }))) continue;
       const wrongIn = mistakes.filter((m) => m.key === key).map((m) => m.deckId);
       const links = await db.deckCards.where("cardId").equals(card.id).toArray();
       const shared = links.some((l) => !wrongIn.includes(l.deckId));
       const word = { script: card.script, hanzi, pinyin: c.now.p };
-      const rightKey = cardKey(word.script, word.hanzi, word.pinyin);
       const right = await db.cards.where("key").equals(rightKey).first();
+      if (key === rightKey) {
+        // The same word and characters: only its text was wrong.
+        if (await correctText(db, card, c)) corrected++;
+        continue;
+      }
       if (right?.id === card.id) continue; // corrected a moment ago, for another level's deck
       // Where the list has the word: the old card's place among the level's new words, or first in the
       // level if that card was already written or came from another deck.
@@ -80,16 +90,35 @@ export async function correctCards(
   });
 }
 
+/** Put the corrected pinyin, English and note on a card where the learner hasn't edited them. */
+async function correctText(db: HanziDb, card: Card, { was, now }: Correction): Promise<boolean> {
+  const text = {
+    pinyin: card.pinyin === was.p ? now.p : card.pinyin,
+    english: card.english === was.e ? now.e : card.english,
+    contextNote: card.contextNote === was.n ? now.n : card.contextNote,
+  };
+  if (text.pinyin === card.pinyin && text.english === card.english && text.contextNote === card.contextNote)
+    return false;
+  await db.cards.update(card.id, text);
+  return true;
+}
+
 /** Whether the learner changed the card's text. Cards from before the notes shipped have none. */
 function isEdited(card: Card, { was }: Correction): boolean {
   return card.english !== was.e || (card.contextNote !== "" && card.contextNote !== was.n);
 }
 
-/** Where a correction's mistake is, in one script: the old card's key, its deck, and the right characters. */
+/** Where a correction's mistake is, in one script: the old card's key, the right one, its deck, and the right characters. */
 function mistakeIn(c: Correction, script: Script) {
   const t = c.t ?? c.s;
   const [was, hanzi] = script === "simplified" ? [c.s, c.s] : [c.was.t ?? t, t];
-  return { c, key: cardKey(script, was, c.was.p), hanzi, deckId: hskDeckId(c.level, script) };
+  return {
+    c,
+    key: cardKey(script, was, c.was.p),
+    rightKey: cardKey(script, hanzi, c.now.p),
+    hanzi,
+    deckId: hskDeckId(c.level, script),
+  };
 }
 
 /**
@@ -115,15 +144,15 @@ async function replaceWith(db: HanziDb, right: Card, wrong: Card, deckId: string
  */
 export async function addMissingWords(
   db: HanziDb,
-  words: readonly AddedWord[] = ADDED_WORDS,
+  words: readonly AddedWord[] = [...ADDED_WORDS, ...MISSING_TRADITIONAL],
 ): Promise<number> {
   return db.transaction("rw", ["decks", "cards", "deckCards"], async () => {
     let added = 0;
     for (const deck of await db.decks.where("kind").equals("hsk").toArray()) {
       const missing: WordToAdd[] = [];
-      for (const { level, at, word } of words) {
+      for (const { level, at, script, word } of words) {
         const hanzi = deck.script === "simplified" ? word.s : word.t;
-        if (level !== deck.hskLevel || !hanzi) continue;
+        if (level !== deck.hskLevel || (script && script !== deck.script) || !hanzi) continue;
         const card = await db.cards
           .where("key")
           .equals(cardKey(deck.script, hanzi, word.p))

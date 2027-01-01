@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import { HSK_LEVELS, type HskWord } from "../src/domain/hsk.ts";
 import type { Ink } from "../src/domain/recognition.ts";
 import { toShape } from "../src/domain/shapes.ts";
-import { hskCharacters, strokePacks } from "./lib/precache.ts";
+import { offlineCharacters, strokePacks } from "./lib/precache.ts";
 
 const require = createRequire(import.meta.url);
 const pkgJson = require.resolve("hanzi-writer-data/package.json");
@@ -35,7 +35,7 @@ const levels = HSK_LEVELS.map(
   (n) => JSON.parse(readFileSync(`public/data/hsk-${n}.json`, "utf8")) as HskWord[],
 );
 mkdirSync(join(dest, "packs"), { recursive: true });
-const hsk = hskCharacters(levels);
+const hsk = offlineCharacters(levels);
 for (const [n, chars] of strokePacks(hsk).entries()) {
   const files = chars.map(
     (c) => `${JSON.stringify(c)}:${readFileSync(join(src, `${c}.json`), "utf8").trim()}`,

@@ -19,6 +19,8 @@ export const OVERRIDES: Overrides = {
   // Senses that showed the word's own characters are dropped (spec decision #61); these words
   // lost their main meaning with them, so the English is written by hand.
   "蒙|méng": { e: "to cover; to drape over" }, // was 濛's: drizzle
+  "岁|suì": { t: "歲" }, // the list's 嵗 and 竪 have no stroke data
+  "竖|shù": { t: "豎" },
   "逊色|xùnsè": { e: "inferior; to compare unfavourably" },
   "辞典|cídiǎn": { e: "dictionary" },
   "高考|gāokǎo": { e: "college entrance exam" },
@@ -45,3 +47,11 @@ export function withAddedWords(level: number, words: readonly HskWord[]): HskWor
   for (const added of ADDED_WORDS) if (added.level === level) all.splice(added.at, 0, added.word);
   return all;
 }
+
+/**
+ * Words as traditional decks had them before their characters were corrected (剛纔, now 剛才). A card
+ * already written keeps the old ones (`correctCards`), so the offline strokes and the recordings do too.
+ */
+export const FORMER_WORDS: readonly HskWord[] = CORRECTIONS.flatMap(({ s, was }) =>
+  was.t ? [{ s, t: was.t, p: was.p, e: was.e ?? "" }] : [],
+);
