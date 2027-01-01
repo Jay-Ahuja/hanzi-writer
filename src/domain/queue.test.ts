@@ -1,7 +1,7 @@
 import { createEmptyCard, State } from "ts-fsrs";
 import { describe, expect, it } from "vitest";
 import type { Card, Deck, DeckCard } from "../db/db.ts";
-import { chooseNewWords, dueQueue, LEARN_AHEAD_MS } from "./queue.ts";
+import { chooseNewWords, dueQueue, LEARN_AHEAD_MS, MORE_WORDS, nextWords } from "./queue.ts";
 
 const NOW = new Date("2026-12-10T10:00:00Z");
 const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
@@ -307,5 +307,47 @@ describe("chooseNewWords", () => {
     ]);
     const d1Full = { ...input, deckId: "d2", introducedToday: new Set(["b"]) };
     expect(chooseNewWords(d1Full).map((c) => c.id)).toEqual(["c"]);
+  });
+});
+
+describe("more new words than the day's (AC55)", () => {
+  const ids = Array.from({ length: MORE_WORDS + 3 }, (_, i) => `w${String(i).padStart(2, "0")}`);
+  const links = ids.map((id) => link("d1", id));
+  const full = { ...deck("d1"), newPerDay: 1 };
+
+  it("the next set is the next new words in list order, at most MORE_WORDS, whatever the day's limit", () => {
+    expect(nextWords({ ids, links, decks: [full] })).toEqual(ids.slice(0, MORE_WORDS));
+    expect(nextWords({ ids: ids.slice(0, 2), links, decks: [full] })).toEqual(["w00", "w01"]);
+  });
+
+  it("leaves out skipped words, words in no active deck, and the words of other decks when studying one", () => {
+    const input = {
+      ids: ["a", "b", "c", "orphan"],
+      links: [link("d1", "a"), link("d1", "b"), link("d2", "c")],
+    };
+    expect(nextWords({ ...input, decks: [full, deck("d2")], skip: new Set(["a"]) })).toEqual(["b", "c"]);
+    expect(nextWords({ ...input, decks: [full, deck("d2")], deckId: "d2" })).toEqual(["c"]);
+    expect(nextWords({ ...input, decks: [full, deck("d2", false)] })).toEqual(["a", "b"]);
+  });
+
+  it("takes words of a deck set to 0 new words a day only when that deck itself is studied", () => {
+    const decks = [{ ...deck("d1"), newPerDay: 0 }];
+    expect(nextWords({ ids, links, decks })).toEqual([]);
+    expect(nextWords({ ids, links, decks, deckId: "d1" })).toHaveLength(MORE_WORDS);
+  });
+
+  it("the queue takes the extra words though the day's limit is used up, and no others", () => {
+    const cards = ids.map((id) => card(id, at(-5)));
+    const input = { cards, links: [...links, link("d1", "earlier")], decks: [full], now: NOW };
+    const introducedToday = new Set(["earlier"]);
+    expect(dueQueue({ ...input, introducedToday })).toEqual([]);
+    const q = dueQueue({ ...input, introducedToday, extra: new Set(["w00", "w01"]) });
+    expect(hanzi(q)).toEqual(["w00", "w01"]);
+  });
+
+  it("extra words use the day's slots too, so a new study day adds only what they leave", () => {
+    const decks = [{ ...deck("d1"), newPerDay: 3 }];
+    const chosen = chooseNewWords({ ids, links, decks, extra: new Set(["w00", "w01"]) });
+    expect(chosen.map((c) => c.id)).toEqual(["w00", "w01", "w02"]);
   });
 });

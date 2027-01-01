@@ -12,6 +12,8 @@ export interface Summary {
   again: number;
   /** Every character of those words once, in the order first written. */
   characters: string[];
+  /** The ids of those words' cards, each once, to practise them (AC56). */
+  cardIds: string[];
 }
 
 /**
@@ -57,10 +59,12 @@ export function place(p: SessionProgress, queueLength: number): { position: numb
 }
 
 export function summary(p: SessionProgress): Summary {
+  const cardIds = [...new Set(p.saved.map((s) => s.cardId))];
   return {
-    words: new Set(p.saved.map((s) => s.cardId)).size,
+    words: cardIds.length,
     reviews: p.saved.length,
     again: p.saved.filter((s) => s.grade === "again").length,
     characters: [...new Set(p.saved.flatMap((s) => charactersOf(s.hanzi)))],
+    cardIds,
   };
 }

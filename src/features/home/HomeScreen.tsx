@@ -6,6 +6,7 @@ import type { HanziDb, PromptMode, Script } from "../../db/db.ts";
 import type { DeckRow } from "../../db/queue.ts";
 import { hskDeckId } from "../../domain/hsk.ts";
 import { PROMPT_MODES } from "../../domain/prompt.ts";
+import { learnMoreLabel } from "../writing/moreWords.ts";
 import { DeckCover } from "./DeckCover.tsx";
 import { Hero, NextWord } from "./Hero.tsx";
 import { HskLibrary } from "./HskLibrary.tsx";
@@ -34,14 +35,26 @@ interface HomeProps {
   notice?: string;
   /** The data-focus key of the control to focus once decks load (coming back from another screen). */
   focus?: string;
-  onStudy(deckId?: string): void;
+  /** Study every active deck or one; `more` starts with the next set of new words, past the day's (AC55). */
+  onStudy(options?: { deckId?: string; more?: boolean }): void;
+  /** Practise the learned words of every active deck or of one (AC56). */
+  onPractise(deckId?: string): void;
   onNewDeck(): void;
   onEditDeck(deckId: string): void;
   onSettings(): void;
 }
 
 /** Study one deck or all, turn decks on and off, pick each deck's prompt, add HSK and custom decks. */
-export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, onSettings }: HomeProps) {
+export function HomeScreen({
+  db,
+  notice,
+  focus,
+  onStudy,
+  onPractise,
+  onNewDeck,
+  onEditDeck,
+  onSettings,
+}: HomeProps) {
   const home = useHome(db);
   const { summary, stats, exportReminder, loadError, actionError, busy, adding, acted } = home;
   const [installed] = useState(isInstalled);
@@ -125,6 +138,9 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
   const inactive = summary.decks.filter((d) => !d.active);
   const toDo = summary.due + summary.new;
   const streak = stats?.streak ?? 0;
+  /** A deck's words reviewed at least once; null if that couldn't be read. */
+  const learnedIn = (deckId: string) => stats?.decks.find((s) => s.id === deckId)?.learned ?? null;
+  const canPractise = active.some((d) => (learnedIn(d.id) ?? 0) > 0);
 
   return (
     <main className="app home" ref={mainRef}>
@@ -183,7 +199,30 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
           )}
         </Hero>
       ) : (
-        <Hero streak={streak} hanzi={null}>
+        <Hero
+          streak={streak}
+          hanzi={null}
+          action={
+            (summary.more > 0 || canPractise) && (
+              <div className="stacked-actions">
+                {summary.more > 0 && (
+                  <button type="button" className="primary" onClick={() => onStudy({ more: true })}>
+                    {learnMoreLabel(summary.more)}
+                  </button>
+                )}
+                {canPractise && (
+                  <button
+                    type="button"
+                    className={summary.more > 0 ? undefined : "primary"}
+                    onClick={() => onPractise()}
+                  >
+                    Practise recent words
+                  </button>
+                )}
+              </div>
+            )
+          }
+        >
           <h2>All done for today</h2>
           <p>
             {summary.nextDue ? `Next review: ${formatNextDue(summary.nextDue)}.` : "No reviews scheduled."}
@@ -219,9 +258,10 @@ export function HomeScreen({ db, notice, focus, onStudy, onNewDeck, onEditDeck, 
                   <ActiveDeck
                     key={d.id}
                     deck={d}
-                    learned={stats?.decks.find((s) => s.id === d.id)?.learned ?? null}
+                    learned={learnedIn(d.id)}
                     busy={busy !== null}
-                    onStudy={() => onStudy(d.id)}
+                    onStudy={(more) => onStudy({ deckId: d.id, more })}
+                    onPractise={() => onPractise(d.id)}
                     onPromptMode={(mode) => void home.changePromptMode(d.id, mode)}
                     onTurnOff={() => void act(home.setActive(d.id, false), `on-${d.id}`)}
                     onEdit={() => onEditDeck(d.id)}
@@ -341,29 +381,49 @@ interface ActiveDeckProps {
   /** Its words reviewed at least once; null if that couldn't be read. */
   learned: number | null;
   busy: boolean;
-  onStudy(): void;
+  /** `more`: start with the next set of new words, the day's being done. */
+  onStudy(more: boolean): void;
+  onPractise(): void;
   onPromptMode(mode: PromptMode): void;
   onTurnOff(): void;
   onEdit(): void;
 }
 
-/** One deck as a book: press its cover to study only that deck; its options open below its row. */
-function ActiveDeck({ deck, learned, busy, onStudy, onPromptMode, onTurnOff, onEdit }: ActiveDeckProps) {
+/**
+ * One deck as a book: press its cover to study only that deck; its options open below its row. Done
+ * for today, its cover goes on to more new words (AC55) or, with none left, practises (AC56).
+ */
+function ActiveDeck({
+  deck,
+  learned,
+  busy,
+  onStudy,
+  onPractise,
+  onPromptMode,
+  onTurnOff,
+  onEdit,
+}: ActiveDeckProps) {
   const { open, toggle, openerRef, panelRef, onKeyDown } = useDisclosure<HTMLDivElement>();
   const toDo = deck.due + deck.new;
+  const canPractise = learned !== null && learned > 0;
+  const press =
+    toDo > 0
+      ? { badge: `${toDo} today`, start: () => onStudy(false) }
+      : deck.more > 0
+        ? { badge: "Learn more", start: () => onStudy(true) }
+        : canPractise
+          ? { badge: "Practise", start: onPractise }
+          : null; // no words in it
   return (
     <li>
       <div className="deck">
-        <button
-          type="button"
-          className="book"
-          aria-disabled={toDo === 0}
-          onClick={() => toDo > 0 && onStudy()}
-        >
-          <span className="visually-hidden">Study </span>
+        <button type="button" className="book" aria-disabled={!press} onClick={() => press?.start()}>
+          <span className="visually-hidden">{press && toDo === 0 ? "Done today: " : "Study "}</span>
           <DeckCover deck={deck}>
             <span className="visually-hidden"> </span>
-            <span className="cover-badge">{toDo > 0 ? `${toDo} today` : "Done today"}</span>
+            <span className={toDo > 0 ? "cover-badge" : "cover-badge cover-badge-done"}>
+              {press?.badge ?? "Done today"}
+            </span>
           </DeckCover>
         </button>
         <div className="deck-line">
@@ -404,6 +464,11 @@ function ActiveDeck({ deck, learned, busy, onStudy, onPromptMode, onTurnOff, onE
             </select>
           </label>
           <div className="deck-actions">
+            {canPractise && (
+              <button type="button" aria-label={`Practise ${deck.name}`} onClick={onPractise}>
+                Practise
+              </button>
+            )}
             {deck.kind === "custom" && (
               <button type="button" aria-label={`Edit ${deck.name}`} onClick={onEdit}>
                 Edit

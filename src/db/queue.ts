@@ -1,6 +1,6 @@
 import { Dexie } from "dexie";
 import { State } from "ts-fsrs";
-import { chooseNewWords, dueQueue, type DueCard, type QueueInput } from "../domain/queue.ts";
+import { chooseNewWords, dueQueue, nextWords, type DueCard, type QueueInput } from "../domain/queue.ts";
 import { studyDay } from "../domain/studyDay.ts";
 import type { Card, Deck, HanziDb } from "./db.ts";
 import { byAge } from "./decks.ts";
@@ -12,6 +12,8 @@ export interface QueueOptions {
   learnAheadMs?: number;
   /** Study only this deck. */
   deckId?: string;
+  /** New words the learner asked for beyond the day's, from `nextNewWords`. */
+  extra?: ReadonlySet<string>;
 }
 
 export type DeckRow = Deck & {
@@ -22,6 +24,8 @@ export type DeckRow = Deck & {
   due: number;
   /** New words this deck can still introduce today; 0 for an inactive deck. */
   new: number;
+  /** The size of this deck's next set of new words, whatever its limit (AC55); 0 for an inactive deck. */
+  more: number;
 };
 
 export interface HomeSummary {
@@ -31,6 +35,8 @@ export interface HomeSummary {
   due: number;
   /** New words left for today across active decks, each card once. */
   new: number;
+  /** The size of the next set of new words, whatever the decks' limits (AC55). */
+  more: number;
   /** The first of those new words, for home to show; null when none are left today. */
   nextNew: Card | null;
   /** When the next review in an active deck comes due, if any (for "All done for today"). */
@@ -82,10 +88,23 @@ export async function loadDueQueue(db: HanziDb, now: Date, opts: QueueOptions = 
       skip: opts.skip,
       learnAheadMs,
       deckId: opts.deckId,
+      extra: opts.extra,
     };
     const chosen = chooseNewWords({ ...input, ids: newIds });
     const fresh = (await db.cards.bulkGet(chosen.map((c) => c.id))).filter((c): c is Card => c !== undefined);
     return dueQueue({ ...input, cards: [...learned, ...fresh] });
+  });
+}
+
+/** The ids of the next set of new words, for a learner who asks for more than the day's (see nextWords). */
+export async function nextNewWords(
+  db: HanziDb,
+  now: Date,
+  opts: Pick<QueueOptions, "deckId" | "skip"> = {},
+): Promise<string[]> {
+  return db.transaction("r", ["cards", "deckCards", "decks"], async () => {
+    const { newIds, links, decks } = await readQueueInput(db, now, 0);
+    return nextWords({ ids: newIds, links, decks, ...opts });
   });
 }
 
@@ -94,6 +113,7 @@ export async function homeSummary(db: HanziDb, now: Date): Promise<HomeSummary> 
   return db.transaction("r", ["cards", "deckCards", "decks"], async () => {
     const { learned, newIds, ...input } = await readQueueInput(db, now, 0);
     const newWords = (deckId?: string) => chooseNewWords({ ...input, ids: newIds, deckId });
+    const more = (deckId?: string) => nextWords({ ...input, ids: newIds, deckId }).length;
     const dueCount = (deckId?: string) => dueQueue({ ...input, now, cards: learned, deckId }).length;
     const decks = await Promise.all(
       input.decks
@@ -102,7 +122,9 @@ export async function homeSummary(db: HanziDb, now: Date): Promise<HomeSummary> 
           ...d,
           wordCount: await db.deckCards.where("deckId").equals(d.id).count(),
           firstWord: d.kind === "custom" ? await firstWord(db, d.id) : null,
-          ...(d.active ? { due: dueCount(d.id), new: newWords(d.id).length } : { due: 0, new: 0 }),
+          ...(d.active
+            ? { due: dueCount(d.id), new: newWords(d.id).length, more: more(d.id) }
+            : { due: 0, new: 0, more: 0 }),
         })),
     );
     const fresh = newWords();
@@ -110,6 +132,7 @@ export async function homeSummary(db: HanziDb, now: Date): Promise<HomeSummary> 
       decks,
       due: dueCount(),
       new: fresh.length,
+      more: more(),
       nextNew: (fresh.length > 0 && (await db.cards.get(fresh[0].id))) || null,
       nextDue: await nextDue(db, now, input),
     };

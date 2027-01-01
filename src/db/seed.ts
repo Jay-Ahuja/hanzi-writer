@@ -31,6 +31,8 @@ export interface SeedOptions {
   reviews?: boolean;
   /** With `reviews`: mistakes per character in that week-old review, by word (e.g. { 老师: [1, 0] }). */
   slips?: Record<string, number[]>;
+  /** The deck's new words a day, if not the default. */
+  newPerDay?: number;
   /** The writing mode setting, if not the default. */
   writingMode?: WritingMode;
 }
@@ -62,7 +64,10 @@ function learned(card: Card, now: Date, due: Date, slips?: number[]): { card: Ca
  * or learned reviews with `{ reviews: true }`.
  */
 export async function seed(db: HanziDb, now: Date = new Date(), options: SeedOptions = {}): Promise<void> {
-  const deck = newDeck({ name: SAMPLE_DECK_NAME, kind: "custom", script: "simplified" }, now);
+  const deck = newDeck(
+    { name: SAMPLE_DECK_NAME, kind: "custom", script: "simplified", newPerDay: options.newPerDay },
+    now,
+  );
   // New words, all due now, staggered by a second so they come up in list order.
   const due = (i: number) => new Date(now.getTime() - (SAMPLE_WORDS.length - i) * 1000);
   let cards: Card[] = SAMPLE_WORDS.map((w, i) => newCard({ ...w, script: deck.script }, now, due(i)));
